@@ -9,11 +9,11 @@
 
 ## Milestone 1: Bootstrap & Pure-Dart Parser
 - [x] Task 1: Toolchain, git, skeleton, project `CLAUDE.md`
-- [ ] Task 2: Exact integer `Money`
-- [ ] Task 3: Models, `ParserRegistry`, `OtpPromoGuard`
-- [ ] Task 4: Quail fixtures + `MtnMomoParser` (all 103 passing)
-- [ ] Task 5: `AlertRedactor`
-- [ ] Task 6: Offline `QuickLogParser`
+- [x] Task 2: Exact integer `Money`
+- [x] Task 3: Models, `ParserRegistry`, `OtpPromoGuard`
+- [x] Task 4: Quail fixtures + `MtnMomoParser` (all 103 passing)
+- [x] Task 5: `AlertRedactor`
+- [x] Task 6: Offline `QuickLogParser`
 
 ## Later Milestones (planned one at a time)
 - [ ] M2: Capture on a real phone (Flutter app, Drift, `IngestionPipeline`, Kotlin `SmsBridge`, onboarding). Dogfood for one week. File the Play SMS declaration and Financial Features form.
