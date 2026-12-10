@@ -8,6 +8,7 @@ export 'src/money.dart';
 export 'src/mtn_momo_parser.dart';
 export 'src/otp_promo_guard.dart';
 export 'src/parser_registry.dart';
+export 'src/quick_log_parser.dart';
 
 /// Readiness sentinel confirming the pure-Dart parser package resolves cleanly.
 const bool wallyParserReady = true;
