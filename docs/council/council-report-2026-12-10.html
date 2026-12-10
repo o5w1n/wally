@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Council Report: Wally V1 scope</title>
+<style>
+:root{--ink:#0f172a;--mute:#475569;--line:#e2e8f0;--bg:#fff;--soft:#f8fafc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:48px 24px 64px}
+.kicker{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0}
+h1{font-size:28px;line-height:1.25;margin:6px 0 12px}
+.q{color:var(--mute);margin:0 0 32px;max-width:68ch}
+.verdict{border:1px solid var(--line);border-top:4px solid var(--ink);border-radius:8px;padding:8px 28px 20px;margin-bottom:40px}
+.verdict h3,.verdict h4{font-size:17px;margin:24px 0 6px}
+h2{font-size:20px;margin:40px 0 12px}
+p,li{max-width:72ch}
+ul,ol{padding-left:22px}
+code{font:14px ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 4px;border-radius:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+thead th{background:var(--soft);font-weight:600}
+td.agree{background:#f0fdf4} td.diverge{background:#fff7ed}
+.m{font-size:12px;color:var(--mute);font-weight:400;margin-left:4px}
+details{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:0 16px}
+summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+.note{color:var(--mute);font-size:14px}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:13px}
+</style></head><body><main>
+<p class="kicker">LLM Council · Wally</p>
+<h1>Cut Wally V1 to an Android, MTN MoMo-only ledger, and spike capture first</h1>
+<p class="q">Should Wally V1 be built as specified, or cut and re-sequenced, and to what? Judged against what a solo developer can realistically achieve.</p>
+<section class="verdict"><h4>Where the Council Agrees</h4>
+<ul>
+<li><strong>Do not build V1 as specified.</strong> Four of five advisors say cut hard. The fifth (Expansionist) also cuts iOS, email, net worth and the HCI gate.</li>
+<li><strong>&quot;13 providers&quot; is really 1.</strong> Only MTN MoMo has verified fixtures (103, from Quail). By the plan&#x27;s own &quot;no unverified regexes&quot; rule, Telecel, AT and all 10 banks would ship as a &quot;needs review&quot; queue.</li>
+<li><strong>iOS capture is a research spike, not a feature.</strong> Apple&#x27;s own docs list Message triggers as ones that ask before running. Cut iOS from V1.</li>
+<li><strong>Sync, PowerSync, Supabase, email ingest, the LLM features, net worth, goals and runway mode do not help reach the first real user.</strong> Defer them all.</li>
+<li><strong>Keep the balance-gap detector.</strong> Silently missed transactions are the one failure that destroys trust in a finance app, and the detector is cheap.</li>
+<li><strong>Get the app to real Ghanaian users within weeks, not milestones.</strong></li>
+</ul>
+<h4>Where the Council Clashes</h4>
+<ul>
+<li><strong>Spike first, or ship first?</strong> The Contrarian wants a hard gate first: prove NotificationListenerService survives Tecno/Infinix battery killers and clears Play review, or stop. The Executor wants to port Quail and ship to 10 users in 4–6 weeks, with the Play declaration filed in parallel. Gemini reviewers backed the spike and Claude reviewers backed shipping. Both are right about different risks: the spike de-risks the platform, shipping de-risks demand.</li>
+<li><strong>Flutter or Kotlin?</strong> The Executor and First Principles say reuse Quail&#x27;s working Kotlin instead of rewriting it in Dart. The others are silent. The only reason for Flutter in the plan is iOS, which the whole council is cutting.</li>
+<li><strong>Small app or platform?</strong> The Expansionist sees &quot;Plaid for Ghana&quot;: a crowdsourced fixture corpus that leads to proof-of-income, SMB bookkeeping and a parser SDK. Every reviewer called this the biggest blind spot, because it has no user, no code and no demand evidence. Its one durable idea is to turn beta users into fixture contributors, and the Executor adopted that too.</li>
+</ul>
+<h4>Blind Spots the Council Caught (from peer review)</h4>
+<ul>
+<li><strong>Quail&#x27;s fixtures don&#x27;t transfer automatically.</strong> They are SMS bodies read via <code>READ_SMS</code>. NotificationListenerService sees notification text, which can be truncated or grouped (&quot;3 new messages&quot;). Even MTN parsing is unverified on Wally&#x27;s chosen channel.</li>
+<li><strong>No backfill.</strong> NotificationListenerService only sees alerts from install onward. Quail could scan the inbox, but a new Wally user starts with an empty ledger and no opening balance unless they import a statement.</li>
+<li><strong>READ_SMS vs NotificationListenerService on Play is unresolved.</strong> One reviewer claims READ_SMS is routinely rejected for finance apps. Play&#x27;s SMS policy is restricted to core functionality, but the exact standing of SMS-based money management apps, and NotificationListenerService&#x27;s own review treatment, is <strong>unverified</strong>. It must be checked against the current Play policy pages, not assumed.</li>
+<li><strong>System-wide Notification Access is a trust barrier.</strong> It exposes WhatsApp, OTPs and everything else, which strangers may refuse.</li>
+<li><strong>Local-only means data loss.</strong> Cutting sync without a local backup or export means a lost phone wipes the ledger.</li>
+<li><strong>Privacy law.</strong> Ghana Data Protection Act (Act 843) registration, and PII risk when crowdsourcing SMS samples, even redacted ones.</li>
+<li><strong>The &quot;don&#x27;t build it now&quot; option.</strong> With about 12 active projects and no stated timeline, no advisor asked whether Wally should wait, or whether it should simply be Quail v2.</li>
+<li><strong>No kill criteria.</strong> No timebox or retention bar that would tell the developer to stop.</li>
+</ul>
+<h4>The Recommendation</h4>
+<p>Shrink Wally V1 to <strong>Android-only, MTN MoMo-only, local-first: an accurate ledger, cash quick-log with the cash pool, the balance-gap detector, statement import for backfill, and local export/backup</strong>. The one number that must be right is the ledger total. Build it in <strong>Kotlin as Quail v2</strong>, or justify Flutter explicitly. Flutter&#x27;s only payoff is iOS, and iOS capture is unproven. Every other provider, sync, iOS, email and AI must be earned by real fixtures and real users. The chairman sides with the Contrarian on order: run a <strong>1–2 week capture spike before writing product code</strong>, because it decides the stack, the capture channel and whether the product is viable at all. Set a kill criterion now: if the spike shows notifications are unreliable on Tecno/Infinix, or 10 beta users aren&#x27;t still logging after 2 weeks, stop and put the time elsewhere.</p>
+<h4>The One Thing to Do First</h4>
+<p>Add a debug-only NotificationListenerService to Quail, which already reads the same SMS via <code>READ_SMS</code>. Run it for one week on a Tecno or Infinix phone, then diff what the notification channel captured against the SMS inbox. That gives you a measured capture rate on Wally&#x27;s real channel, using ground truth you already have.</p>
+<h4>Chairman&#x27;s Post-Review Addendum (fact-checked after the council ran)</h4>
+<ul>
+<li><strong>Play does have an exception for this case.</strong> Google Play&#x27;s &quot;Use of SMS or Call Log permission groups&quot; policy lists <strong>&quot;SMS-based money management (for example, apps that track and manage budget)&quot;</strong> as an exception eligible for READ_SMS/RECEIVE_SMS. It is temporary, subject to Play review via the Permissions Declaration Form, and requires that there be &quot;no alternative method&quot; and no sharing of non-financial SMS. A reviewer&#x27;s claim that READ_SMS is &quot;routinely rejected for finance apps&quot; is therefore overstated. The page says nothing about NotificationListenerService. The spike should compare the two channels rather than assume NotificationListenerService. READ_SMS keeps inbox backfill and matches Quail&#x27;s fixtures, which closes two of the blind spots above.</li>
+<li><strong>Errata:</strong> the brief said &quot;60-rule HCI contract&quot;. <code>docs/hci-contract.md</code> has 51 rule IDs. Advisors repeated the brief&#x27;s number; the substance of their point is unchanged.</li>
+</ul></section>
+<h2>Where advisors stood</h2>
+<table><thead><tr><th>Advisor</th><th>12 unverified providers</th><th>iOS in V1</th><th>Sync / AI / email</th><th>First move</th><th>Stack</th></tr></thead><tbody><tr><th style="border-left:4px solid #c2410c">The Contrarian <span class="m">Gemini</span></th><td class="agree">Cut</td><td class="agree">Cut</td><td class="agree">Cut</td><td class="">Spike first</td><td class="">Offline, local</td></tr><tr><th style="border-left:4px solid #4338ca">The First Principles Thinker <span class="m">Claude</span></th><td class="agree">Cut</td><td class="agree">Cut</td><td class="agree">Cut</td><td class="">Ship small</td><td class="">Reuse Kotlin</td></tr><tr><th style="border-left:4px solid #047857">The Expansionist <span class="m">Gemini</span></th><td class="diverge">Keep engine</td><td class="agree">Cut</td><td class="">Defer</td><td class="diverge">Ship + flywheel</td><td class="">Unstated</td></tr><tr><th style="border-left:4px solid #7c3aed">The Outsider <span class="m">Gemini</span></th><td class="agree">Cut</td><td class="agree">Cut</td><td class="agree">Cut</td><td class="">Spike first</td><td class="">Unstated</td></tr><tr><th style="border-left:4px solid #0369a1">The Executor <span class="m">Claude</span></th><td class="agree">Cut</td><td class="agree">Cut</td><td class="agree">Cut</td><td class="">Ship in 4-6 wks</td><td class="">Reuse Kotlin</td></tr></tbody></table>
+<p class="note">Green: consensus to cut. Orange: the minority position.</p>
+<h2>Advisor responses</h2><details><summary><span class="dot" style="background:#c2410c"></span>The Contrarian <span class="m">Gemini</span></summary><p>This plan is structured procrastination disguised as rigor. You have 1,300 lines of specs, a 60-rule HCI contract, zero code, no git repo, uninstalled tooling, and roughly a dozen competing projects. Building V1 as specified guarantees Wally dies in M3.</p>
+<p>Three fatal flaws sink it immediately:</p>
+<ol>
+<li><strong>Backwards sequencing around existential risks.</strong> The product depends on two unverified platform hacks: Google Play approving <code>NotificationListenerService</code> to scrape financial alerts (while Tecno, Infinix, and Xiaomi aggressively kill background listeners, silently breaking balances), and iOS Shortcuts silently passing SMS text to an AppIntent—which Apple’s docs say cannot run without asking. Yet capture sits in M3, *after* months spent on Drift, PowerSync, Supabase, and ledger math.</li>
+<li><strong>The 13-provider mirage.</strong> You hold zero fixtures for Telecel Cash, AT Money, or any of the 10 banks. Under your own &quot;never ship unverified regexes&quot; rule, 12 of 13 providers dump users straight into a &quot;needs review&quot; chore queue.</li>
+<li><strong>Enterprise plumbing for zero users.</strong> Cloud sync, email aliases, PDF wizards, three-tier dedup, two budgeting modes, AI digests, and widget-tested HCI gates are indefensible for a free beta when even Quail’s traction is unverified.</li>
+</ol>
+<p><strong>Cut and re-sequence ruthlessly:</strong></p>
+<ul>
+<li><strong>Spike the kill-switches first:</strong> Before installing Supabase or designing UI, prove <code>NotificationListenerService</code> survives on real Tecno/Infinix hardware and clears Play Store financial/listener policy. If either fails, stop.</li>
+<li><strong>Cut V1 to the bone:</strong> Kill iOS (Shortcuts is broken consumer UX), cloud sync, PowerSync, Auth, email, PDF imports, AI, net worth, and all 12 unverified providers. Ship an offline Android app covering MTN MoMo (your 103 Quail fixtures) and quick-log. Earn 30 days of user trust before adding banks or sync.</li>
+</ul></details><details><summary><span class="dot" style="background:#4338ca"></span>The First Principles Thinker <span class="m">Claude</span></summary><p>The question is not &quot;which scope.&quot; It is &quot;what is the smallest thing that proves strangers will trust this app with their money, and who is that stranger?&quot; The plan never names one user, one phone, or one provider that someone actually uses. It describes a product category, not a problem.</p>
+<p>Strip it down. The only asset with evidence behind it is the MTN MoMo parser: 103 real fixtures across 8 transaction types, from Quail. Everything else is assumed. That covers Telecel, AT Money, ten banks, the iOS Shortcuts capture, email forwarding, PDF import with a mapping wizard, OTA rule packs, and an LLM digest. The plan&#x27;s own rule, &quot;never ship unverified regexes&quot;, means those parsers can&#x27;t ship anyway. Most of the headline &quot;13 providers&quot; collapses into a &quot;needs review&quot; fallback. Shipping that is a worse Quail with more surface.</p>
+<p>Platforms are the second assumption. The iOS capture path is unverified, and Apple&#x27;s own docs say Message automations ask before running. A core feature that may not work is not a V1 feature. It is a research spike. Cutting iOS removes Swift, App Intents, and half the sync and QA matrix.</p>
+<p>Flutter, Drift, PowerSync and Supabase are the third assumption. The developer&#x27;s proven capture code is Kotlin, and the tools aren&#x27;t even installed. Sync is unneeded until a second device exists.</p>
+<p>What V1 actually is: Android only, MTN MoMo only, local only, with one trustworthy number. That number is the ledger total, which dedup and the balance-gap detector must keep correct. Add quick-log for cash. Ship to ten real Ghanaians. Everything else is earned by their feedback. The 60-rule HCI contract blocking milestones is polish applied before there is anything to polish.</p>
+<p>Decision: do not build V1 as specified. Cut it to Quail plus cash and gap detection, then let real fixtures and real users sequence every addition. Whether this is even a separate app or a Quail v2 should be settled first.</p></details><details><summary><span class="dot" style="background:#047857"></span>The Expansionist <span class="m">Gemini</span></summary><p>Everyone else will tell you to shrink Wally into a modest MTN MoMo budget tracker. That misses the goldmine sitting inside your spec.</p>
+<p>Ghana has no consumer open-banking API. That is a massive market vacuum, not just a constraint. The most valuable asset in your plan isn&#x27;t the budgeting UI—it is the <strong>privacy-preserving client-side capture layer paired with OTA JSON rule packs and the on-device redactor</strong>. Build that right and you aren&#x27;t shipping another PFM app; you are building <strong>Plaid for Ghana</strong>, and eventually West Africa.</p>
+<p>Re-sequence without shrinking the ambition. Keep the multi-provider ledger model, OTA rule engine, on-device redactor, and unrecognized queue in V1. Cut non-compounding drag (iOS Shortcuts, email aliases, net worth, 60-rule HCI gating). Ship Android first using your 103 verified MTN MoMo fixtures, offline quick-log (&quot;35 waakye cash&quot;), and cash-pool math, then turn every beta user into a fixture contributor. Real usage crowdsources the exact Telecel Cash, AT Money, and 10-bank message corpus nobody else owns.</p>
+<p>Look at what unlocks once you hold that verified transaction graph:</p>
+<ul>
+<li><strong>Proof-of-Income &amp; Credit:</strong> Millions of irregular earners in Ghana are credit-invisible across fragmented MoMo, cash, and bank flows. Your unified ledger and &quot;liquid runway&quot; math become user-consented cashflow proof for lenders and landlords.</li>
+<li><strong>Micro-Merchant Bookkeeping:</strong> Ghanaian sole traders mix personal and business MoMo daily. Simple business tagging converts a free consumer tracker into paid SMB accounting.</li>
+<li><strong>B2B Parser SDK:</strong> African fintechs need reliable client-side SMS and statement parsing; license the pure-Dart engine separately.</li>
+<li><strong>Pan-African Expansion:</strong> Because parsing lives in OTA rule packs, expanding into Kenya, Nigeria, and Francophone West Africa requires new rules, not a rewrite.</li>
+</ul>
+<p>Don&#x27;t build a smaller app. Build the data flywheel first.</p></details><details><summary><span class="dot" style="background:#7c3aed"></span>The Outsider <span class="m">Gemini</span></summary><p>Cut almost everything. Reading this cold, the plan looks like an engineering fantasy designed to avoid finding out whether anyone actually wants the product.</p>
+<p>You have 1,300 lines of specs, a 60-rule UI contract, and six milestones—yet Flutter isn&#x27;t installed, there is no git repo, and you only have real message samples for one of your thirteen promised providers. Because your own rule bans unverified parsers, twelve of those providers are fake scope that will dump users into a &quot;needs review&quot; queue.</p>
+<p>Worse, this plan is full of the curse of knowledge. Because the plumbing makes sense to you, you assume normal people will configure iOS Shortcuts automations (which Apple&#x27;s own docs say cannot run without asking), fight Tecno, Infinix, and Xiaomi battery killers, forward bank emails to custom aliases, and map CSV columns just to track daily spending. Regular users will quit on screen two. Meanwhile, you haven&#x27;t verified whether Google Play will even allow <code>NotificationListenerService</code> for a finance app, or whether anyone ever used your previous MoMo tracker, Quail.</p>
+<p>You are also one person splitting attention across roughly a dozen active projects. Building cloud sync, PowerSync, Edge Functions, three-tier deduplication, net worth, two budgeting modes, and LLM digests before proving basic capture works is completely backwards.</p>
+<p>Cut V1 to the only thing grounded in reality: <strong>an offline, Android-only MTN MoMo and manual cash quick-log tracker</strong> built on your 103 existing fixtures. Before building anything else, answer two questions: does <code>NotificationListenerService</code> pass Play Store review and reliably capture transactions without silently dropping them, and do strangers still use the app two weeks later? Cut iOS, the other twelve providers, cloud sync, email, imports, AI, and the 60-rule gate until both answers are yes.</p></details><details><summary><span class="dot" style="background:#0369a1"></span>The Executor <span class="m">Claude</span></summary><p>Cut it hard. Monday morning, you have zero code, no Flutter, and a dozen competing projects. The plan as written is a 6-milestone, two-platform, five-channel build for one part-time person. It will not ship.</p>
+<p>Here is what you do:</p>
+<ol>
+<li>Install Flutter. Better, reconsider Flutter entirely. You already have a working Kotlin parser and 103 real MTN fixtures from Quail. Port that code. Don&#x27;t rewrite it in Dart.</li>
+</ol>
+<ol>
+<li>V1 is Android only, MTN MoMo only, with one capture channel. Use READ_SMS or the notification listener, whichever Quail already proved. The ledger, a monthly budget, category caps and undo are the only features. Ship the Play Store SMS declaration early, because that review can take weeks. Start it now.</li>
+</ol>
+<ol>
+<li>Cut iOS completely. The Message-trigger automation is unverified and probably can&#x27;t run silently. Building on it is a bet against Apple&#x27;s own docs.</li>
+</ol>
+<ol>
+<li>Cut PowerSync and Supabase sync, the email alias, the LLM features, the weekly digest, runway mode, net worth, goals and the 60-rule widget-test gate. None of them help you reach a first real user.</li>
+</ol>
+<ol>
+<li>Cut the 10 banks and Telecel/AT. You have no fixtures for them, and your own rule says never ship unverified regexes. Add a &quot;needs review&quot; generic fallback plus a one-tap &quot;send us this sample&quot; flow. That is how you collect fixtures from beta users, one provider at a time.</li>
+</ol>
+<ol>
+<li>Hand 10 real Ghanaians the app within 4 to 6 weeks. If Quail never got real users, Wally won&#x27;t either, so fix that first.</li>
+</ol>
+<p>The one real danger is wrong totals or silently missed transactions. Keep the balance-gap detector. It&#x27;s cheap and it protects user trust.</p>
+<p>Re-sequence after that: add Telecel and AT once you have fixtures, then banks, then sync, then iOS if there&#x27;s demand. Don&#x27;t write one more spec line until a user has the V1 in their hands.</p></details>
+<h2>Peer review</h2><p class="note">Anonymization: A=expansionist · B=executor · C=contrarian · D=outsider · E=firstprinciples. Gemini reviewers all picked C as strongest; Claude reviewers both picked B. All five named A as the biggest blind spot.</p><details><summary>Reviewer 1 <span class="m">Gemini</span></summary><ol>
+<li><strong>Strongest: Response C.</strong> It catches the fatal flaw—backwards sequencing that delays existential capture risks until M3, after months of backend plumbing—and mandates a kill-switch spike proving <code>NotificationListenerService</code> survives Tecno/Infinix OEM killers and clears Play Store policy before building anything else. (Response E is a close second for questioning Flutter and proposing Quail v2, but it misses the Play Store and OEM risks.)</li>
+</ol>
+<ol>
+<li><strong>Biggest blind spot: Response A.</strong> Pitching &quot;Plaid for Ghana,&quot; credit scoring, and a B2B SDK ignores every verified constraint: zero code, uninstalled tooling, ~12 competing projects, unverified Play Store/OEM viability, and zero proven demand. A solo part-time dev cannot build a regulated data flywheel before proving strangers keep using the app.</li>
+</ol>
+<ol>
+<li><strong>What all five missed:</strong></li>
+</ol>
+<ul>
+<li><strong>Fixture mismatch:</strong> Quail&#x27;s 103 fixtures come from <code>READ_SMS</code>, not <code>NotificationListenerService</code>. Android notifications get truncated or grouped (&quot;3 new messages&quot;), so even MTN MoMo parsing is unverified on the new channel.</li>
+<li><strong>The &quot;shelve it&quot; option:</strong> All five assume a smaller Wally should be built; none challenge pausing it entirely given ~12 active projects and no stated users, timeline, or business model.</li>
+</ul></details><details><summary>Reviewer 2 <span class="m">Gemini</span></summary><p><strong>1. Strongest: Response C.</strong></p>
+<p>C uniquely exposes the sequencing trap: burying unverified kill-switches (Play Store <code>NotificationListenerService</code> approval and Tecno/Infinix/Xiaomi background-killing) in M3 *after* months of database and sync plumbing. Spiking policy and real hardware first is the highest-leverage move. By contrast, B casually suggests reusing <code>READ_SMS</code> (routinely rejected by Google Play for finance apps), and E misses Play Store and OEM risks entirely.</p>
+<p><strong>2. Biggest blind spot: Response A.</strong></p>
+<p>A pitches &quot;Plaid for Ghana&quot; to a solo developer with zero code, uninstalled tooling, and ~12 competing projects. It ignores Play Store policy, OEM battery killers, and whether strangers will ever redact and submit SMSes—compounding the exact over-scoping trap Wally is already in.</p>
+<p><strong>3. What all five missed:</strong></p>
+<ul>
+<li><strong>Fixture and trust mismatch:</strong> Quail&#x27;s 103 fixtures used <code>READ_SMS</code>, not <code>NotificationListenerService</code> (which truncates and groups alerts). Asking strangers for system-wide Notification Access—exposing WhatsApp and bank OTPs—is a severe trust barrier.</li>
+<li><strong>Portfolio triage:</strong> All five assume Wally should be built; with ~12 active projects and unknown Quail traction, pausing other projects or killing Wally comes first.</li>
+<li><strong>Compliance:</strong> None flag Ghana&#x27;s Data Protection Act or PII leakage when crowdsourcing SMS samples.</li>
+</ul></details><details><summary>Reviewer 3 <span class="m">Gemini</span></summary><p><strong>1. Strongest: C</strong></p>
+<p>C nails the fatal sequencing flaw: burying existential Android risks (Play Store approval for <code>NotificationListenerService</code> and Tecno/Infinix/Xiaomi battery killers) in M3 behind months of Drift, PowerSync, and Supabase plumbing. Unlike E (which overlooks Android’s Play Store and OEM risks) and B (which risks Play Store rejection via <code>READ_SMS</code>), C spikes hardware and policy *first*, then cuts V1 to offline Android MTN MoMo plus cash quick-log.</p>
+<p><strong>2. Biggest blind spot: A</strong></p>
+<p>A pitches a zero-code solo project as &quot;Plaid for Ghana.&quot; It ignores every execution constraint (uninstalled tooling, ~12 competing projects, Play Store and OEM kill-switches, unverified Quail traction) while expanding V1 scope (OTA rule engine, redactor, submission queue) and ignoring privacy and regulatory risks of crowdsourced financial SMS and credit-scoring.</p>
+<p><strong>3. What all five missed</strong></p>
+<ul>
+<li><strong>Cold-start gap:</strong> Unlike Quail’s <code>READ_SMS</code>, <code>NotificationListenerService</code> cannot backfill past SMS, giving new users an empty ledger with no starting balance.</li>
+<li><strong>No-build option:</strong> With ~12 active projects, none ask whether Wally should wait until other projects ship or are cut.</li>
+<li><strong>Data-loss risk:</strong> Cutting sync without lightweight local backup risks wiping users’ ledgers on phone reset or theft.</li>
+</ul></details><details><summary>Reviewer 4 <span class="m">Claude</span></summary><ol>
+<li>Strongest: B. It is the most actionable. It keeps the cheap balance-gap detector, starts the Play SMS declaration early, and says to port the Kotlin parser instead of rewriting it in Dart. It also sets a 4-6 week target for putting the app in front of 10 real users, and it ties fixture collection to a &quot;send us this sample&quot; flow. D and C are close. Both want a spike on NotificationListenerService and Play review before building anything.</li>
+</ol>
+<ol>
+<li>Biggest blind spot: A. It reads the 13-provider ledger as a platform (&quot;Plaid for Ghana&quot;) when there are no fixtures for 12 of the 13 providers. It calls the cuts &quot;non-compounding&quot; but keeps the OTA rule engine, redactor and unrecognised queue in V1. It treats credit scoring, B2B SDKs and pan-African expansion as unlocked, but there is no user, no code and no evidence of demand. It also ignores the trust and privacy risk of crowdsourcing financial SMS from beta users.</li>
+</ol>
+<ol>
+<li>Missed by all five:</li>
+</ol>
+<ul>
+<li>Nobody asks whether the developer should build Wally at all. The question is Wally against finishing Quail, or against the dozen other projects. E touches this but only as &quot;Quail v2&quot;.</li>
+<li>Nobody considers a 1-2 week spike or prototype of capture on real Tecno and Infinix phones before cutting scope.</li>
+<li>Nobody sets a kill criterion or timebox, such as a cap on weeks of effort or a retention number that triggers stopping.</li>
+<li>Nobody asks if Quail&#x27;s Play Store status (released or not, or any SMS declaration history) already answers the permission question.</li>
+<li>Nobody weighs distribution or a monetisation path for a free beta.</li>
+</ul></details><details><summary>Reviewer 5 <span class="m">Claude</span></summary><ol>
+<li>Strongest: B. It gives an actionable sequence: port the Kotlin parser instead of rewriting it in Dart, start the Play SMS declaration now, ship to 10 users in 4-6 weeks, and keep the balance-gap detector to protect trust. E is a close second for naming the open question of whether Wally is a Quail v2 and for treating the ledger total as the one number that must be right.</li>
+</ol>
+<ol>
+<li>Biggest blind spot: A. It treats the missing open-banking API as a goldmine and pitches &quot;Plaid for Ghana&quot;, credit scoring and a B2B SDK. It has no evidence of demand and ignores the zero code, the solo developer and the unverified Play and iOS paths. Its &quot;beta users as fixture contributors&quot; idea has merit but needs users first. It also keeps the OTA rule engine and redactor in V1, which is the scope bloat the question asks about.</li>
+</ol>
+<ol>
+<li>All five missed:</li>
+</ol>
+<ul>
+<li>Whether this should be a separate app at all. Only E asks, and it doesn&#x27;t resolve it.</li>
+<li>Wally&#x27;s actual edge over Quail, and whether Quail ever had users.</li>
+<li>Any time-boxed kill criteria and an explicit weekly time budget across the dozen projects.</li>
+<li>The Play Store SMS and Financial Features declarations take weeks, and the plan puts capture in M3, after the plumbing.</li>
+<li>Privacy and legal exposure: Ghana&#x27;s Data Protection Act registration and handling of real financial data.</li>
+<li>Fixture privacy: real SMS carry names and numbers, so the redaction needs care before beta users send samples.</li>
+</ul></details>
+<footer>Council run 2026-12-10 · Advisors and reviewers split across Gemini (Antigravity CLI) and Claude · Chairman: Claude · Question: Should Wally V1 be built as specified, or cut and re-sequenced, and to what? Judged against what a solo developer can realistically achieve.</footer>
+</main></body></html>

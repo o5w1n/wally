@@ -1,0 +1,23 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Android signing & local paths
+local.properties
+**/android/key.properties
+*.jks
+*.keystore
+
+# Graphify cache & agent SDD scratch
+graphify-out/cache/
+.superpowers/
