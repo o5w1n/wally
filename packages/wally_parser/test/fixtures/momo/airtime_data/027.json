@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791450553000,
+  "expected": {
+    "result": "Parsed",
+    "type": "AIRTIME_DATA",
+    "direction": "OUT",
+    "amountPesewas": 300,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 151450,
+    "counterpartyName": "MTN BUNDLE",
+    "counterpartyId": null,
+    "reference": "your Requested",
+    "providerTxnId": "91971307776",
+    "occurredAt": 1791450551000
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790194003000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 4000,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 150603,
+    "counterpartyName": "GRACE ADWOA ASANTE",
+    "counterpartyId": null,
+    "reference": "john",
+    "providerTxnId": "90736113732",
+    "occurredAt": 1790194003000
+  }
+}

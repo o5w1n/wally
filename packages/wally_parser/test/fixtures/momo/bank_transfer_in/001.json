@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790630847000,
+  "expected": {
+    "result": "Parsed",
+    "type": "BANK_TRANSFER_IN",
+    "direction": "IN",
+    "amountPesewas": 1100,
+    "feePesewas": 0,
+    "taxPesewas": null,
+    "balanceAfterPesewas": 110766,
+    "counterpartyName": "PETER KANE",
+    "counterpartyId": null,
+    "reference": "from FBL Fidelity Bank Limited",
+    "providerTxnId": "90052103760",
+    "occurredAt": 1790630847000
+  }
+}

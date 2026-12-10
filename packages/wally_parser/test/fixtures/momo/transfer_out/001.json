@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790083065000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 4000,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 80153,
+    "counterpartyName": "KOFI ADJEI MENSAH",
+    "counterpartyId": null,
+    "reference": "Food",
+    "providerTxnId": "90007948831",
+    "occurredAt": 1790083065000
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790084391000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_IN",
+    "direction": "IN",
+    "amountPesewas": 35000,
+    "feePesewas": 0,
+    "taxPesewas": null,
+    "balanceAfterPesewas": 115153,
+    "counterpartyName": "JOHN DOE",
+    "counterpartyId": null,
+    "reference": "John to john from VODAFONE",
+    "providerTxnId": "90768227390",
+    "occurredAt": 1790084391000
+  }
+}

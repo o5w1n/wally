@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791122189000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 4500,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 166453,
+    "counterpartyName": "ANNA NAA DEDE ARYEE",
+    "counterpartyId": null,
+    "reference": "Food",
+    "providerTxnId": "90513983936",
+    "occurredAt": 1791122189000
+  }
+}

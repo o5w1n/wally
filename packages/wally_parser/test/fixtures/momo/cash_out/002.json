@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790448153000,
+  "expected": {
+    "result": "Parsed",
+    "type": "CASH_OUT",
+    "direction": "OUT",
+    "amountPesewas": 13000,
+    "feePesewas": 130,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 110466,
+    "counterpartyName": "PAUL ANSAH",
+    "counterpartyId": null,
+    "reference": null,
+    "providerTxnId": "90805570152",
+    "occurredAt": 1790448153000
+  }
+}

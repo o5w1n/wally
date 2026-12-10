@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791648141000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 4800,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 5723,
+    "counterpartyName": "DORA ACQUAH",
+    "counterpartyId": null,
+    "reference": "Snack",
+    "providerTxnId": "91237009957",
+    "occurredAt": 1791648141000
+  }
+}

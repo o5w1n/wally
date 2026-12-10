@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790186421000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_IN",
+    "direction": "IN",
+    "amountPesewas": 43400,
+    "feePesewas": 0,
+    "taxPesewas": null,
+    "balanceAfterPesewas": 153553,
+    "counterpartyName": "JANE ABENA AMA DOE",
+    "counterpartyId": null,
+    "reference": "John",
+    "providerTxnId": "90051930456",
+    "occurredAt": 1790186421000
+  }
+}

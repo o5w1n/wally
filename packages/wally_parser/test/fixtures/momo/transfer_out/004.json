@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790257943000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 4000,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 146603,
+    "counterpartyName": "RUTH OSEI",
+    "counterpartyId": null,
+    "reference": "Ama",
+    "providerTxnId": "90665265940",
+    "occurredAt": 1790257943000
+  }
+}

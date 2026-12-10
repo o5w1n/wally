@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791395972000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 4300,
+    "feePesewas": 50,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 151750,
+    "counterpartyName": "ACME FOOD AND SNACKS LIMITED",
+    "counterpartyId": null,
+    "reference": "Snacks",
+    "providerTxnId": "91047007244",
+    "occurredAt": 1791395972000
+  }
+}

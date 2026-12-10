@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791332252000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 2000,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 160200,
+    "counterpartyName": "ROSE AMOAH",
+    "counterpartyId": null,
+    "reference": "Food",
+    "providerTxnId": "91810915394",
+    "occurredAt": 1791332252000
+  }
+}

@@ -1,0 +1,1 @@
+Your payment of GHS 1,692.27 to Bills.INV has been completed at 2026-10-08 22:57:45. Reference: Acme Ltd. Your new balance: GHS 177.23. Fee was GHS 0.00 Tax was GHS 0.00. Financial Transaction Id: 91323392227. External Transaction Id: -.

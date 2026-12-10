@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791288956000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 5600,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 156600,
+    "counterpartyName": "HELEN TETTEH",
+    "counterpartyId": null,
+    "reference": "Food",
+    "providerTxnId": "90149751193",
+    "occurredAt": 1791288956000
+  }
+}

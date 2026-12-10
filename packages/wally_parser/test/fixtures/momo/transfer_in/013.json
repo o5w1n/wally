@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790791451000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_IN",
+    "direction": "IN",
+    "amountPesewas": 3000,
+    "feePesewas": 0,
+    "taxPesewas": null,
+    "balanceAfterPesewas": 108066,
+    "counterpartyName": "AMA SERWAA BOATENG",
+    "counterpartyId": null,
+    "reference": "food from VODAFONE",
+    "providerTxnId": "90972726521",
+    "occurredAt": 1790791451000
+  }
+}

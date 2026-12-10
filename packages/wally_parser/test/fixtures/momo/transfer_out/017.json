@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791062500000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 10000,
+    "feePesewas": 75,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 170953,
+    "counterpartyName": "TELECEL PUSH",
+    "counterpartyId": null,
+    "reference": "Electricity",
+    "providerTxnId": "90715756553",
+    "occurredAt": 1791062500000
+  }
+}

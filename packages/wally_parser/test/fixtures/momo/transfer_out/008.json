@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790282457000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 1000,
+    "feePesewas": 38,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 180239,
+    "counterpartyName": "FELIX KWAKU DZIDO",
+    "counterpartyId": null,
+    "reference": "John",
+    "providerTxnId": "90970388429",
+    "occurredAt": 1790282457000
+  }
+}

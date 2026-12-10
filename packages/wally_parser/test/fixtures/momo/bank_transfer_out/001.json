@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790347957000,
+  "expected": {
+    "result": "Parsed",
+    "type": "BANK_TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 29000,
+    "feePesewas": 217,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 144522,
+    "counterpartyName": "1012926924756@mmibkpush",
+    "counterpartyId": null,
+    "reference": "JOHN DOE,1012926924756,claude",
+    "providerTxnId": "90383031956",
+    "occurredAt": 1790347957000
+  }
+}

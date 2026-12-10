@@ -1,6 +1,8 @@
 import 'package:test/test.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import 'support/fixture_loader.dart';
+
 void main() {
   group('OtpPromoGuard.check', () {
     test('rejects OTP, verification code, and PIN messages', () {
@@ -57,10 +59,36 @@ void main() {
       );
     });
 
-    test(
-      'rejects none of the 103 real Quail MTN fixtures',
-      () {},
-      skip: 'Awaiting Task 4 Quail fixtures',
-    );
+    test('rejects none of the 103 real Quail MTN fixtures', () {
+      final fixtures = loadMomoFixtures();
+      expect(fixtures.length, 103);
+
+      final transactionalFixtures = fixtures
+          .where((fixture) => fixture.folderName != 'unrecognised')
+          .toList();
+      expect(transactionalFixtures.length, 100);
+
+      final coveredFolders = transactionalFixtures
+          .map((fixture) => fixture.folderName)
+          .toSet();
+      expect(coveredFolders, {
+        'transfer_in',
+        'transfer_out',
+        'cash_out',
+        'bill_payment',
+        'airtime_data',
+        'bank_transfer_in',
+        'bank_transfer_out',
+        'interest',
+      });
+
+      for (final fixture in transactionalFixtures) {
+        expect(
+          OtpPromoGuard.check(fixture.body),
+          isNull,
+          reason: 'fixture ${fixture.relativePath}',
+        );
+      }
+    });
   });
 }

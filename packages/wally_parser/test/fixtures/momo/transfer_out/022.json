@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791208808000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 3500,
+    "feePesewas": 38,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 125740,
+    "counterpartyName": "MARTHA AGBO",
+    "counterpartyId": null,
+    "reference": "food",
+    "providerTxnId": "90994669163",
+    "occurredAt": 1791208808000
+  }
+}

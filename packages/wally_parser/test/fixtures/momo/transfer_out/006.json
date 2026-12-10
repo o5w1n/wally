@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790274518000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 4000,
+    "feePesewas": 38,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 183315,
+    "counterpartyName": "LINDA ADDO",
+    "counterpartyId": null,
+    "reference": "Food",
+    "providerTxnId": "90382836887",
+    "occurredAt": 1790274518000
+  }
+}

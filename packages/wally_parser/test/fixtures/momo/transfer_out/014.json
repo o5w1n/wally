@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790766217000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 6900,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 105366,
+    "counterpartyName": "GEORGE KWAME BOADU",
+    "counterpartyId": null,
+    "reference": "Trip",
+    "providerTxnId": "90215310070",
+    "occurredAt": 1790766217000
+  }
+}

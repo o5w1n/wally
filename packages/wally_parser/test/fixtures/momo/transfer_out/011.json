@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790365654000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 2000,
+    "feePesewas": 38,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 140434,
+    "counterpartyName": "SARAH JOY LARTEY",
+    "counterpartyId": null,
+    "reference": "Jay",
+    "providerTxnId": "90199519770",
+    "occurredAt": 1790365654000
+  }
+}

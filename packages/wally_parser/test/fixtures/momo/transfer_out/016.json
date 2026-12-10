@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790884946000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 3600,
+    "feePesewas": 38,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 101128,
+    "counterpartyName": "TELECEL PUSH",
+    "counterpartyId": null,
+    "reference": "Food",
+    "providerTxnId": "90023649963",
+    "occurredAt": 1790884946000
+  }
+}

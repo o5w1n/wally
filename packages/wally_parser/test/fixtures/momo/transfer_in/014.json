@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791060925000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_IN",
+    "direction": "IN",
+    "amountPesewas": 80800,
+    "feePesewas": 0,
+    "taxPesewas": null,
+    "balanceAfterPesewas": 181028,
+    "counterpartyName": "RICHARD DOE",
+    "counterpartyId": null,
+    "reference": "for your upkeep",
+    "providerTxnId": "90897727242",
+    "occurredAt": 1791060925000
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790404189000,
+  "expected": {
+    "result": "Parsed",
+    "type": "CASH_OUT",
+    "direction": "OUT",
+    "amountPesewas": 5000,
+    "feePesewas": 50,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 125546,
+    "counterpartyName": "ISAAC QUAYE",
+    "counterpartyId": null,
+    "reference": null,
+    "providerTxnId": "90892836051",
+    "occurredAt": 1790404189000
+  }
+}

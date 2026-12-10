@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791496309000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 2000,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 186950,
+    "counterpartyName": "ABENA FOSU",
+    "counterpartyId": null,
+    "reference": "Food",
+    "providerTxnId": "91077339493",
+    "occurredAt": 1791496309000
+  }
+}

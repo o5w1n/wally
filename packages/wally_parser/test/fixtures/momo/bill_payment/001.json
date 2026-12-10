@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791500269000,
+  "expected": {
+    "result": "Parsed",
+    "type": "BILL_PAYMENT",
+    "direction": "OUT",
+    "amountPesewas": 169227,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 17723,
+    "counterpartyName": "Bills.INV",
+    "counterpartyId": null,
+    "reference": "Acme Ltd",
+    "providerTxnId": "91323392227",
+    "occurredAt": 1791500265000
+  }
+}

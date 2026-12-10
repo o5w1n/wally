@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790188547000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_IN",
+    "direction": "IN",
+    "amountPesewas": 1050,
+    "feePesewas": 0,
+    "taxPesewas": null,
+    "balanceAfterPesewas": 154603,
+    "counterpartyName": "PETER KANE",
+    "counterpartyId": null,
+    "reference": "1",
+    "providerTxnId": "90987199023",
+    "occurredAt": 1790188547000
+  }
+}

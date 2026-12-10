@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1790166108000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 5000,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 110153,
+    "counterpartyName": "ESI AKUA OWUSU",
+    "counterpartyId": null,
+    "reference": "Fuck you",
+    "providerTxnId": "90968951265",
+    "occurredAt": 1790166108000
+  }
+}

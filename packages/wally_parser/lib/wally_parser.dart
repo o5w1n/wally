@@ -3,6 +3,7 @@ library;
 
 export 'src/models.dart';
 export 'src/money.dart';
+export 'src/mtn_momo_parser.dart';
 export 'src/otp_promo_guard.dart';
 export 'src/parser_registry.dart';
 

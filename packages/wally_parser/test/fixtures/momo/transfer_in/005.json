@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1789154237000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_IN",
+    "direction": "IN",
+    "amountPesewas": 80000,
+    "feePesewas": 0,
+    "taxPesewas": null,
+    "balanceAfterPesewas": 80153,
+    "counterpartyName": "MARY ANN DOE-SMITH",
+    "counterpartyId": null,
+    "reference": "1",
+    "providerTxnId": "89445868955",
+    "occurredAt": 1789154237000
+  }
+}

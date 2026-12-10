@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1787541641000,
+  "expected": {
+    "result": "Parsed",
+    "type": "INTEREST",
+    "direction": "IN",
+    "amountPesewas": 53,
+    "feePesewas": 0,
+    "taxPesewas": null,
+    "balanceAfterPesewas": 153,
+    "counterpartyName": "Interest Payments",
+    "counterpartyId": null,
+    "reference": "Interest for April to June 2026",
+    "providerTxnId": "87281397091",
+    "occurredAt": 1787541641000
+  }
+}

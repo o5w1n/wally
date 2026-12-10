@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791199760000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 30000,
+    "feePesewas": 225,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 129278,
+    "counterpartyName": "VICTORIA AKOSUA ADJOA MENSAH OFORI",
+    "counterpartyId": null,
+    "reference": "fragerance",
+    "providerTxnId": "90303673028",
+    "occurredAt": 1791199760000
+  }
+}

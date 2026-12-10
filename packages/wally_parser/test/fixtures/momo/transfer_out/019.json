@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1791182090000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 1550,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 160503,
+    "counterpartyName": "EFUA BAIDOO",
+    "counterpartyId": null,
+    "reference": "Food",
+    "providerTxnId": "90364687209",
+    "occurredAt": 1791182090000
+  }
+}
