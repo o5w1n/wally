@@ -1,0 +1,406 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wally_mobile/data/db/default_categories.dart';
+import 'package:wally_mobile/data/db/tables.dart';
+import 'package:wally_mobile/data/db/wally_database.dart';
+import 'package:wally_parser/wally_parser.dart';
+
+void main() {
+  late WallyDatabase db;
+
+  setUp(() {
+    db = WallyDatabase.inMemory();
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  group('WallyDatabase schema & seed', () {
+    test('seeds all 17 default categories idempotently, plus budget_plan and app_state', () async {
+      final categories = await db.select(db.categories).get();
+      expect(categories, hasLength(17));
+
+      final bySlug = {for (final c in categories) c.slug: c};
+      expect(
+        bySlug.keys,
+        containsAll(<String>[
+          'food_market',
+          'transport_fuel',
+          'utilities_bills',
+          'airtime_data',
+          'rent_housing',
+          'health_pharmacy',
+          'dining_out',
+          'shopping',
+          'entertainment',
+          'family_gifts',
+          'savings_investments',
+          'loan_repayments',
+          'cash',
+          'transfers',
+          'fees',
+          'income',
+          'not_sorted_yet',
+        ]),
+      );
+
+      final transfers = bySlug['transfers']!;
+      expect(transfers.name, 'Transfers');
+      expect(transfers.excludeFromTotals, isTrue);
+      expect(transfers.kind, CategoryKind.transfer);
+
+      expect(bySlug['not_sorted_yet']!.name, 'Not Sorted Yet');
+      expect(bySlug['not_sorted_yet']!.kind, CategoryKind.spend);
+      expect(bySlug['cash']!.name, 'Cash');
+      expect(bySlug['cash']!.kind, CategoryKind.cash);
+      expect(bySlug['fees']!.name, 'Fees');
+      expect(bySlug['fees']!.kind, CategoryKind.fee);
+      expect(bySlug['income']!.name, 'Income');
+      expect(bySlug['income']!.kind, CategoryKind.income);
+      expect(bySlug['food_market']!.name, 'Food & Market');
+      expect(bySlug['airtime_data']!.name, 'Airtime & Data');
+      expect(bySlug['utilities_bills']!.name, 'Utilities & Bills');
+
+      final slugMap = await db.categoryDao.slugToIdMap();
+      expect(slugMap, hasLength(17));
+      expect(await db.categoryDao.idForSlug('transfers'), transfers.id);
+      expect(slugMap['not_sorted_yet'], DefaultCategoryIds.notSortedYet);
+
+      // Re-seeding is idempotent.
+      await db.seedDefaults();
+      expect(await db.select(db.categories).get(), hasLength(17));
+
+      final budgetRows = await db.select(db.budgetPlan).get();
+      expect(budgetRows, hasLength(1));
+      expect(budgetRows.single.id, 1);
+      expect(budgetRows.single.cycleStartDay, 1);
+      expect(budgetRows.single.budgetPesewas, isNull);
+
+      final appState = await db.appStateDao.getState();
+      expect(appState.id, 1);
+      expect(appState.onboardingDone, isFalse);
+      expect(appState.smsPermissionState, SmsPermissionState.notAsked);
+      expect(appState.mascotEnabled, isTrue);
+      expect(appState.themeMode, 'system');
+      expect(appState.balanceBlur, isFalse);
+      expect(appState.lastInboxScanAt, isNull);
+    });
+
+    test('enforces unique constraints on raw_messages(sender, bodyHash) and transactions(dedupKey)', () async {
+      await db.rawMessageDao.insertRaw(
+        RawMessagesCompanion.insert(
+          id: 'raw-1',
+          sender: 'MobileMoney',
+          body: 'Payment made for GHS 10.00',
+          bodyHash: 'hash-abc',
+          receivedAt: 1700000000000,
+          parseStatus: ParseStatus.parsed,
+          parserVersion: 1,
+        ),
+      );
+
+      await expectLater(
+        () => db.rawMessageDao.insertRaw(
+          RawMessagesCompanion.insert(
+            id: 'raw-2',
+            sender: 'MobileMoney',
+            body: 'Payment made for GHS 10.00',
+            bodyHash: 'hash-abc',
+            receivedAt: 1700000001000,
+            parseStatus: ParseStatus.parsed,
+            parserVersion: 1,
+          ),
+        ),
+        throwsA(isA<SqliteException>()),
+      );
+
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'txn-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|12345',
+          type: const Value(TransactionType.transferOut),
+          direction: Direction.outflow,
+          amountPesewas: 1000,
+          occurredAt: 1700000000000,
+          categoryId: DefaultCategoryIds.notSortedYet,
+          source: TxnSource.smsBackfill,
+          createdAt: 1700000000000,
+          updatedAt: 1700000000000,
+        ),
+      );
+
+      await expectLater(
+        () => db.transactionDao.insertTransaction(
+          TransactionsCompanion.insert(
+            id: 'txn-2',
+            provider: 'MTN_MOMO',
+            dedupKey: 'MTN_MOMO|12345',
+            type: const Value(TransactionType.transferOut),
+            direction: Direction.outflow,
+            amountPesewas: 1000,
+            occurredAt: 1700000000000,
+            categoryId: DefaultCategoryIds.notSortedYet,
+            source: TxnSource.smsLive,
+            createdAt: 1700000001000,
+            updatedAt: 1700000001000,
+          ),
+        ),
+        throwsA(isA<SqliteException>()),
+      );
+    });
+
+    test('watchActiveTransactionsNewestFirst orders by occurredAt DESC, createdAt DESC and excludes deleted rows', () async {
+      final stream = db.transactionDao.watchActiveTransactionsNewestFirst();
+      final emissions = <List<TransactionWithCategory>>[];
+      final sub = stream.listen(emissions.add);
+
+      await pumpEventQueue();
+      expect(emissions.last, isEmpty);
+
+      // Older occurredAt
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'txn-old',
+          provider: 'MTN_MOMO',
+          dedupKey: 'k-old',
+          direction: Direction.outflow,
+          amountPesewas: 500,
+          occurredAt: 1000,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.manual,
+          createdAt: 1000,
+          updatedAt: 1000,
+        ),
+      );
+
+      // Same occurredAt as txn-new-2, earlier createdAt
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'txn-new-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'k-new-1',
+          direction: Direction.outflow,
+          amountPesewas: 1500,
+          occurredAt: 2000,
+          categoryId: DefaultCategoryIds.transportFuel,
+          source: TxnSource.manual,
+          createdAt: 2001,
+          updatedAt: 2001,
+        ),
+      );
+
+      // Same occurredAt as txn-new-1, later createdAt
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'txn-new-2',
+          provider: 'MTN_MOMO',
+          dedupKey: 'k-new-2',
+          direction: Direction.inflow,
+          amountPesewas: 2500,
+          occurredAt: 2000,
+          categoryId: DefaultCategoryIds.income,
+          source: TxnSource.smsBackfill,
+          createdAt: 2002,
+          updatedAt: 2002,
+        ),
+      );
+
+      // Soft-deleted row should be excluded
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'txn-deleted',
+          provider: 'MTN_MOMO',
+          dedupKey: 'k-del',
+          direction: Direction.outflow,
+          amountPesewas: 300,
+          occurredAt: 3000,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.manual,
+          createdAt: 3000,
+          updatedAt: 3000,
+          deletedAt: const Value(3005),
+        ),
+      );
+
+      await pumpEventQueue();
+      expect(
+        emissions.last.map((e) => e.transaction.id).toList(),
+        <String>['txn-new-2', 'txn-new-1', 'txn-old'],
+      );
+      expect(emissions.last.first.category.slug, 'income');
+
+      await sub.cancel();
+    });
+
+    test('watchCountByStatus and watchCountInNotSortedYet react accurately', () async {
+      final unrecognisedCounts = <int>[];
+      final toSortCounts = <int>[];
+      final activeCounts = <int>[];
+
+      final sub1 = db.rawMessageDao
+          .watchCountByStatus(ParseStatus.unrecognised)
+          .listen(unrecognisedCounts.add);
+      final sub2 = db.transactionDao
+          .watchCountInNotSortedYet()
+          .listen(toSortCounts.add);
+      final sub3 = db.transactionDao
+          .watchActiveCount()
+          .listen(activeCounts.add);
+
+      await pumpEventQueue();
+      expect(unrecognisedCounts.last, 0);
+      expect(toSortCounts.last, 0);
+      expect(activeCounts.last, 0);
+
+      await db.rawMessageDao.insertRaw(
+        RawMessagesCompanion.insert(
+          id: 'raw-u1',
+          sender: 'MobileMoney',
+          body: 'Unknown format',
+          bodyHash: 'h1',
+          receivedAt: 1000,
+          parseStatus: ParseStatus.unrecognised,
+          parserVersion: 1,
+        ),
+      );
+      await pumpEventQueue();
+      expect(unrecognisedCounts.last, 1);
+
+      await db.rawMessageDao.updateParseOutcome(
+        'raw-u1',
+        status: ParseStatus.dismissed,
+        parserVersion: 1,
+      );
+      await pumpEventQueue();
+      expect(unrecognisedCounts.last, 0);
+
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'txn-sort-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'k-sort-1',
+          type: const Value(TransactionType.transferOut),
+          direction: Direction.outflow,
+          amountPesewas: 4500,
+          occurredAt: 1000,
+          categoryId: DefaultCategoryIds.notSortedYet,
+          source: TxnSource.smsLive,
+          createdAt: 1000,
+          updatedAt: 1000,
+        ),
+      );
+      await pumpEventQueue();
+      expect(toSortCounts.last, 1);
+      expect(activeCounts.last, 1);
+
+      await db.transactionDao.updateParsedFields(
+        'txn-sort-1',
+        const TransactionsCompanion(
+          categoryId: Value(DefaultCategoryIds.foodMarket),
+        ),
+      );
+      await pumpEventQueue();
+      expect(toSortCounts.last, 0);
+      expect(activeCounts.last, 1);
+
+      await sub1.cancel();
+      await sub2.cancel();
+      await sub3.cancel();
+    });
+
+    test('RawMessageDao lookup, TransactionDao userEdited guard, CategoryDao rules, and AppStateDao mutations', () async {
+      await db.rawMessageDao.insertRaw(
+        RawMessagesCompanion.insert(
+          id: 'raw-a',
+          sender: 'MobileMoney',
+          body: 'Sample body',
+          bodyHash: 'hash-a',
+          receivedAt: 1000,
+          parseStatus: ParseStatus.unrecognised,
+          parserVersion: 1,
+        ),
+      );
+      final foundRaw =
+          await db.rawMessageDao.findBySenderAndHash('MobileMoney', 'hash-a');
+      expect(foundRaw?.id, 'raw-a');
+      expect(
+        (await db.rawMessageDao.listByStatus(ParseStatus.unrecognised))
+            .map((r) => r.id),
+        <String>['raw-a'],
+      );
+
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'txn-edited',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|edited-1',
+          type: const Value(TransactionType.transferOut),
+          direction: Direction.outflow,
+          amountPesewas: 2000,
+          occurredAt: 1500,
+          categoryId: DefaultCategoryIds.diningOut,
+          source: TxnSource.smsBackfill,
+          userEdited: const Value(true),
+          createdAt: 1500,
+          updatedAt: 1500,
+        ),
+      );
+
+      // updateParsedFields must not overwrite userEdited = true rows.
+      await db.transactionDao.updateParsedFields(
+        'txn-edited',
+        const TransactionsCompanion(
+          categoryId: Value(DefaultCategoryIds.notSortedYet),
+          amountPesewas: Value(9999),
+        ),
+      );
+      final afterUpdate =
+          await db.transactionDao.findByDedupKey('MTN_MOMO|edited-1');
+      expect(afterUpdate?.categoryId, DefaultCategoryIds.diningOut);
+      expect(afterUpdate?.amountPesewas, 2000);
+
+      // CategoryDao active rules exclude soft-deleted rows.
+      await db.into(db.categoryRules).insert(
+            CategoryRulesCompanion.insert(
+              id: 'rule-active',
+              matchField: MatchField.counterpartyName,
+              matchValue: 'kwame mensah',
+              categoryId: DefaultCategoryIds.familyGifts,
+              createdAt: 1000,
+            ),
+          );
+      await db.into(db.categoryRules).insert(
+            CategoryRulesCompanion.insert(
+              id: 'rule-deleted',
+              matchField: MatchField.counterpartyId,
+              matchValue: '0240000000',
+              categoryId: DefaultCategoryIds.transportFuel,
+              createdAt: 1001,
+              deletedAt: const Value(1002),
+            ),
+          );
+      final activeRules = await db.categoryDao.listActiveRules();
+      expect(activeRules.map((r) => r.id), <String>['rule-active']);
+
+      // AppStateDao watchState and mutations.
+      final states = <AppStateData>[];
+      final stateSub = db.appStateDao.watchState().listen(states.add);
+      await pumpEventQueue();
+      expect(states.last.smsPermissionState, SmsPermissionState.notAsked);
+
+      await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+      await db.appStateDao.setOnboardingDone(true);
+      await db.appStateDao.updateLastInboxScanAt(1700000050000);
+      await pumpEventQueue();
+
+      expect(states.last.smsPermissionState, SmsPermissionState.granted);
+      expect(states.last.onboardingDone, isTrue);
+      expect(states.last.lastInboxScanAt, 1700000050000);
+
+      await stateSub.cancel();
+    });
+  });
+}

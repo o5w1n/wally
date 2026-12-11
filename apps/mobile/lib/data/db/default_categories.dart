@@ -1,0 +1,219 @@
+import 'package:drift/drift.dart';
+
+import 'tables.dart';
+import 'wally_database.dart';
+
+/// Stable deterministic IDs for the 17 seeded default categories.
+abstract final class DefaultCategoryIds {
+  // 12 spending categories
+  static const String foodMarket = 'cat_food_market';
+  static const String transportFuel = 'cat_transport_fuel';
+  static const String utilitiesBills = 'cat_utilities_bills';
+  static const String airtimeData = 'cat_airtime_data';
+  static const String rentHousing = 'cat_rent_housing';
+  static const String healthPharmacy = 'cat_health_pharmacy';
+  static const String diningOut = 'cat_dining_out';
+  static const String shopping = 'cat_shopping';
+  static const String entertainment = 'cat_entertainment';
+  static const String familyGifts = 'cat_family_gifts';
+  static const String savingsInvestments = 'cat_savings_investments';
+  static const String loanRepayments = 'cat_loan_repayments';
+
+  // 5 special categories
+  static const String cash = 'cat_cash';
+  static const String transfers = 'cat_transfers';
+  static const String fees = 'cat_fees';
+  static const String income = 'cat_income';
+  static const String notSortedYet = 'cat_not_sorted_yet';
+}
+
+/// Default category seed definitions matching V1 spec §7.1.
+const List<CategoriesCompanion> defaultCategorySeeds = <CategoriesCompanion>[
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.foodMarket),
+    name: Value('Food & Market'),
+    slug: Value('food_market'),
+    icon: Value('shopping_basket'),
+    colorHex: Value('#10B981'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(1),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.transportFuel),
+    name: Value('Transport & Fuel'),
+    slug: Value('transport_fuel'),
+    icon: Value('directions_car'),
+    colorHex: Value('#3B82F6'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(2),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.utilitiesBills),
+    name: Value('Utilities & Bills'),
+    slug: Value('utilities_bills'),
+    icon: Value('bolt'),
+    colorHex: Value('#F59E0B'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(3),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.airtimeData),
+    name: Value('Airtime & Data'),
+    slug: Value('airtime_data'),
+    icon: Value('cell_tower'),
+    colorHex: Value('#8B5CF6'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(4),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.rentHousing),
+    name: Value('Rent & Housing'),
+    slug: Value('rent_housing'),
+    icon: Value('home'),
+    colorHex: Value('#6366F1'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(5),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.healthPharmacy),
+    name: Value('Health & Pharmacy'),
+    slug: Value('health_pharmacy'),
+    icon: Value('local_pharmacy'),
+    colorHex: Value('#EF4444'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(6),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.diningOut),
+    name: Value('Dining Out'),
+    slug: Value('dining_out'),
+    icon: Value('restaurant'),
+    colorHex: Value('#F97316'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(7),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.shopping),
+    name: Value('Shopping'),
+    slug: Value('shopping'),
+    icon: Value('shopping_bag'),
+    colorHex: Value('#EC4899'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(8),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.entertainment),
+    name: Value('Entertainment'),
+    slug: Value('entertainment'),
+    icon: Value('movie'),
+    colorHex: Value('#14B8A6'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(9),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.familyGifts),
+    name: Value('Family & Gifts'),
+    slug: Value('family_gifts'),
+    icon: Value('card_giftcard'),
+    colorHex: Value('#E11D48'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(10),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.savingsInvestments),
+    name: Value('Savings & Investments'),
+    slug: Value('savings_investments'),
+    icon: Value('savings'),
+    colorHex: Value('#059669'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(11),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.loanRepayments),
+    name: Value('Loan Repayments'),
+    slug: Value('loan_repayments'),
+    icon: Value('account_balance'),
+    colorHex: Value('#64748B'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(12),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.cash),
+    name: Value('Cash'),
+    slug: Value('cash'),
+    icon: Value('payments'),
+    colorHex: Value('#0D9488'),
+    kind: Value(CategoryKind.cash),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(13),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.transfers),
+    name: Value('Transfers'),
+    slug: Value('transfers'),
+    icon: Value('swap_horiz'),
+    colorHex: Value('#6B7280'),
+    kind: Value(CategoryKind.transfer),
+    excludeFromTotals: Value(true),
+    isDefault: Value(true),
+    sortOrder: Value(14),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.fees),
+    name: Value('Fees'),
+    slug: Value('fees'),
+    icon: Value('receipt_long'),
+    colorHex: Value('#D97706'),
+    kind: Value(CategoryKind.fee),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(15),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.income),
+    name: Value('Income'),
+    slug: Value('income'),
+    icon: Value('arrow_downward'),
+    colorHex: Value('#16A34A'),
+    kind: Value(CategoryKind.income),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(16),
+  ),
+  CategoriesCompanion(
+    id: Value(DefaultCategoryIds.notSortedYet),
+    name: Value('Not Sorted Yet'),
+    slug: Value('not_sorted_yet'),
+    icon: Value('help_outline'),
+    colorHex: Value('#F59E0B'),
+    kind: Value(CategoryKind.spend),
+    excludeFromTotals: Value(false),
+    isDefault: Value(true),
+    sortOrder: Value(17),
+  ),
+];

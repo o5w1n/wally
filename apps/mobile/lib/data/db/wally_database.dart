@@ -1,0 +1,101 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:wally_parser/wally_parser.dart';
+
+import 'daos/app_state_dao.dart';
+import 'daos/category_dao.dart';
+import 'daos/raw_message_dao.dart';
+import 'daos/transaction_dao.dart';
+import 'default_categories.dart';
+import 'tables.dart';
+
+export 'daos/app_state_dao.dart' show AppStateDao;
+export 'daos/category_dao.dart' show CategoryDao;
+export 'daos/raw_message_dao.dart' show RawMessageDao;
+export 'daos/transaction_dao.dart'
+    show TransactionDao, TransactionWithCategory;
+
+part 'wally_database.g.dart';
+
+@DriftDatabase(
+  tables: [
+    RawMessages,
+    Transactions,
+    Categories,
+    CategoryRules,
+    BudgetPlan,
+    AppState,
+  ],
+  daos: [
+    RawMessageDao,
+    TransactionDao,
+    CategoryDao,
+    AppStateDao,
+  ],
+)
+class WallyDatabase extends _$WallyDatabase {
+  WallyDatabase(super.e);
+
+  /// Creates an isolated in-memory database for tests.
+  factory WallyDatabase.inMemory() => WallyDatabase(NativeDatabase.memory());
+
+  /// Opens the persistent on-device SQLite database.
+  factory WallyDatabase.open() => WallyDatabase(_openConnection());
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (Migrator m) async {
+          await m.createAll();
+          await seedDefaults();
+        },
+      );
+
+  /// Idempotently seeds the 17 default categories and single-row
+  /// `budget_plan` / `app_state` records.
+  Future<void> seedDefaults() async {
+    await batch((Batch b) {
+      b.insertAll(
+        categories,
+        defaultCategorySeeds,
+        mode: InsertMode.insertOrIgnore,
+      );
+      b.insert(
+        budgetPlan,
+        const BudgetPlanCompanion(
+          id: Value(1),
+          cycleStartDay: Value(1),
+          budgetPesewas: Value(null),
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+      b.insert(
+        appState,
+        const AppStateCompanion(
+          id: Value(1),
+          onboardingDone: Value(false),
+          smsPermissionState: Value(SmsPermissionState.notAsked),
+          lastInboxScanAt: Value(null),
+          mascotEnabled: Value(true),
+          themeMode: Value('system'),
+          balanceBlur: Value(false),
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+    });
+  }
+}
+
+LazyDatabase _openConnection() {
+  return LazyDatabase(() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File(p.join(dir.path, 'wally.sqlite'));
+    return NativeDatabase.createInBackground(file);
+  });
+}
