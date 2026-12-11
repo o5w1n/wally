@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../data/db/tables.dart';
 import '../data/db/wally_database.dart';
 import '../providers/app_providers.dart';
+import '../ui/debug/paste_sms_screen.dart';
+import '../ui/ledger/m2_ledger_screen.dart';
 import '../ui/onboarding/disclosure_screen.dart';
 import '../ui/onboarding/first_scan_screen.dart';
 
-/// Builder signature for the `/ledger` destination so M2 Task 7 can swap in `M2LedgerScreen`.
+/// Builder signature for the `/ledger` destination so M3+ can swap in the full home screen.
 typedef LedgerRouteBuilder = Widget Function(
   BuildContext context,
   GoRouterState state,
@@ -19,8 +22,10 @@ GoRouter createWallyRouter({
   required Ref ref,
   LedgerRouteBuilder? ledgerBuilder,
   List<RouteBase> extraRoutes = const [],
+  bool? enableDebugRoutes,
 }) {
   final refreshListenable = _AppStateRefreshListenable(ref);
+  final debugRoutesEnabled = enableDebugRoutes ?? kDebugMode;
 
   final router = GoRouter(
     initialLocation: '/',
@@ -70,8 +75,15 @@ GoRouter createWallyRouter({
       GoRoute(
         path: '/ledger',
         builder: ledgerBuilder ??
-            (context, state) => const _M2LedgerPlaceholderScreen(),
+            (context, state) => M2LedgerScreen(
+                  showDebugToolsOverride: enableDebugRoutes,
+                ),
       ),
+      if (debugRoutesEnabled)
+        GoRoute(
+          path: '/debug/paste-sms',
+          builder: (context, state) => const PasteSmsScreen(),
+        ),
       ...extraRoutes,
     ],
   );
@@ -94,33 +106,6 @@ class _AppStateRefreshListenable extends ChangeNotifier {
     ref.listen<AsyncValue<AppStateData>>(
       appStateStreamProvider,
       (_, _) => notifyListeners(),
-    );
-  }
-}
-
-class _M2LedgerPlaceholderScreen extends ConsumerWidget {
-  const _M2LedgerPlaceholderScreen();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final appState = ref.watch(appStateStreamProvider).asData?.value;
-    final permissionState = appState?.smsPermissionState;
-
-    return Scaffold(
-      key: const ValueKey('m2_ledger_screen'),
-      appBar: AppBar(title: const Text('Wally')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            permissionState == SmsPermissionState.denied ||
-                    permissionState == SmsPermissionState.revoked
-                ? 'Manual entry mode active.'
-                : 'MoMo capture active.',
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-        ),
-      ),
     );
   }
 }
