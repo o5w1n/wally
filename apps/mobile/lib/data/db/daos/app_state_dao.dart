@@ -1,0 +1,38 @@
+import 'package:drift/drift.dart';
+
+import '../tables.dart';
+import '../wally_database.dart';
+
+part 'app_state_dao.g.dart';
+
+@DriftAccessor(tables: [AppState])
+class AppStateDao extends DatabaseAccessor<WallyDatabase>
+    with _$AppStateDaoMixin {
+  AppStateDao(super.db);
+
+  Future<AppStateData> getState() {
+    return (select(appState)..where((s) => s.id.equals(1))).getSingle();
+  }
+
+  Stream<AppStateData> watchState() {
+    return (select(appState)..where((s) => s.id.equals(1))).watchSingle();
+  }
+
+  Future<void> setSmsPermissionState(SmsPermissionState state) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(smsPermissionState: Value(state)),
+    );
+  }
+
+  Future<void> setOnboardingDone(bool done) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(onboardingDone: Value(done)),
+    );
+  }
+
+  Future<void> updateLastInboxScanAt(int lastScanUtcMs) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(lastInboxScanAt: Value(lastScanUtcMs)),
+    );
+  }
+}

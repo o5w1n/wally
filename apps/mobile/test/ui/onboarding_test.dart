@@ -1,0 +1,513 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wally_mobile/app.dart';
+import 'package:wally_mobile/data/db/tables.dart';
+import 'package:wally_mobile/data/db/wally_database.dart';
+import 'package:wally_mobile/ingest/sms_bridge.dart';
+import 'package:wally_mobile/providers/app_providers.dart';
+import 'package:wally_mobile/ui/ledger/m2_ledger_screen.dart';
+import 'package:wally_mobile/ui/onboarding/first_scan_screen.dart';
+import 'package:wally_mobile/ui/onboarding/restricted_settings_card.dart';
+
+class _FakeSmsBridge implements SmsBridge {
+  bool permissionGranted = false;
+  PermissionRequestOutcome nextRequestOutcome = PermissionRequestOutcome.denied;
+  List<InboxSmsRecord> inboxRecords = [];
+  List<PendingSmsRecord> pendingQueue = [];
+  Completer<void>? secondPageGate;
+
+  int requestPermissionCalls = 0;
+  int checkPermissionCalls = 0;
+  int openAppSettingsCalls = 0;
+  int scheduleDailyCatchUpCalls = 0;
+
+  int _cursorOffset = 0;
+  int _pageCalls = 0;
+  List<InboxSmsRecord> _filtered = const [];
+
+  @override
+  Future<bool> checkPermission() async {
+    checkPermissionCalls += 1;
+    return permissionGranted;
+  }
+
+  @override
+  Future<PermissionRequestOutcome> requestPermission() async {
+    requestPermissionCalls += 1;
+    if (nextRequestOutcome == PermissionRequestOutcome.granted) {
+      permissionGranted = true;
+    }
+    return nextRequestOutcome;
+  }
+
+  @override
+  Future<bool> openAppSettings() async {
+    openAppSettingsCalls += 1;
+    return true;
+  }
+
+  @override
+  Future<int> openInboxCursor({
+    required List<String> senders,
+    int? sinceUtcMs,
+  }) async {
+    final allowed = senders.map((s) => s.trim().toLowerCase()).toSet();
+    _filtered = inboxRecords
+        .where(
+          (r) =>
+              allowed.contains(r.address.trim().toLowerCase()) &&
+              (sinceUtcMs == null || r.dateUtcMs > sinceUtcMs),
+        )
+        .toList()
+      ..sort((a, b) => a.dateUtcMs.compareTo(b.dateUtcMs));
+    _cursorOffset = 0;
+    _pageCalls = 0;
+    return _filtered.length;
+  }
+
+  @override
+  Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async {
+    _pageCalls += 1;
+    if (_pageCalls == 2 && secondPageGate != null) {
+      await secondPageGate!.future;
+    }
+    if (_cursorOffset >= _filtered.length) {
+      return const [];
+    }
+    final end = (_cursorOffset + pageSize).clamp(0, _filtered.length);
+    final page = _filtered.sublist(_cursorOffset, end);
+    _cursorOffset = end;
+    return page;
+  }
+
+  @override
+  Future<void> closeInboxCursor() async {}
+
+  @override
+  Future<List<PendingSmsRecord>> drainPendingSms() async {
+    final drained = List<PendingSmsRecord>.from(pendingQueue);
+    pendingQueue.clear();
+    return drained;
+  }
+
+  @override
+  Future<void> scheduleDailyCatchUp() async {
+    scheduleDailyCatchUpCalls += 1;
+  }
+}
+
+void main() {
+  const sampleSms1 =
+      'Payment made for GHS 40.00 to KOFI ADJEI MENSAH. '
+      'Current Balance: GHS 801.53. Available Balance: GHS 801.53. '
+      'Reference: Food. Transaction ID: 90007948831. '
+      'Fee charged: GHS 0.00 TAX charged: GHS 0.00.';
+
+  const sampleSms2 =
+      'Payment received for GHS 3.00 from JOHN DOE Current Balance: GHS 4.00 . '
+      'Available Balance: GHS 4.00. Reference: Data from VODAFONE. '
+      'Transaction ID: 87594203330. TRANSACTION FEE: 0.00';
+
+  late WallyDatabase db;
+  late _FakeSmsBridge bridge;
+
+  setUp(() {
+    db = WallyDatabase.inMemory();
+    bridge = _FakeSmsBridge();
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  Future<void> pumpWallyApp(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          smsBridgeProvider.overrideWithValue(bridge),
+        ],
+        child: const WallyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('Onboarding & permission flows', () {
+    testWidgets(
+      'initial launch renders prominent disclosure and >=48dp action buttons',
+      (tester) async {
+        await pumpWallyApp(tester);
+
+        expect(find.textContaining('MobileMoney'), findsOneWidget);
+        expect(
+          find.textContaining('never reads personal messages'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('OTP'), findsOneWidget);
+        expect(find.textContaining('leaves your phone'), findsOneWidget);
+
+        final allowButton = find.widgetWithText(
+          FilledButton,
+          'Allow Wally to read MoMo messages',
+        );
+        final notNowButton = find.widgetWithText(TextButton, 'Not now');
+
+        expect(allowButton, findsOneWidget);
+        expect(notNowButton, findsOneWidget);
+
+        expect(tester.getSize(allowButton).height, greaterThanOrEqualTo(48));
+        expect(tester.getSize(notNowButton).height, greaterThanOrEqualTo(48));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'tapping "Not now" sets denied + onboardingDone and lands on /ledger',
+      (tester) async {
+        await pumpWallyApp(tester);
+
+        await tester.tap(find.text('Not now'));
+        await tester.pumpAndSettle();
+
+        final state = await db.appStateDao.getState();
+        expect(state.smsPermissionState, SmsPermissionState.denied);
+        expect(state.onboardingDone, isTrue);
+        expect(find.text('Allow Wally to read MoMo messages'), findsNothing);
+        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'restricted permission renders RestrictedSettingsCard and auto-enters scanning on resume when granted',
+      (tester) async {
+        bridge.nextRequestOutcome = PermissionRequestOutcome.restricted;
+        bridge.inboxRecords = const [
+          InboxSmsRecord(
+            smsId: 1,
+            address: 'MobileMoney',
+            body: sampleSms1,
+            dateUtcMs: 1790000000000,
+          ),
+        ];
+
+        await pumpWallyApp(tester);
+
+        await tester.tap(find.text('Allow Wally to read MoMo messages'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RestrictedSettingsCard), findsOneWidget);
+        expect(find.textContaining('1. Open App info'), findsOneWidget);
+        expect(
+          find.textContaining(
+            '2. Tap the three-dot menu (⋮) -> Allow restricted settings',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('3. Return here and tap Check permission again'),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(FilledButton, 'Open App info'),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(TextButton, 'Use manual entry instead'),
+          findsOneWidget,
+        );
+
+        var state = await db.appStateDao.getState();
+        expect(state.smsPermissionState, SmsPermissionState.restricted);
+        expect(state.onboardingDone, isFalse);
+
+        await tester.tap(find.text('Open App info'));
+        await tester.pump();
+        expect(bridge.openAppSettingsCalls, 1);
+
+        // Resume while still denied: must not re-loop openAppSettings.
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        expect(bridge.openAppSettingsCalls, 1);
+        expect(find.byType(RestrictedSettingsCard), findsOneWidget);
+
+        // User grants permission in system settings and resumes.
+        bridge.permissionGranted = true;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+
+        state = await db.appStateDao.getState();
+        expect(state.smsPermissionState, SmsPermissionState.granted);
+        expect(
+          find.text('Found 1 transactions and 0 unrecognised messages'),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(FilledButton, 'See your transactions'),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'first scan emits "Reading your MoMo messages: 200 of 350", shows completion summary, and routes to /ledger',
+      (tester) async {
+        bridge.nextRequestOutcome = PermissionRequestOutcome.granted;
+        final gate = Completer<void>();
+        bridge.secondPageGate = gate;
+
+        final records = <InboxSmsRecord>[
+          const InboxSmsRecord(
+            smsId: 1,
+            address: 'MobileMoney',
+            body: sampleSms1,
+            dateUtcMs: 1790000001000,
+          ),
+          const InboxSmsRecord(
+            smsId: 2,
+            address: 'MobileMoney',
+            body: sampleSms2,
+            dateUtcMs: 1790000002000,
+          ),
+          const InboxSmsRecord(
+            smsId: 3,
+            address: 'MobileMoney',
+            body: 'MTN MoMo: unexpected system notice xyz 123',
+            dateUtcMs: 1790000003000,
+          ),
+        ];
+        for (var i = 4; i <= 350; i++) {
+          records.add(
+            InboxSmsRecord(
+              smsId: i,
+              address: 'MobileMoney',
+              body: 'Your OTP is ${100000 + i}. Do not share.',
+              dateUtcMs: 1790000000000 + i * 1000,
+            ),
+          );
+        }
+        bridge.inboxRecords = records;
+
+        await pumpWallyApp(tester);
+
+        await tester.tap(find.text('Allow Wally to read MoMo messages'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(
+          find.text('Reading your MoMo messages: 200 of 350'),
+          findsOneWidget,
+        );
+
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Found 2 transactions and 1 unrecognised messages'),
+          findsOneWidget,
+        );
+
+        final cta = find.widgetWithText(FilledButton, 'See your transactions');
+        expect(cta, findsOneWidget);
+        expect(tester.getSize(cta).height, greaterThanOrEqualTo(48));
+
+        await tester.tap(cta);
+        await tester.pumpAndSettle();
+
+        final state = await db.appStateDao.getState();
+        expect(state.onboardingDone, isTrue);
+        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'returning user with onboardingDone=true skips disclosure and detects revoked permission on launch',
+      (tester) async {
+        await db.appStateDao.setOnboardingDone(true);
+        await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+        bridge.permissionGranted = false;
+
+        await pumpWallyApp(tester);
+
+        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+        expect(find.text('Allow Wally to read MoMo messages'), findsNothing);
+
+        final state = await db.appStateDao.getState();
+        expect(state.smsPermissionState, SmsPermissionState.revoked);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'restricted card "Use manual entry instead" sets denied + onboardingDone and lands on /ledger',
+      (tester) async {
+        bridge.nextRequestOutcome = PermissionRequestOutcome.restricted;
+
+        await pumpWallyApp(tester);
+        await tester.tap(find.text('Allow Wally to read MoMo messages'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RestrictedSettingsCard), findsOneWidget);
+        await tester.tap(find.text('Use manual entry instead'));
+        await tester.pumpAndSettle();
+
+        final state = await db.appStateDao.getState();
+        expect(state.smsPermissionState, SmsPermissionState.denied);
+        expect(state.onboardingDone, isTrue);
+        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'onboarding screens render cleanly at 2.0x text scale without overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(360 * 2, 640 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          tester.platformDispatcher.clearTextScaleFactorTestValue();
+        });
+
+        await pumpWallyApp(tester);
+
+        expect(
+          find.text('Allow Wally to read MoMo messages'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'RestrictedSettingsCard "Check permission again" re-prompts when checkPermission() is false and enters scanning when granted',
+      (tester) async {
+        bridge.nextRequestOutcome = PermissionRequestOutcome.restricted;
+        bridge.inboxRecords = const [
+          InboxSmsRecord(
+            smsId: 1,
+            address: 'MobileMoney',
+            body: sampleSms1,
+            dateUtcMs: 1790000000000,
+          ),
+        ];
+
+        await pumpWallyApp(tester);
+        await tester.tap(find.text('Allow Wally to read MoMo messages'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RestrictedSettingsCard), findsOneWidget);
+        expect(bridge.requestPermissionCalls, 1);
+
+        // User enabled "Allow restricted settings" in App info, which unlocks
+        // the OS permission dialog while checkPermission() is still false.
+        bridge.permissionGranted = false;
+        bridge.nextRequestOutcome = PermissionRequestOutcome.granted;
+
+        await tester.tap(find.text('Check permission again'));
+        await tester.pumpAndSettle();
+
+        expect(bridge.checkPermissionCalls, greaterThanOrEqualTo(1));
+        expect(bridge.requestPermissionCalls, 2);
+        final state = await db.appStateDao.getState();
+        expect(state.smsPermissionState, SmsPermissionState.granted);
+        expect(
+          find.text('Found 1 transactions and 0 unrecognised messages'),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'FirstScanScreen shows recovery UI instead of 0 of 0 progress when runFirstScan() returns null',
+      (tester) async {
+        bridge.permissionGranted = false;
+        final router = GoRouter(
+          initialLocation: '/onboarding/scanning',
+          routes: [
+            GoRoute(
+              path: '/onboarding/scanning',
+              builder: (_, _) => const FirstScanScreen(),
+            ),
+            GoRoute(
+              path: '/ledger',
+              builder: (_, _) => const M2LedgerScreen(
+                showDebugToolsOverride: false,
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              smsBridgeProvider.overrideWithValue(bridge),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Reading your MoMo messages: 0 of 0'),
+          findsNothing,
+        );
+        expect(
+          find.text('Could not finish reading messages'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('SMS permission is off'),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(FilledButton, 'Try scan again'),
+          findsOneWidget,
+        );
+
+        final manualButton =
+            find.widgetWithText(TextButton, 'Use manual entry instead');
+        expect(manualButton, findsOneWidget);
+        await tester.tap(manualButton);
+        await tester.pumpAndSettle();
+
+        final state = await db.appStateDao.getState();
+        expect(state.onboardingDone, isTrue);
+        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+}
