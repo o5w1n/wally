@@ -21,3 +21,6 @@ local.properties
 # Graphify cache & agent SDD scratch
 graphify-out/cache/
 .superpowers/
+
+docs/
+CLAUDE.md
