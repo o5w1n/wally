@@ -182,13 +182,26 @@ class SmsCursorStore(
         }
 
         fun forContentResolver(resolver: ContentResolver): SmsCursorStore = SmsCursorStore { spec ->
-            resolver.query(
+            val rawCursor = resolver.query(
                 Telephony.Sms.Inbox.CONTENT_URI,
                 PROJECTION,
                 spec.selection,
                 spec.selectionArgs,
                 spec.sortOrder,
-            )?.let(::AndroidSmsRowCursor)
+            ) ?: return@SmsCursorStore null
+            wrapAndroidCursor(rawCursor)
         }
+
+        internal fun wrapAndroidCursor(rawCursor: Cursor): AndroidSmsRowCursor =
+            try {
+                AndroidSmsRowCursor(rawCursor)
+            } catch (t: Throwable) {
+                try {
+                    rawCursor.close()
+                } catch (_: Exception) {
+                    // Best-effort cleanup; ignore secondary close errors.
+                }
+                throw t
+            }
     }
 }

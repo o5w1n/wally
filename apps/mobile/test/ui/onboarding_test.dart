@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_mobile/app.dart';
 import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
+import 'package:wally_mobile/ui/ledger/m2_ledger_screen.dart';
+import 'package:wally_mobile/ui/onboarding/first_scan_screen.dart';
 import 'package:wally_mobile/ui/onboarding/restricted_settings_card.dart';
 
 class _FakeSmsBridge implements SmsBridge {
@@ -395,6 +398,112 @@ void main() {
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'RestrictedSettingsCard "Check permission again" re-prompts when checkPermission() is false and enters scanning when granted',
+      (tester) async {
+        bridge.nextRequestOutcome = PermissionRequestOutcome.restricted;
+        bridge.inboxRecords = const [
+          InboxSmsRecord(
+            smsId: 1,
+            address: 'MobileMoney',
+            body: sampleSms1,
+            dateUtcMs: 1790000000000,
+          ),
+        ];
+
+        await pumpWallyApp(tester);
+        await tester.tap(find.text('Allow Wally to read MoMo messages'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RestrictedSettingsCard), findsOneWidget);
+        expect(bridge.requestPermissionCalls, 1);
+
+        // User enabled "Allow restricted settings" in App info, which unlocks
+        // the OS permission dialog while checkPermission() is still false.
+        bridge.permissionGranted = false;
+        bridge.nextRequestOutcome = PermissionRequestOutcome.granted;
+
+        await tester.tap(find.text('Check permission again'));
+        await tester.pumpAndSettle();
+
+        expect(bridge.checkPermissionCalls, greaterThanOrEqualTo(1));
+        expect(bridge.requestPermissionCalls, 2);
+        final state = await db.appStateDao.getState();
+        expect(state.smsPermissionState, SmsPermissionState.granted);
+        expect(
+          find.text('Found 1 transactions and 0 unrecognised messages'),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'FirstScanScreen shows recovery UI instead of 0 of 0 progress when runFirstScan() returns null',
+      (tester) async {
+        bridge.permissionGranted = false;
+        final router = GoRouter(
+          initialLocation: '/onboarding/scanning',
+          routes: [
+            GoRoute(
+              path: '/onboarding/scanning',
+              builder: (_, _) => const FirstScanScreen(),
+            ),
+            GoRoute(
+              path: '/ledger',
+              builder: (_, _) => const M2LedgerScreen(
+                showDebugToolsOverride: false,
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              smsBridgeProvider.overrideWithValue(bridge),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Reading your MoMo messages: 0 of 0'),
+          findsNothing,
+        );
+        expect(
+          find.text('Could not finish reading messages'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('SMS permission is off'),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(FilledButton, 'Try scan again'),
+          findsOneWidget,
+        );
+
+        final manualButton =
+            find.widgetWithText(TextButton, 'Use manual entry instead');
+        expect(manualButton, findsOneWidget);
+        await tester.tap(manualButton);
+        await tester.pumpAndSettle();
+
+        final state = await db.appStateDao.getState();
+        expect(state.onboardingDone, isTrue);
+        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();

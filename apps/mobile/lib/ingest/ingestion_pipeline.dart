@@ -60,10 +60,11 @@ class IngestionPipeline {
         throw ArgumentError.value('', 'sms.body', 'SMS body must not be blank.');
       }
 
-      final parser = _registry.parserFor(sms.sender);
+      final trimmedSender = sms.sender.trim();
+      final parser = _registry.parserFor(trimmedSender);
       if (parser == null) {
         throw ArgumentError.value(
-          sms.sender,
+          '<redacted>',
           'sms.sender',
           'No parser registered for sender.',
         );
@@ -74,9 +75,10 @@ class IngestionPipeline {
         return IngestOutcome.ignoredNonTransaction;
       }
 
+      final canonicalSender = _canonicalSender(trimmedSender, parser);
       final bodyHash = BodyHash.of(sms.body);
       final existingRaw =
-          await db.rawMessageDao.findBySenderAndHash(sms.sender, bodyHash);
+          await db.rawMessageDao.findBySenderAndHash(canonicalSender, bodyHash);
       if (existingRaw != null) {
         WallyLogger.info('ingest', 'outcome=duplicateRaw');
         return IngestOutcome.duplicateRaw;
@@ -87,7 +89,7 @@ class IngestionPipeline {
         RawMessagesCompanion.insert(
           id: rawId,
           smsId: Value(sms.smsInboxId),
-          sender: sms.sender,
+          sender: canonicalSender,
           body: sms.body,
           bodyHash: bodyHash,
           receivedAt: sms.receivedAtUtcMs,
@@ -96,7 +98,8 @@ class IngestionPipeline {
         ),
       );
 
-      final result = parser.parse(sms.sender, sms.body, sms.receivedAtUtcMs);
+      final result =
+          parser.parse(canonicalSender, sms.body, sms.receivedAtUtcMs);
       switch (result) {
         case Unrecognised():
           WallyLogger.info(
@@ -145,7 +148,7 @@ class IngestionPipeline {
       var upgraded = 0;
 
       for (final raw in rows) {
-        final parser = _registry.parserFor(raw.sender);
+        final parser = _registry.parserFor(raw.sender.trim());
         if (parser == null || parser.version <= raw.parserVersion) {
           continue;
         }
@@ -277,6 +280,14 @@ class IngestionPipeline {
       rules: rules,
       slugToCategoryId: slugToCategoryId,
     );
+  }
+
+  static String _canonicalSender(String trimmedSender, MessageParser parser) {
+    if (parser.provider == Provider.mtnMomo &&
+        trimmedSender.toLowerCase() == 'mobilemoney') {
+      return 'MobileMoney';
+    }
+    return trimmedSender;
   }
 
   static String _providerCode(Provider provider) {

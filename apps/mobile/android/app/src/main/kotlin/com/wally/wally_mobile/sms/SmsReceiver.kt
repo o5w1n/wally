@@ -5,15 +5,21 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import android.util.Log
+import java.util.Locale
 import java.util.concurrent.Executors
 
 data class SmsPart(val sender: String, val body: String)
 
 /** Multipart SMS arrive as several PDUs; join them per sender, keeping arrival order. */
 fun joinBySender(parts: List<SmsPart>): List<SmsPart> =
-    parts.groupBy(SmsPart::sender).map { (sender, group) ->
-        SmsPart(sender, group.joinToString("") { it.body })
-    }
+    parts.groupBy { it.sender.trim().lowercase(Locale.ROOT) }
+        .values
+        .map { group ->
+            SmsPart(
+                sender = group.first().sender.trim(),
+                body = group.joinToString("") { it.body },
+            )
+        }
 
 /**
  * Receives incoming SMS broadcasts, reassembles multipart PDUs per sender, drops non-allowlisted
@@ -26,10 +32,11 @@ class SmsReceiver : BroadcastReceiver() {
         val pdus = Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty()
         val parts = pdus.mapNotNull { pdu ->
             val sender = pdu?.displayOriginatingAddress ?: return@mapNotNull null
-            SmsPart(sender, pdu.displayMessageBody.orEmpty())
+            if (!SenderAllowlist.isAllowlisted(sender)) return@mapNotNull null
+            SmsPart(sender.trim(), pdu.displayMessageBody.orEmpty())
         }
         val allowlisted = joinBySender(parts).filter { part ->
-            SenderAllowlist.isAllowlisted(part.sender) && part.body.isNotBlank()
+            part.body.isNotBlank()
         }
         if (allowlisted.isEmpty()) return
 

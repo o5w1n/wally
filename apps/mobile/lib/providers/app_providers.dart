@@ -65,6 +65,7 @@ class ScanProgressState {
 /// Manages inbox scan progress and coordinates [CaptureCoordinator] runs.
 class ScanProgressNotifier extends Notifier<ScanProgressState> {
   Future<ScanSummary?>? _activeRun;
+  bool _activeRunIsFull = false;
 
   @override
   ScanProgressState build() => const ScanProgressState();
@@ -73,6 +74,9 @@ class ScanProgressNotifier extends Notifier<ScanProgressState> {
   Future<ScanSummary?> runFirstScan() {
     return _startRun(
       clearLastSummary: true,
+      isFullScan: true,
+      nullSummaryErrorMessage:
+          'SMS permission is off. Allow SMS access to read your MoMo messages, or use manual entry instead.',
       runner: (onProgress) => ref
           .read(captureCoordinatorProvider)
           .runFirstScan(onProgress: onProgress),
@@ -83,6 +87,7 @@ class ScanProgressNotifier extends Notifier<ScanProgressState> {
   Future<ScanSummary?> runCatchUp({bool forceFullScan = false}) {
     return _startRun(
       clearLastSummary: false,
+      isFullScan: forceFullScan,
       runner: (onProgress) => ref.read(captureCoordinatorProvider).runCatchUp(
             forceFullScan: forceFullScan,
             onProgress: onProgress,
@@ -92,13 +97,26 @@ class ScanProgressNotifier extends Notifier<ScanProgressState> {
 
   Future<ScanSummary?> _startRun({
     required bool clearLastSummary,
+    required bool isFullScan,
+    String? nullSummaryErrorMessage,
     required Future<ScanSummary?> Function(
       void Function(int done, int total) onProgress,
     ) runner,
-  }) {
-    final existing = _activeRun;
-    if (existing != null) {
-      return existing;
+  }) async {
+    while (true) {
+      final existing = _activeRun;
+      if (existing == null) {
+        break;
+      }
+      if (!isFullScan || _activeRunIsFull) {
+        return existing;
+      }
+      try {
+        await existing;
+      } catch (_) {
+        // Proceed with the requested full scan even if the prior run failed.
+      }
+      if (!ref.mounted) return null;
     }
 
     state = state.copyWith(
@@ -109,21 +127,28 @@ class ScanProgressNotifier extends Notifier<ScanProgressState> {
       clearErrorMessage: true,
     );
 
-    final future = _executeRun(runner);
+    final future = _executeRun(
+      runner,
+      nullSummaryErrorMessage: nullSummaryErrorMessage,
+    );
     _activeRun = future;
-    future.whenComplete(() {
+    _activeRunIsFull = isFullScan;
+    try {
+      return await future;
+    } finally {
       if (identical(_activeRun, future)) {
         _activeRun = null;
+        _activeRunIsFull = false;
       }
-    });
-    return future;
+    }
   }
 
   Future<ScanSummary?> _executeRun(
     Future<ScanSummary?> Function(
       void Function(int done, int total) onProgress,
-    ) runner,
-  ) async {
+    ) runner, {
+    String? nullSummaryErrorMessage,
+  }) async {
     try {
       final summary = await runner((done, total) {
         if (!ref.mounted) return;
@@ -134,6 +159,14 @@ class ScanProgressNotifier extends Notifier<ScanProgressState> {
         );
       });
       if (!ref.mounted) return summary;
+      if (summary == null && nullSummaryErrorMessage != null) {
+        state = state.copyWith(
+          isScanning: false,
+          clearLastSummary: true,
+          errorMessage: nullSummaryErrorMessage,
+        );
+        return null;
+      }
       state = state.copyWith(
         isScanning: false,
         lastSummary: summary,

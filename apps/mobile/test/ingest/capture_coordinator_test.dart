@@ -88,11 +88,19 @@ class _FakeSmsBridge implements SmsBridge {
 }
 
 class _SlowFakeSmsBridge extends _FakeSmsBridge {
+  final Completer<void> cursorEntered = Completer<void>();
   final Completer<void> cursorGate = Completer<void>();
+  int _pageCallCount = 0;
 
   @override
   Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async {
-    await cursorGate.future;
+    _pageCallCount += 1;
+    if (_pageCallCount == 1) {
+      if (!cursorEntered.isCompleted) {
+        cursorEntered.complete();
+      }
+      await cursorGate.future;
+    }
     return super.nextInboxPage(pageSize: pageSize);
   }
 }
@@ -421,5 +429,53 @@ void main() {
       expect(bridge.openCursorCalls, 1);
       expect(bridge.closeCursorCalls, 1);
     });
+
+    test(
+      'runs queued forceFullScan: true after active incremental runCatchUp completes',
+      () async {
+        const lastScanAt = 1790050000000;
+        await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+        await db.appStateDao.updateLastInboxScanAt(lastScanAt);
+
+        final bridge = _SlowFakeSmsBridge()
+          ..inboxRecords = [
+            const InboxSmsRecord(
+              smsId: 10,
+              address: 'MobileMoney',
+              body: olderSms,
+              dateUtcMs: lastScanAt - 500000000, // older than -24h window
+            ),
+            const InboxSmsRecord(
+              smsId: 11,
+              address: 'MobileMoney',
+              body: sampleSms,
+              dateUtcMs: lastScanAt - 1000, // inside -24h window
+            ),
+          ];
+
+        final coordinator = CaptureCoordinator(
+          bridge: bridge,
+          pipeline: pipeline,
+          appStateDao: db.appStateDao,
+          nowUtcMs: () => clockMs,
+        );
+
+        final incrementalFuture = coordinator.runCatchUp(forceFullScan: false);
+        await bridge.cursorEntered.future;
+        final fullFuture = coordinator.runCatchUp(forceFullScan: true);
+
+        bridge.cursorGate.complete();
+
+        final results = await Future.wait([incrementalFuture, fullFuture]);
+        expect(results[0]?.newTransactions, 1);
+        expect(results[1]?.newTransactions, 1);
+        expect(bridge.openCursorCalls, 2);
+        expect(bridge.closeCursorCalls, 2);
+        expect(bridge.sinceUtcMsHistory, [lastScanAt - 86400000, null]);
+
+        final txns = await db.select(db.transactions).get();
+        expect(txns, hasLength(2));
+      },
+    );
   });
 }

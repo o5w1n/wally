@@ -63,8 +63,11 @@ class CaptureCoordinator {
     bool forceFullScan = false,
     void Function(int done, int total)? onProgress,
   }) async {
-    final existing = _inFlight;
-    if (existing != null) {
+    while (true) {
+      final existing = _inFlight;
+      if (existing == null) {
+        break;
+      }
       if (!forceFullScan || _inFlightIsFull) {
         return existing;
       }
@@ -72,10 +75,6 @@ class CaptureCoordinator {
         await existing;
       } catch (_) {
         // Proceed with the requested full scan even if the prior run failed.
-      }
-      final nextExisting = _inFlight;
-      if (nextExisting != null) {
-        return nextExisting;
       }
     }
 

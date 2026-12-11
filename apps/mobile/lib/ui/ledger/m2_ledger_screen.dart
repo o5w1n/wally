@@ -77,26 +77,51 @@ class M2LedgerScreen extends ConsumerWidget {
             ),
             const Divider(height: 1),
             Expanded(
-              child: transactions.isEmpty
+              child: transactionsAsync.hasError
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text(
-                          transactionsAsync.isLoading
-                              ? 'Loading transactions...'
-                              : 'No transactions captured yet.',
-                          style: Theme.of(context).textTheme.bodyLarge,
+                        child: Card(
+                          elevation: 0,
+                          color: Theme.of(context).colorScheme.errorContainer,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(
+                              'Could not load your saved transactions. Reopen the app or try again.',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyLarge
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onErrorContainer,
+                                  ),
+                            ),
+                          ),
                         ),
                       ),
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: transactions.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        return _TransactionRow(item: transactions[index]);
-                      },
-                    ),
+                  : transactions.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              transactionsAsync.isLoading
+                                  ? 'Loading transactions...'
+                                  : 'No transactions captured yet.',
+                              style: Theme.of(context).textTheme.bodyLarge,
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          itemCount: transactions.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (context, index) {
+                            return _TransactionRow(item: transactions[index]);
+                          },
+                        ),
             ),
           ],
         ),
@@ -118,32 +143,45 @@ class _CaptureStatusBanner extends ConsumerWidget {
     final bridge = ref.read(smsBridgeProvider);
     final appStateDao = ref.read(databaseProvider).appStateDao;
 
-    if (permissionState == SmsPermissionState.revoked) {
-      await bridge.openAppSettings();
-      if (!context.mounted) return;
-      final granted = await bridge.checkPermission();
-      if (!context.mounted) return;
-      if (granted) {
-        await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
-        if (!context.mounted) return;
-        await ref.read(scanProgressProvider.notifier).runCatchUp();
-      }
-      return;
-    }
-
-    final outcome = await bridge.requestPermission();
-    if (!context.mounted) return;
-    switch (outcome) {
-      case PermissionRequestOutcome.granted:
-        await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
-        if (!context.mounted) return;
-        await ref.read(scanProgressProvider.notifier).runCatchUp();
-      case PermissionRequestOutcome.restricted:
-        await appStateDao.setSmsPermissionState(SmsPermissionState.restricted);
-        if (!context.mounted) return;
+    try {
+      if (permissionState == SmsPermissionState.revoked) {
         await bridge.openAppSettings();
-      case PermissionRequestOutcome.denied:
-        await appStateDao.setSmsPermissionState(SmsPermissionState.denied);
+        if (!context.mounted) return;
+        final granted = await bridge.checkPermission();
+        if (!context.mounted) return;
+        if (granted) {
+          await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+          if (!context.mounted) return;
+          await ref.read(scanProgressProvider.notifier).runCatchUp();
+        }
+        return;
+      }
+
+      final outcome = await bridge.requestPermission();
+      if (!context.mounted) return;
+      switch (outcome) {
+        case PermissionRequestOutcome.granted:
+          await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+          if (!context.mounted) return;
+          await ref.read(scanProgressProvider.notifier).runCatchUp();
+        case PermissionRequestOutcome.restricted:
+          if (permissionState != SmsPermissionState.restricted) {
+            await appStateDao.setSmsPermissionState(
+              SmsPermissionState.restricted,
+            );
+            if (!context.mounted) return;
+          }
+          await bridge.openAppSettings();
+        case PermissionRequestOutcome.denied:
+          await appStateDao.setSmsPermissionState(SmsPermissionState.denied);
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text('Could not update SMS permission. Try again.'),
+        ),
+      );
     }
   }
 
@@ -181,8 +219,37 @@ class _CaptureStatusBanner extends ConsumerWidget {
       );
     }
 
+    if (permissionState == null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: colors.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.hourglass_empty_outlined,
+              size: 18,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Checking capture status...',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final isCaptureOff = permissionState == SmsPermissionState.denied ||
-        permissionState == SmsPermissionState.revoked;
+        permissionState == SmsPermissionState.revoked ||
+        permissionState == SmsPermissionState.restricted ||
+        permissionState == SmsPermissionState.notAsked;
 
     if (isCaptureOff) {
       return Container(

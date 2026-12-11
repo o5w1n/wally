@@ -57,6 +57,12 @@ class _PasteSmsScreenState extends ConsumerState<PasteSmsScreen> {
         _errorMessage =
             error.message?.toString() ?? 'Check sender and SMS body.';
       });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _lastOutcome = null;
+        _errorMessage = 'Could not save that message locally. Try again.';
+      });
     } finally {
       if (mounted) {
         setState(() {

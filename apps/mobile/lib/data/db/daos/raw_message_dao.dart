@@ -11,8 +11,14 @@ class RawMessageDao extends DatabaseAccessor<WallyDatabase>
   RawMessageDao(super.db);
 
   Future<RawMessage?> findBySenderAndHash(String sender, String bodyHash) {
+    final normalized = sender.trim().toLowerCase();
     return (select(rawMessages)
-          ..where((t) => t.sender.equals(sender) & t.bodyHash.equals(bodyHash)))
+          ..where(
+            (t) =>
+                t.sender.lower().equals(normalized) &
+                t.bodyHash.equals(bodyHash),
+          )
+          ..limit(1))
         .getSingleOrNull();
   }
 

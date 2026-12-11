@@ -541,5 +541,74 @@ void main() {
       expect(upgradedRaw.parserVersion, 2);
       expect(upgradedRaw.transactionId, txnsAfterUpgrade.single.id);
     });
+
+    test('7. case-insensitive sender dedup ("mobilemoney" vs "MobileMoney") and redacted ArgumentError', () async {
+      final pipeline = IngestionPipeline(
+        db: db,
+        nowUtcMs: nowUtcMs,
+        nextId: nextId,
+      );
+
+      final first = await pipeline.ingest(
+        const IncomingSms(
+          sender: 'mobilemoney',
+          body: sampleTransferOutSms,
+          receivedAtUtcMs: 1790083065000,
+          source: TxnSource.smsLive,
+        ),
+      );
+      expect(first, IngestOutcome.newTransaction);
+
+      final second = await pipeline.ingest(
+        const IncomingSms(
+          sender: 'MobileMoney',
+          body: sampleTransferOutSms,
+          receivedAtUtcMs: 1790083070000,
+          source: TxnSource.smsBackfill,
+        ),
+      );
+      expect(second, IngestOutcome.duplicateRaw);
+
+      final rawRows = await db.select(db.rawMessages).get();
+      expect(rawRows, hasLength(1));
+      expect(rawRows.single.sender, 'MobileMoney');
+      expect(await db.select(db.transactions).get(), hasLength(1));
+
+      // Also verify legacy mixed-case row already in DB matches case-insensitively.
+      await db.rawMessageDao.insertRaw(
+        RawMessagesCompanion.insert(
+          id: 'legacy-lower',
+          sender: 'mobilemoney',
+          body: 'Legacy notice',
+          bodyHash: BodyHash.of('Legacy notice'),
+          receivedAt: 1790083080000,
+          parseStatus: ParseStatus.unrecognised,
+          parserVersion: 1,
+        ),
+      );
+      final legacyLookup = await db.rawMessageDao.findBySenderAndHash(
+        'MobileMoney',
+        BodyHash.of('Legacy notice'),
+      );
+      expect(legacyLookup?.id, 'legacy-lower');
+
+      // Non-allowlisted sender ArgumentError must never expose raw address/phone number.
+      const privatePhone = '+233244123456';
+      await expectLater(
+        () => pipeline.ingest(
+          const IncomingSms(
+            sender: privatePhone,
+            body: sampleTransferOutSms,
+            receivedAtUtcMs: 1790083090000,
+            source: TxnSource.smsLive,
+          ),
+        ),
+        throwsA(
+          isA<ArgumentError>()
+              .having((e) => e.invalidValue, 'invalidValue', '<redacted>')
+              .having((e) => e.toString(), 'toString()', isNot(contains(privatePhone))),
+        ),
+      );
+    });
   });
 }

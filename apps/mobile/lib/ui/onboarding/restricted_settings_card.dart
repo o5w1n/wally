@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/tables.dart';
+import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
 
 /// Guides users on sideloaded builds to enable Android's "Allow restricted settings".
@@ -27,6 +28,13 @@ class _RestrictedSettingsCardState
     });
     try {
       await ref.read(smsBridgeProvider).openAppSettings();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _statusMessage =
+              'Could not open App info. Open your phone Settings to allow restricted settings.';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -43,19 +51,38 @@ class _RestrictedSettingsCardState
       _statusMessage = null;
     });
     try {
-      final granted = await ref.read(smsBridgeProvider).checkPermission();
+      final bridge = ref.read(smsBridgeProvider);
+      final appStateDao = ref.read(databaseProvider).appStateDao;
+      final granted = await bridge.checkPermission();
       if (!mounted) return;
       if (granted) {
-        await ref
-            .read(databaseProvider)
-            .appStateDao
-            .setSmsPermissionState(SmsPermissionState.granted);
+        await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
         if (!mounted) return;
         context.go('/onboarding/scanning');
-      } else {
+        return;
+      }
+
+      // Android 13+ "Allow restricted settings" unlocks the OS permission prompt
+      // rather than auto-granting READ_SMS, so re-prompt when still false.
+      final outcome = await bridge.requestPermission();
+      if (!mounted) return;
+      switch (outcome) {
+        case PermissionRequestOutcome.granted:
+          await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+          if (!mounted) return;
+          context.go('/onboarding/scanning');
+        case PermissionRequestOutcome.denied:
+          await appStateDao.setSmsPermissionState(SmsPermissionState.denied);
+        case PermissionRequestOutcome.restricted:
+          setState(() {
+            _statusMessage =
+                'SMS permission is still off. Turn on Allow restricted settings in App info first.';
+          });
+      }
+    } catch (_) {
+      if (mounted) {
         setState(() {
-          _statusMessage =
-              'SMS permission is still off. Turn on Allow restricted settings in App info first.';
+          _statusMessage = 'Could not check SMS permission. Try again.';
         });
       }
     } finally {
