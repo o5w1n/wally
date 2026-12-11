@@ -50,7 +50,11 @@ abstract interface class SmsBridge {
 
   Future<void> closeInboxCursor();
 
-  Future<List<PendingSmsRecord>> drainPendingSms();
+  /// Returns queued live SMS. They stay queued until [ackPendingSms].
+  Future<List<PendingSmsRecord>> stagePendingSms();
+
+  /// Discards the SMS returned by the last [stagePendingSms].
+  Future<void> ackPendingSms();
 
   Future<void> scheduleDailyCatchUp();
 }

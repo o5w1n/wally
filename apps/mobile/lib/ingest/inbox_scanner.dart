@@ -12,10 +12,14 @@ class ScanSummary {
   final int newTransactions;
   final int unrecognised;
 
+  /// Messages whose ingestion threw. They are retried on the next scan.
+  final int failed;
+
   const ScanSummary({
     required this.scanned,
     required this.newTransactions,
     required this.unrecognised,
+    this.failed = 0,
   });
 }
 
@@ -72,6 +76,7 @@ class InboxScanner {
       var scanned = 0;
       var newTransactions = 0;
       var unrecognised = 0;
+      var failed = 0;
 
       while (true) {
         final page = await bridge.nextInboxPage(pageSize: pageSize);
@@ -81,15 +86,27 @@ class InboxScanner {
 
         for (final record in page) {
           if (record.body.trim().isNotEmpty) {
-            final outcome = await pipeline.ingest(
-              IncomingSms(
-                sender: record.address.trim(),
-                body: record.body,
-                receivedAtUtcMs: record.dateUtcMs,
-                smsInboxId: record.smsId,
-                source: TxnSource.smsBackfill,
-              ),
-            );
+            // One bad message must not block every message after it.
+            final IngestOutcome outcome;
+            try {
+              outcome = await pipeline.ingest(
+                IncomingSms(
+                  sender: record.address.trim(),
+                  body: record.body,
+                  receivedAtUtcMs: record.dateUtcMs,
+                  smsInboxId: record.smsId,
+                  source: TxnSource.smsBackfill,
+                ),
+              );
+            } catch (e) {
+              failed += 1;
+              WallyLogger.warn(
+                'inbox_scanner',
+                'ingest failed (${e.runtimeType})',
+              );
+              done += 1;
+              continue;
+            }
             scanned += 1;
             if (outcome == IngestOutcome.newTransaction) {
               newTransactions += 1;
@@ -105,12 +122,14 @@ class InboxScanner {
 
       WallyLogger.info(
         'inbox_scanner',
-        'scanned=$scanned new=$newTransactions unrecognised=$unrecognised total=$total',
+        'scanned=$scanned new=$newTransactions unrecognised=$unrecognised '
+            'failed=$failed total=$total',
       );
       return ScanSummary(
         scanned: scanned,
         newTransactions: newTransactions,
         unrecognised: unrecognised,
+        failed: failed,
       );
     } catch (_) {
       hasPrimaryError = true;

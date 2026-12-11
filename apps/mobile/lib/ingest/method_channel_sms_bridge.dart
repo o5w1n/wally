@@ -68,14 +68,19 @@ class MethodChannelSmsBridge implements SmsBridge {
   }
 
   @override
-  Future<List<PendingSmsRecord>> drainPendingSms() async {
+  Future<List<PendingSmsRecord>> stagePendingSms() async {
     final rawList = await channel.invokeMethod<List<dynamic>>(
-      'drainPendingSms',
+      'stagePendingSms',
     );
     if (rawList == null || rawList.isEmpty) {
       return const [];
     }
     return rawList.map(_decodePendingRecord).toList(growable: false);
+  }
+
+  @override
+  Future<void> ackPendingSms() {
+    return channel.invokeMethod<void>('ackPendingSms');
   }
 
   @override

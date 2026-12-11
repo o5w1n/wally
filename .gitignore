@@ -19,7 +19,7 @@ local.properties
 *.keystore
 
 # Graphify cache & agent SDD scratch
-graphify-out/cache/
+graphify-out/
 .superpowers/
 
 docs/

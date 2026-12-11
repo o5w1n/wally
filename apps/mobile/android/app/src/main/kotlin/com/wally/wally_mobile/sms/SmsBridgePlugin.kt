@@ -58,8 +58,12 @@ class SmsBridgePlugin(
                 cursorStore.close()
                 null
             }
-            "drainPendingSms" -> runOnIo(result) {
-                pendingQueue.drainAll().map { it.toMap() }
+            "stagePendingSms" -> runOnIo(result) {
+                pendingQueue.stageAll().map { it.toMap() }
+            }
+            "ackPendingSms" -> runOnIo(result) {
+                pendingQueue.ack()
+                null
             }
             "scheduleDailyCatchUp" -> runOnIo(result) {
                 CatchUpWorker.schedule(appContext)

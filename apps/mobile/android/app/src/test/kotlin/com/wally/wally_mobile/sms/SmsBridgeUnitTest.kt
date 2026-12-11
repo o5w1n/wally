@@ -98,11 +98,28 @@ class SmsBridgeUnitTest {
         // Inject blank and corrupt lines to verify resilient recovery without throwing.
         queueFile.appendText("\n{corrupt json line\n{\"address\":\"MobileMoney\"}\n")
 
-        val drained = queue.drainAll()
-        assertEquals(listOf(first, second), drained)
+        assertEquals(listOf(first, second), queue.stageAll())
 
-        val secondDrain = queue.drainAll()
-        assertEquals(emptyList<PendingSmsEntry>(), secondDrain)
+        // Unacknowledged entries stay staged so a crash before ack loses nothing.
+        assertEquals(listOf(first, second), queue.stageAll())
+
+        queue.ack()
+        assertEquals(emptyList<PendingSmsEntry>(), queue.stageAll())
+    }
+
+    @Test
+    fun pendingSmsQueueAckKeepsEntriesEnqueuedAfterStaging() {
+        val queueFile = File(tempFolder.root, "pending_sms_queue.jsonl")
+        val queue = PendingSmsQueue(queueFile)
+        val staged = PendingSmsEntry(address = "MobileMoney", body = "Staged", receivedAt = 1L)
+        val late = PendingSmsEntry(address = "MobileMoney", body = "Late", receivedAt = 2L)
+
+        queue.enqueueAll(listOf(staged))
+        assertEquals(listOf(staged), queue.stageAll())
+        queue.enqueueAll(listOf(late))
+        queue.ack()
+
+        assertEquals(listOf(late), queue.stageAll())
     }
 
     @Test
@@ -192,10 +209,11 @@ class SmsBridgeUnitTest {
         drainingFile.writeText(PendingSmsQueue.encodeLine(recovered) + "\n", Charsets.UTF_8)
         queue.enqueueAll(listOf(current))
 
-        val drained = queue.drainAll()
-        assertEquals(listOf(recovered, current), drained)
-        assertFalse(drainingFile.exists())
+        assertEquals(listOf(recovered, current), queue.stageAll())
         assertFalse(queueFile.exists())
+
+        queue.ack()
+        assertFalse(drainingFile.exists())
     }
 
     @Test
