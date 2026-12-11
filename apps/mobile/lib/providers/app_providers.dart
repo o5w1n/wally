@@ -1,0 +1,213 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/logger.dart';
+import '../data/db/tables.dart';
+import '../data/db/wally_database.dart';
+import '../ingest/capture_coordinator.dart';
+import '../ingest/inbox_scanner.dart';
+import '../ingest/ingestion_pipeline.dart';
+import '../ingest/method_channel_sms_bridge.dart';
+import '../ingest/sms_bridge.dart';
+
+/// Immutable progress state for onboarding first-scan and catch-up scans.
+@immutable
+class ScanProgressState {
+  const ScanProgressState({
+    this.isScanning = false,
+    this.done = 0,
+    this.total = 0,
+    this.lastSummary,
+    this.errorMessage,
+  });
+
+  final bool isScanning;
+  final int done;
+  final int total;
+  final ScanSummary? lastSummary;
+  final String? errorMessage;
+
+  ScanProgressState copyWith({
+    bool? isScanning,
+    int? done,
+    int? total,
+    ScanSummary? lastSummary,
+    bool clearLastSummary = false,
+    String? errorMessage,
+    bool clearErrorMessage = false,
+  }) {
+    return ScanProgressState(
+      isScanning: isScanning ?? this.isScanning,
+      done: done ?? this.done,
+      total: total ?? this.total,
+      lastSummary: clearLastSummary ? null : (lastSummary ?? this.lastSummary),
+      errorMessage:
+          clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is ScanProgressState &&
+            other.isScanning == isScanning &&
+            other.done == done &&
+            other.total == total &&
+            other.lastSummary == lastSummary &&
+            other.errorMessage == errorMessage;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(isScanning, done, total, lastSummary, errorMessage);
+}
+
+/// Manages inbox scan progress and coordinates [CaptureCoordinator] runs.
+class ScanProgressNotifier extends Notifier<ScanProgressState> {
+  Future<ScanSummary?>? _activeRun;
+
+  @override
+  ScanProgressState build() => const ScanProgressState();
+
+  /// Runs the onboarding full inbox scan (SEQ-1).
+  Future<ScanSummary?> runFirstScan() {
+    return _startRun(
+      clearLastSummary: true,
+      runner: (onProgress) => ref
+          .read(captureCoordinatorProvider)
+          .runFirstScan(onProgress: onProgress),
+    );
+  }
+
+  /// Runs an app-open or manual catch-up scan (SEQ-3).
+  Future<ScanSummary?> runCatchUp({bool forceFullScan = false}) {
+    return _startRun(
+      clearLastSummary: false,
+      runner: (onProgress) => ref.read(captureCoordinatorProvider).runCatchUp(
+            forceFullScan: forceFullScan,
+            onProgress: onProgress,
+          ),
+    );
+  }
+
+  Future<ScanSummary?> _startRun({
+    required bool clearLastSummary,
+    required Future<ScanSummary?> Function(
+      void Function(int done, int total) onProgress,
+    ) runner,
+  }) {
+    final existing = _activeRun;
+    if (existing != null) {
+      return existing;
+    }
+
+    state = state.copyWith(
+      isScanning: true,
+      done: 0,
+      total: 0,
+      clearLastSummary: clearLastSummary,
+      clearErrorMessage: true,
+    );
+
+    final future = _executeRun(runner);
+    _activeRun = future;
+    future.whenComplete(() {
+      if (identical(_activeRun, future)) {
+        _activeRun = null;
+      }
+    });
+    return future;
+  }
+
+  Future<ScanSummary?> _executeRun(
+    Future<ScanSummary?> Function(
+      void Function(int done, int total) onProgress,
+    ) runner,
+  ) async {
+    try {
+      final summary = await runner((done, total) {
+        if (!ref.mounted) return;
+        state = state.copyWith(
+          isScanning: true,
+          done: done,
+          total: total,
+        );
+      });
+      if (!ref.mounted) return summary;
+      state = state.copyWith(
+        isScanning: false,
+        lastSummary: summary,
+        clearErrorMessage: true,
+      );
+      return summary;
+    } catch (error) {
+      WallyLogger.warn('scan', 'run_failed type=${error.runtimeType}');
+      if (!ref.mounted) return null;
+      state = state.copyWith(
+        isScanning: false,
+        errorMessage: 'Could not finish reading your MoMo messages. Try again.',
+      );
+      return null;
+    }
+  }
+}
+
+/// Persistent SQLite Drift database instance.
+final databaseProvider = Provider<WallyDatabase>((ref) {
+  final db = WallyDatabase.open();
+  ref.onDispose(db.close);
+  return db;
+});
+
+/// Platform SMS bridge (overridable with a fake in tests).
+final smsBridgeProvider = Provider<SmsBridge>((ref) {
+  return const MethodChannelSmsBridge();
+});
+
+/// Transactional SMS parser + deduplication pipeline.
+final ingestionPipelineProvider = Provider<IngestionPipeline>((ref) {
+  return IngestionPipeline(db: ref.watch(databaseProvider));
+});
+
+/// Coordinates live pending drain and incremental inbox catch-up.
+final captureCoordinatorProvider = Provider<CaptureCoordinator>((ref) {
+  final db = ref.watch(databaseProvider);
+  return CaptureCoordinator(
+    bridge: ref.watch(smsBridgeProvider),
+    pipeline: ref.watch(ingestionPipelineProvider),
+    appStateDao: db.appStateDao,
+  );
+});
+
+/// Reactive stream of the single-row `app_state` configuration table.
+final appStateStreamProvider = StreamProvider<AppStateData>((ref) {
+  return ref.watch(databaseProvider).appStateDao.watchState();
+});
+
+/// Reactive stream of active ledger transactions joined with categories.
+final transactionsStreamProvider =
+    StreamProvider<List<TransactionWithCategory>>((ref) {
+  return ref
+      .watch(databaseProvider)
+      .transactionDao
+      .watchActiveTransactionsNewestFirst();
+});
+
+/// Reactive stream of raw SMS messages awaiting review as `unrecognised`.
+final unrecognisedCountProvider = StreamProvider<int>((ref) {
+  return ref
+      .watch(databaseProvider)
+      .rawMessageDao
+      .watchCountByStatus(ParseStatus.unrecognised);
+});
+
+/// Reactive stream of non-deleted transaction count.
+final totalActiveTxnCountProvider = StreamProvider<int>((ref) {
+  return ref.watch(databaseProvider).transactionDao.watchActiveCount();
+});
+
+/// Current scan progress and latest scan summary.
+final scanProgressProvider =
+    NotifierProvider<ScanProgressNotifier, ScanProgressState>(
+  ScanProgressNotifier.new,
+);
