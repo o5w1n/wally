@@ -54,7 +54,14 @@ class QuickLogDraft {
 abstract final class QuickLogParser {
   static final RegExp _whitespacePattern = RegExp(r'\s+');
   static final RegExp _edgePunctuationPattern = RegExp(
-    r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$',
+    r'^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$',
+    unicode: true,
+  );
+  static final RegExp _leadingAmountPunctuation = RegExp(r'^[(!?;:]+');
+  static final RegExp _trailingAmountPunctuation = RegExp(r'[),.!?;:]+$');
+  static final RegExp _standaloneCurrencyPattern = RegExp(
+    r'^(?:GHS|GH₵|GHC)$',
+    caseSensitive: false,
   );
 
   static const Map<String, String> _lexicon = {
@@ -126,16 +133,31 @@ abstract final class QuickLogParser {
 
     for (var i = 0; i < tokens.length; i++) {
       final token = tokens[i];
-      final pesewas = Money.tryParsePesewas(token);
+      final candidate = _stripAmountOuterPunctuation(token);
+      final pesewas = Money.tryParsePesewas(candidate);
       if (pesewas != null) {
-        amounts.add(_AmountToken(index: i, pesewas: pesewas));
-      } else {
-        final cleaned = token
-            .replaceAll(_edgePunctuationPattern, '')
-            .toLowerCase();
-        if (cleaned.isNotEmpty) {
-          wordTokens.add(cleaned);
+        amounts.add(_AmountToken(startIndex: i, endIndex: i, pesewas: pesewas));
+        continue;
+      }
+
+      if (i + 1 < tokens.length &&
+          _standaloneCurrencyPattern.hasMatch(candidate)) {
+        final nextCandidate = _stripAmountOuterPunctuation(tokens[i + 1]);
+        final foldedPesewas = Money.tryParsePesewas('$candidate $nextCandidate');
+        if (foldedPesewas != null) {
+          amounts.add(
+            _AmountToken(startIndex: i, endIndex: i + 1, pesewas: foldedPesewas),
+          );
+          i++;
+          continue;
         }
+      }
+
+      final cleaned = token
+          .replaceAll(_edgePunctuationPattern, '')
+          .toLowerCase();
+      if (cleaned.isNotEmpty) {
+        wordTokens.add(cleaned);
       }
     }
 
@@ -145,18 +167,19 @@ abstract final class QuickLogParser {
       normalized,
       counterpartyRules,
     );
-    final categorySlug = counterpartyCategory ?? _matchLexicon(wordTokens);
-
-    final isInflow =
-        categorySlug == 'income' || wordTokens.any(_inflowKeywords.contains);
+    final hasInflowKeyword = wordTokens.any(_inflowKeywords.contains);
+    final isInflow = counterpartyCategory == 'income' || hasInflowKeyword;
+    final categorySlug =
+        counterpartyCategory ??
+        (isInflow ? 'income' : _matchLexicon(wordTokens));
     final direction = isInflow ? Direction.inflow : Direction.outflow;
 
     final String note;
     if (amounts.length == 1) {
-      final amountIndex = amounts.single.index;
+      final singleAmount = amounts.single;
       final remaining = [
         for (var i = 0; i < tokens.length; i++)
-          if (i != amountIndex) tokens[i],
+          if (i < singleAmount.startIndex || i > singleAmount.endIndex) tokens[i],
       ].join(' ');
       note = remaining.isEmpty ? normalized : remaining;
     } else {
@@ -217,13 +240,22 @@ abstract final class QuickLogParser {
     entries.sort((a, b) => b.key.length.compareTo(a.key.length));
 
     for (final entry in entries) {
-      final pattern = RegExp('(?<![a-z0-9])${RegExp.escape(entry.key)}(?![a-z0-9])');
+      final pattern = RegExp(
+        '(?<![\\p{L}\\p{N}])${RegExp.escape(entry.key)}(?![\\p{L}\\p{N}])',
+        unicode: true,
+      );
       if (pattern.hasMatch(normalizedLower)) {
         return entry.value;
       }
     }
 
     return null;
+  }
+
+  static String _stripAmountOuterPunctuation(String token) {
+    return token
+        .replaceFirst(_leadingAmountPunctuation, '')
+        .replaceFirst(_trailingAmountPunctuation, '');
   }
 
   static String? _matchLexicon(List<String> wordTokens) {
@@ -238,8 +270,13 @@ abstract final class QuickLogParser {
 }
 
 class _AmountToken {
-  final int index;
+  final int startIndex;
+  final int endIndex;
   final int pesewas;
 
-  const _AmountToken({required this.index, required this.pesewas});
+  const _AmountToken({
+    required this.startIndex,
+    required this.endIndex,
+    required this.pesewas,
+  });
 }

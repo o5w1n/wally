@@ -56,6 +56,14 @@ void main() {
 
       expect(registry.parserFor('MobileMoney'), same(first));
     });
+
+    test('ParserRegistry.mtnMomo registers built-in MtnMomoParser', () {
+      final registry = ParserRegistry.mtnMomo();
+
+      expect(registry.parserFor('MobileMoney'), isA<MtnMomoParser>());
+      expect(registry.parserFor('mobilemoney'), isA<MtnMomoParser>());
+      expect(registry.parserFor('Telecel'), isNull);
+    });
   });
 
   group('Models', () {

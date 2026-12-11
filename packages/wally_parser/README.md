@@ -1,39 +1,23 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# wally_parser
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
-
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/tools/pub/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
-
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+Pure-Dart SMS parsing, redaction, currency utilities, and offline quick-log parsing for Wally.
 
 ## Features
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
+- **MTN MoMo SMS parsing (`MtnMomoParser`)**: Parses MTN Mobile Money Ghana SMS notifications into structured `ParsedTransaction` models across transfer, cash-out, bill payment, airtime/data, bank transfer, and interest templates.
+- **Pre-parse filtering (`OtpPromoGuard`)**: Filters OTP/PIN notices, failed transaction alerts, and promotional SMS while allowing valid completed MoMo receipts.
+- **Integer-pesewa money utilities (`Money`)**: Exact `int` pesewas parsing and `GH₵` formatting without floating-point arithmetic.
+- **On-device redaction (`AlertRedactor`)**: Strips phone numbers, monetary amounts, references, and transaction IDs before diagnostics or external sharing.
+- **Offline quick-log parser (`QuickLogParser`)**: Converts short free-text expense/income notes into `QuickLogDraft` entries.
 
 ## Usage
 
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
 ```dart
-const like = 'sample';
+import 'package:wally_parser/wally_parser.dart';
+
+void main() {
+  final registry = ParserRegistry.mtnMomo();
+  final parser = registry.parserFor('MobileMoney');
+  final draft = QuickLogParser.parse('GHS 35 waakye cash', hasCashPool: true);
+}
 ```
-
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.

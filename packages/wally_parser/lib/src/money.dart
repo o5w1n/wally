@@ -7,7 +7,10 @@ abstract final class Money {
     r'^(?:GHS|GH₵|GHC)\s*',
     caseSensitive: false,
   );
-  static final RegExp _amountPattern = RegExp(r'^\d+(\.\d{1,2})?$');
+  static final RegExp _amountPattern = RegExp(r'^\d+(?:\.\d{1,2})?$');
+  static final RegExp _groupedAmountPattern = RegExp(
+    r'^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$',
+  );
 
   // Signed 64-bit integer max divided by 100, to guard against overflow.
   static const int _maxWholeCedis = 92233720368547758;
@@ -30,9 +33,13 @@ abstract final class Money {
   static int? tryParsePesewas(String raw) {
     var normalized = raw.trim();
     normalized = normalized.replaceFirst(_prefixPattern, '');
-    normalized = normalized.replaceAll(',', '');
 
-    if (!_amountPattern.hasMatch(normalized)) {
+    if (normalized.contains(',')) {
+      if (!_groupedAmountPattern.hasMatch(normalized)) {
+        return null;
+      }
+      normalized = normalized.replaceAll(',', '');
+    } else if (!_amountPattern.hasMatch(normalized)) {
       return null;
     }
 

@@ -197,6 +197,71 @@ void main() {
         expect(salary.direction, Direction.inflow);
         expect(salary.categorySlug, 'income');
       });
+
+      test('strips harmless outer punctuation when probing amount tokens', () {
+        for (final entry in [
+          '(35.50) waakye',
+          'waakye 35.50.',
+          '35.50, waakye',
+          'waakye 35.50!',
+          'waakye 35.50?',
+          'waakye 35.50;',
+          'waakye 35.50:',
+        ]) {
+          final draft = QuickLogParser.parse(entry);
+          expect(draft.amountPesewas, 3550, reason: entry);
+          expect(draft.categorySlug, 'food_market', reason: entry);
+          expect(draft.note, 'waakye', reason: entry);
+        }
+
+        final leadingDot = QuickLogParser.parse('.50 waakye');
+        expect(leadingDot.amountPesewas, isNull);
+      });
+
+      test('folds standalone GHS/GH₵/GHC before amount without touching cedis', () {
+        final ghs = QuickLogParser.parse('GHS 35 waakye');
+        expect(ghs.amountPesewas, 3500);
+        expect(ghs.categorySlug, 'food_market');
+        expect(ghs.note, 'waakye');
+
+        final cediSymbol = QuickLogParser.parse('GH₵ 12.50 trotro');
+        expect(cediSymbol.amountPesewas, 1250);
+        expect(cediSymbol.categorySlug, 'transport_fuel');
+        expect(cediSymbol.note, 'trotro');
+
+        final ghc = QuickLogParser.parse('ghc 50, bundle');
+        expect(ghc.amountPesewas, 5000);
+        expect(ghc.categorySlug, 'airtime_data');
+        expect(ghc.note, 'bundle');
+
+        final cedis = QuickLogParser.parse('5 cedis bundle');
+        expect(cedis.amountPesewas, 500);
+        expect(cedis.note, 'cedis bundle');
+      });
+
+      test('preserves Unicode letters and digits in boundaries and word tokens', () {
+        final unicodeCounterparty = QuickLogParser.parse(
+          '50 Kɔfi!',
+          counterpartyRules: {'kɔfi': 'family_gifts'},
+        );
+        expect(unicodeCounterparty.amountPesewas, 5000);
+        expect(unicodeCounterparty.categorySlug, 'family_gifts');
+        expect(unicodeCounterparty.confidence, 0.95);
+
+        final partialWord = QuickLogParser.parse(
+          '50 Kɔfiba',
+          counterpartyRules: {'kɔfi': 'family_gifts'},
+        );
+        expect(partialWord.categorySlug, isNull);
+      });
+
+      test('prefers income category for inflow keywords regardless of word order', () {
+        final draft = QuickLogParser.parse('35 waakye received');
+        expect(draft.amountPesewas, 3500);
+        expect(draft.direction, Direction.inflow);
+        expect(draft.categorySlug, 'income');
+        expect(draft.note, 'waakye received');
+      });
     });
 
     group('QuickLogDraft value semantics and privacy', () {

@@ -48,6 +48,11 @@ void main() {
         '12 34',
         '12.',
         '.50',
+        '35,00',
+        '1,23.45',
+        ',50',
+        '100,',
+        '1,2,3',
       ];
 
       for (final input in invalidInputs) {
@@ -58,6 +63,23 @@ void main() {
         );
         expect(Money.tryParsePesewas(input), isNull);
       }
+    });
+
+    test('enforces 64-bit integer pesewa overflow boundary', () {
+      expect(
+        Money.parsePesewas('92233720368547758.07'),
+        9223372036854775807,
+      );
+      expect(
+        Money.tryParsePesewas('92233720368547758.07'),
+        9223372036854775807,
+      );
+
+      expect(
+        () => Money.parsePesewas('92233720368547758.08'),
+        throwsFormatException,
+      );
+      expect(Money.tryParsePesewas('92233720368547758.08'), isNull);
     });
   });
 

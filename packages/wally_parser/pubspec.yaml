@@ -1,5 +1,5 @@
 name: wally_parser
-description: A starting point for Dart libraries or applications.
+description: Pure-Dart SMS parser, redaction engine, and offline quick-log parser for Wally.
 version: 1.0.0
 # repository: https://github.com/my_org/my_repo
 

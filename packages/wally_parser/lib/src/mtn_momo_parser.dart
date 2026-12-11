@@ -92,6 +92,15 @@ class MtnMomoParser implements MessageParser {
   }
 
   static ParseResult _parseReceived(RegExpMatch match, int receivedAt) {
+    final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
+    final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
+    final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
+    if (amountPesewas == null ||
+        feePesewas == null ||
+        balanceAfterPesewas == null) {
+      return const Unrecognised();
+    }
+
     final name = match.namedGroup('name')!.trim();
     final rawRef = match.namedGroup('ref')!;
     final type = name == 'Interest Payments'
@@ -103,10 +112,10 @@ class MtnMomoParser implements MessageParser {
     return Parsed(
       ParsedTransaction(
         type: type,
-        amountPesewas: Money.parsePesewas(match.namedGroup('amt')!),
-        feePesewas: Money.parsePesewas(match.namedGroup('fee')!),
+        amountPesewas: amountPesewas,
+        feePesewas: feePesewas,
         taxPesewas: null,
-        balanceAfterPesewas: Money.parsePesewas(match.namedGroup('bal')!),
+        balanceAfterPesewas: balanceAfterPesewas,
         counterpartyName: name,
         counterpartyId: null,
         reference: _normalizeReference(rawRef),
@@ -117,6 +126,19 @@ class MtnMomoParser implements MessageParser {
   }
 
   static ParseResult _parseBillPayment(RegExpMatch match) {
+    final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
+    final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
+    final taxPesewas = Money.tryParsePesewas(match.namedGroup('tax')!);
+    final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
+    final occurredAt = _parseUtcTimestamp(match.namedGroup('at')!);
+    if (amountPesewas == null ||
+        feePesewas == null ||
+        taxPesewas == null ||
+        balanceAfterPesewas == null ||
+        occurredAt == null) {
+      return const Unrecognised();
+    }
+
     final name = match.namedGroup('name')!.trim();
     final type = _airtimeDataPayees.contains(name)
         ? TransactionType.airtimeData
@@ -125,20 +147,31 @@ class MtnMomoParser implements MessageParser {
     return Parsed(
       ParsedTransaction(
         type: type,
-        amountPesewas: Money.parsePesewas(match.namedGroup('amt')!),
-        feePesewas: Money.parsePesewas(match.namedGroup('fee')!),
-        taxPesewas: Money.parsePesewas(match.namedGroup('tax')!),
-        balanceAfterPesewas: Money.parsePesewas(match.namedGroup('bal')!),
+        amountPesewas: amountPesewas,
+        feePesewas: feePesewas,
+        taxPesewas: taxPesewas,
+        balanceAfterPesewas: balanceAfterPesewas,
         counterpartyName: name,
         counterpartyId: null,
         reference: _normalizeReference(match.namedGroup('ref')!),
         providerTxnId: match.namedGroup('id')!,
-        occurredAt: _parseUtcTimestamp(match.namedGroup('at')!),
+        occurredAt: occurredAt,
       ),
     );
   }
 
   static ParseResult _parsePaymentMade(RegExpMatch match, int receivedAt) {
+    final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
+    final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
+    final taxPesewas = Money.tryParsePesewas(match.namedGroup('tax')!);
+    final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
+    if (amountPesewas == null ||
+        feePesewas == null ||
+        taxPesewas == null ||
+        balanceAfterPesewas == null) {
+      return const Unrecognised();
+    }
+
     final name = match.namedGroup('name')!.trim();
     final type = name.endsWith('@mmibkpush')
         ? TransactionType.bankTransferOut
@@ -147,10 +180,10 @@ class MtnMomoParser implements MessageParser {
     return Parsed(
       ParsedTransaction(
         type: type,
-        amountPesewas: Money.parsePesewas(match.namedGroup('amt')!),
-        feePesewas: Money.parsePesewas(match.namedGroup('fee')!),
-        taxPesewas: Money.parsePesewas(match.namedGroup('tax')!),
-        balanceAfterPesewas: Money.parsePesewas(match.namedGroup('bal')!),
+        amountPesewas: amountPesewas,
+        feePesewas: feePesewas,
+        taxPesewas: taxPesewas,
+        balanceAfterPesewas: balanceAfterPesewas,
         counterpartyName: name,
         counterpartyId: null,
         reference: _normalizeReference(match.namedGroup('ref')!),
@@ -161,13 +194,24 @@ class MtnMomoParser implements MessageParser {
   }
 
   static ParseResult _parseCashOut(RegExpMatch match, int receivedAt) {
+    final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
+    final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
+    final taxPesewas = Money.tryParsePesewas(match.namedGroup('tax')!);
+    final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
+    if (amountPesewas == null ||
+        feePesewas == null ||
+        taxPesewas == null ||
+        balanceAfterPesewas == null) {
+      return const Unrecognised();
+    }
+
     return Parsed(
       ParsedTransaction(
         type: TransactionType.cashOut,
-        amountPesewas: Money.parsePesewas(match.namedGroup('amt')!),
-        feePesewas: Money.parsePesewas(match.namedGroup('fee')!),
-        taxPesewas: Money.parsePesewas(match.namedGroup('tax')!),
-        balanceAfterPesewas: Money.parsePesewas(match.namedGroup('bal')!),
+        amountPesewas: amountPesewas,
+        feePesewas: feePesewas,
+        taxPesewas: taxPesewas,
+        balanceAfterPesewas: balanceAfterPesewas,
         counterpartyName: match.namedGroup('name')!.trim(),
         counterpartyId: null,
         reference: null,
@@ -184,20 +228,32 @@ class MtnMomoParser implements MessageParser {
 
   // MTN Ghana timestamps in BILL_PAYMENT SMS are local Africa/Accra time
   // (UTC+0, no DST), which maps directly to DateTime.utc.
-  static int _parseUtcTimestamp(String raw) {
-    final year = int.parse(raw.substring(0, 4));
-    final month = int.parse(raw.substring(5, 7));
-    final day = int.parse(raw.substring(8, 10));
-    final hour = int.parse(raw.substring(11, 13));
-    final minute = int.parse(raw.substring(14, 16));
-    final second = int.parse(raw.substring(17, 19));
-    return DateTime.utc(
-      year,
-      month,
-      day,
-      hour,
-      minute,
-      second,
-    ).millisecondsSinceEpoch;
+  static int? _parseUtcTimestamp(String raw) {
+    final year = int.tryParse(raw.substring(0, 4));
+    final month = int.tryParse(raw.substring(5, 7));
+    final day = int.tryParse(raw.substring(8, 10));
+    final hour = int.tryParse(raw.substring(11, 13));
+    final minute = int.tryParse(raw.substring(14, 16));
+    final second = int.tryParse(raw.substring(17, 19));
+    if (year == null ||
+        month == null ||
+        day == null ||
+        hour == null ||
+        minute == null ||
+        second == null) {
+      return null;
+    }
+
+    final dt = DateTime.utc(year, month, day, hour, minute, second);
+    if (dt.year != year ||
+        dt.month != month ||
+        dt.day != day ||
+        dt.hour != hour ||
+        dt.minute != minute ||
+        dt.second != second) {
+      return null;
+    }
+
+    return dt.millisecondsSinceEpoch;
   }
 }

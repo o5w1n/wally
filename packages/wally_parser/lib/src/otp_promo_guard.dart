@@ -1,3 +1,6 @@
+import 'models.dart';
+import 'mtn_momo_parser.dart';
+
 /// Pre-parse guard that filters out OTP/PIN notices, failed transactions, and
 /// promotional SMS before template matching runs.
 abstract final class OtpPromoGuard {
@@ -39,6 +42,9 @@ abstract final class OtpPromoGuard {
   static String? check(String body) {
     for (final rule in _rules) {
       if (rule.pattern.hasMatch(body)) {
+        if (const MtnMomoParser().parse('MobileMoney', body, 0) is Parsed) {
+          return null;
+        }
         return rule.reason;
       }
     }

@@ -227,5 +227,31 @@ void main() {
         const Unrecognised(),
       );
     });
+
+    test('returns Unrecognised for invalid calendar date in BILL_PAYMENT', () {
+      const sms =
+          'Your payment of GHS 50.00 to ECG PREPAID has been completed at '
+          '2026-13-45 10:00:00. Reference: Meter. '
+          'Your new balance: GHS 150.00. Fee was GHS 0.00 Tax was GHS 0.00. '
+          'Financial Transaction Id: 91323392299. External Transaction Id: -.';
+
+      expect(
+        parser.parse('MobileMoney', sms, fallbackTimestamp),
+        const Unrecognised(),
+      );
+    });
+
+    test('returns Unrecognised instead of throwing on overflowing amount', () {
+      const sms =
+          'Payment made for GHS 99999999999999999999.00 to KOFI MENSAH. '
+          'Current Balance: GHS 100.00. Available Balance: GHS 100.00. '
+          'Reference: Test. Transaction ID: 90007948899. '
+          'Fee charged: GHS 0.00 TAX charged: GHS 0.00.';
+
+      expect(
+        parser.parse('MobileMoney', sms, fallbackTimestamp),
+        const Unrecognised(),
+      );
+    });
   });
 }
