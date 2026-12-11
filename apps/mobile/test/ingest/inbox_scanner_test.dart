@@ -66,10 +66,26 @@ class _FakeSmsBridge implements SmsBridge {
   }
 
   @override
-  Future<List<PendingSmsRecord>> drainPendingSms() async => const [];
+  Future<List<PendingSmsRecord>> stagePendingSms() async => const [];
+
+  @override
+  Future<void> ackPendingSms() async {}
 
   @override
   Future<void> scheduleDailyCatchUp() async {}
+}
+
+/// Throws for any SMS whose body contains `BOOM`, simulating a storage failure.
+class _FailingPipeline extends IngestionPipeline {
+  _FailingPipeline({required super.db, super.nowUtcMs, super.nextId});
+
+  @override
+  Future<IngestOutcome> ingest(IncomingSms sms) {
+    if (sms.body.contains('BOOM')) {
+      throw StateError('Simulated ingest failure');
+    }
+    return super.ingest(sms);
+  }
 }
 
 String _momoTransferSms(int index) {
@@ -163,6 +179,51 @@ void main() {
       },
     );
 
+    test('a message that fails to ingest is counted and the scan continues',
+        () async {
+      final failing = _FailingPipeline(
+        db: db,
+        nowUtcMs: () => 1790083065000,
+        nextId: () {
+          idCounter += 1;
+          return 'id-$idCounter';
+        },
+      );
+      final bridge = _FakeSmsBridge(
+        pages: [
+          [
+            InboxSmsRecord(
+              smsId: 1,
+              address: 'MobileMoney',
+              body: _momoTransferSms(1),
+              dateUtcMs: 1790000001000,
+            ),
+            const InboxSmsRecord(
+              smsId: 2,
+              address: 'MobileMoney',
+              body: 'BOOM',
+              dateUtcMs: 1790000002000,
+            ),
+            InboxSmsRecord(
+              smsId: 3,
+              address: 'MobileMoney',
+              body: _momoTransferSms(3),
+              dateUtcMs: 1790000003000,
+            ),
+          ],
+        ],
+      );
+      final scanner = InboxScanner(bridge: bridge, pipeline: failing);
+
+      final summary = await scanner.scan(senders: defaultAllowlistedSenders);
+
+      expect(summary.scanned, 2);
+      expect(summary.newTransactions, 2);
+      expect(summary.failed, 1);
+      expect(bridge.closeCursorCalls, 1);
+      expect(await db.select(db.transactions).get(), hasLength(2));
+    });
+
     test('empty inbox (total = 0) still calls closeInboxCursor() in finally',
         () async {
       final bridge = _FakeSmsBridge(totalCount: 0, pages: const []);
@@ -247,7 +308,7 @@ void main() {
               },
             ],
           'closeInboxCursor' => null,
-          'drainPendingSms' => [
+          'stagePendingSms' => [
               {
                 'address': 'MobileMoney',
                 'body':
@@ -255,6 +316,7 @@ void main() {
                 'receivedAt': 1790000002000,
               },
             ],
+          'ackPendingSms' => null,
           'scheduleDailyCatchUp' => null,
           _ => null,
         };
@@ -282,10 +344,11 @@ void main() {
 
       await bridge.closeInboxCursor();
 
-      final pending = await bridge.drainPendingSms();
+      final pending = await bridge.stagePendingSms();
       expect(pending, hasLength(1));
       expect(pending.first.address, 'MobileMoney');
       expect(pending.first.receivedAtUtcMs, 1790000002000);
+      await bridge.ackPendingSms();
 
       await bridge.scheduleDailyCatchUp();
 
@@ -296,7 +359,8 @@ void main() {
         'openInboxCursor',
         'nextInboxPage',
         'closeInboxCursor',
-        'drainPendingSms',
+        'stagePendingSms',
+        'ackPendingSms',
         'scheduleDailyCatchUp',
       ]);
       expect(calls[3].arguments, {

@@ -355,8 +355,44 @@ void main() {
         ),
       );
       expect(second, IngestOutcome.duplicateRaw);
-      expect(await db.select(db.rawMessages).get(), hasLength(1));
+      final rawRows2 = await db.select(db.rawMessages).get();
+      expect(rawRows2, hasLength(1));
+      expect(rawRows2.single.smsId, 42);
+      expect(rawRows2.single.receivedAt, 1790083065000);
       expect(await db.select(db.transactions).get(), hasLength(1));
+    });
+
+    test('3b. inbox duplicate of a live-captured SMS backfills smsId and inbox date', () async {
+      final pipeline = IngestionPipeline(
+        db: db,
+        nowUtcMs: nowUtcMs,
+        nextId: nextId,
+      );
+
+      await pipeline.ingest(
+        const IncomingSms(
+          sender: 'MobileMoney',
+          body: sampleTransferOutSms,
+          receivedAtUtcMs: 1790083080000,
+          source: TxnSource.smsLive,
+        ),
+      );
+      final outcome = await pipeline.ingest(
+        const IncomingSms(
+          sender: 'MobileMoney',
+          body: sampleTransferOutSms,
+          receivedAtUtcMs: 1790083065000,
+          smsInboxId: 77,
+          source: TxnSource.smsBackfill,
+        ),
+      );
+
+      expect(outcome, IngestOutcome.duplicateRaw);
+      final raw = (await db.select(db.rawMessages).get()).single;
+      expect(raw.smsId, 77);
+      expect(raw.receivedAt, 1790083065000);
+      final txn = (await db.select(db.transactions).get()).single;
+      expect(txn.source, TxnSource.smsLive);
     });
 
     test('4. different normalised body with same providerTxnId returns mergedExisting and updates unedited txn', () async {

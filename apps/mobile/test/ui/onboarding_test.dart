@@ -88,11 +88,11 @@ class _FakeSmsBridge implements SmsBridge {
   Future<void> closeInboxCursor() async {}
 
   @override
-  Future<List<PendingSmsRecord>> drainPendingSms() async {
-    final drained = List<PendingSmsRecord>.from(pendingQueue);
-    pendingQueue.clear();
-    return drained;
-  }
+  Future<List<PendingSmsRecord>> stagePendingSms() async =>
+      List<PendingSmsRecord>.from(pendingQueue);
+
+  @override
+  Future<void> ackPendingSms() async => pendingQueue.clear();
 
   @override
   Future<void> scheduleDailyCatchUp() async {

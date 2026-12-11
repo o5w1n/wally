@@ -56,9 +56,10 @@ class CaptureCoordinator {
   }
 
   /// Executes SEQ-3: checks permission (marking `revoked` on SM-3 loss),
-  /// drains the native pending SMS queue as `smsLive`, scans the inbox
-  /// (`-24h` overlap window unless [forceFullScan] or never scanned), updates
-  /// `lastInboxScanAt`, and schedules the daily WorkManager catch-up.
+  /// ingests the native pending SMS queue as `smsLive` (acking it only if every
+  /// item was stored), scans the inbox (`-24h` overlap window unless
+  /// [forceFullScan] or never scanned), updates `lastInboxScanAt` only if
+  /// nothing failed, and schedules the daily WorkManager catch-up.
   Future<ScanSummary?> runCatchUp({
     bool forceFullScan = false,
     void Function(int done, int total)? onProgress,
@@ -118,10 +119,11 @@ class CaptureCoordinator {
       await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
     }
 
-    final pending = await _bridge.drainPendingSms();
+    final pending = await _bridge.stagePendingSms();
     var liveScanned = 0;
     var liveNew = 0;
     var liveUnrecognised = 0;
+    var liveFailed = 0;
 
     for (final item in pending) {
       final sender = item.address.trim();
@@ -129,20 +131,31 @@ class CaptureCoordinator {
           item.body.trim().isEmpty) {
         continue;
       }
-      final outcome = await _pipeline.ingest(
-        IncomingSms(
-          sender: sender,
-          body: item.body,
-          receivedAtUtcMs: item.receivedAtUtcMs,
-          source: TxnSource.smsLive,
-        ),
-      );
+      final IngestOutcome outcome;
+      try {
+        outcome = await _pipeline.ingest(
+          IncomingSms(
+            sender: sender,
+            body: item.body,
+            receivedAtUtcMs: item.receivedAtUtcMs,
+            source: TxnSource.smsLive,
+          ),
+        );
+      } catch (e) {
+        // Left staged (no ack below), so the next catch-up retries it.
+        liveFailed += 1;
+        WallyLogger.warn('capture', 'live ingest failed (${e.runtimeType})');
+        continue;
+      }
       liveScanned += 1;
       if (outcome == IngestOutcome.newTransaction) {
         liveNew += 1;
       } else if (outcome == IngestOutcome.unrecognised) {
         liveUnrecognised += 1;
       }
+    }
+    if (liveFailed == 0) {
+      await _bridge.ackPendingSms();
     }
 
     final int? sinceUtcMs = (forceFullScan || state.lastInboxScanAt == null)
@@ -155,17 +168,23 @@ class CaptureCoordinator {
       onProgress: onProgress,
     );
 
-    await appStateDao.updateLastInboxScanAt(_nowUtcMs());
+    final failed = liveFailed + inboxSummary.failed;
+    // Holding the checkpoint back makes the next catch-up retry failed messages.
+    if (failed == 0) {
+      await appStateDao.updateLastInboxScanAt(_nowUtcMs());
+    }
     await _bridge.scheduleDailyCatchUp();
 
     final summary = ScanSummary(
       scanned: liveScanned + inboxSummary.scanned,
       newTransactions: liveNew + inboxSummary.newTransactions,
       unrecognised: liveUnrecognised + inboxSummary.unrecognised,
+      failed: failed,
     );
     WallyLogger.info(
       'capture',
-      'scanned=${summary.scanned} new=${summary.newTransactions} unrecognised=${summary.unrecognised}',
+      'scanned=${summary.scanned} new=${summary.newTransactions} '
+          'unrecognised=${summary.unrecognised} failed=${summary.failed}',
     );
     return summary;
   }

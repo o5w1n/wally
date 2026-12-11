@@ -80,6 +80,15 @@ class IngestionPipeline {
       final existingRaw =
           await db.rawMessageDao.findBySenderAndHash(canonicalSender, bodyHash);
       if (existingRaw != null) {
+        // A live-captured SMS has no inbox id until the inbox scan sees it.
+        final inboxId = sms.smsInboxId;
+        if (existingRaw.smsId == null && inboxId != null) {
+          await db.rawMessageDao.attachInboxRow(
+            existingRaw.id,
+            smsId: inboxId,
+            receivedAtUtcMs: sms.receivedAtUtcMs,
+          );
+        }
         WallyLogger.info('ingest', 'outcome=duplicateRaw');
         return IngestOutcome.duplicateRaw;
       }

@@ -38,32 +38,34 @@ class PendingSmsQueue(private val file: File) {
         }
     }
 
-    fun drainAll(): List<PendingSmsEntry> {
+    /**
+     * Moves queued entries into the staging file and returns everything staged. Entries stay
+     * staged, and are returned again, until [ack] confirms Dart has stored them.
+     */
+    fun stageAll(): List<PendingSmsEntry> {
         synchronized(FILE_LOCK) {
-            val drainingFile = File(file.parentFile, "${file.name}.draining")
-            val entries = mutableListOf<PendingSmsEntry>()
-
-            // Recover any leftover entries if a previous drain was interrupted before deletion.
-            if (drainingFile.exists()) {
-                readEntriesFromFile(drainingFile, entries)
-                drainingFile.delete()
-            }
-
+            val staging = stagingFile()
             if (file.exists()) {
-                val staged = file.renameTo(drainingFile)
-                if (staged) {
-                    readEntriesFromFile(drainingFile, entries)
-                    drainingFile.delete()
-                } else {
-                    readEntriesFromFile(file, entries)
-                    if (!file.delete()) {
-                        file.writeText("", Charsets.UTF_8)
-                    }
+                staging.appendBytes(file.readBytes())
+                if (!file.delete()) {
+                    file.writeText("", Charsets.UTF_8)
                 }
             }
+            if (!staging.exists()) return emptyList()
+            val entries = mutableListOf<PendingSmsEntry>()
+            readEntriesFromFile(staging, entries)
             return entries
         }
     }
+
+    /** Discards staged entries. Entries enqueued after the last [stageAll] are kept. */
+    fun ack() {
+        synchronized(FILE_LOCK) {
+            stagingFile().delete()
+        }
+    }
+
+    private fun stagingFile(): File = File(file.parentFile, "${file.name}.draining")
 
     private fun readEntriesFromFile(source: File, out: MutableList<PendingSmsEntry>) {
         source.bufferedReader(Charsets.UTF_8).useLines { lines ->

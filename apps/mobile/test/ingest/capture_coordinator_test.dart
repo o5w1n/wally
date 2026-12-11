@@ -16,6 +16,7 @@ class _FakeSmsBridge implements SmsBridge {
   int openCursorCalls = 0;
   int closeCursorCalls = 0;
   int drainPendingCalls = 0;
+  int ackPendingCalls = 0;
   int scheduleDailyCatchUpCalls = 0;
   final List<int?> sinceUtcMsHistory = [];
 
@@ -74,11 +75,15 @@ class _FakeSmsBridge implements SmsBridge {
   }
 
   @override
-  Future<List<PendingSmsRecord>> drainPendingSms() async {
+  Future<List<PendingSmsRecord>> stagePendingSms() async {
     drainPendingCalls += 1;
-    final drained = List<PendingSmsRecord>.from(pendingQueue);
+    return List<PendingSmsRecord>.from(pendingQueue);
+  }
+
+  @override
+  Future<void> ackPendingSms() async {
+    ackPendingCalls += 1;
     pendingQueue.clear();
-    return drained;
   }
 
   @override
@@ -102,6 +107,19 @@ class _SlowFakeSmsBridge extends _FakeSmsBridge {
       await cursorGate.future;
     }
     return super.nextInboxPage(pageSize: pageSize);
+  }
+}
+
+/// Throws for any SMS whose body contains `BOOM`, simulating a storage failure.
+class _FailingPipeline extends IngestionPipeline {
+  _FailingPipeline({required super.db, super.nowUtcMs, super.nextId});
+
+  @override
+  Future<IngestOutcome> ingest(IncomingSms sms) {
+    if (sms.body.contains('BOOM')) {
+      throw StateError('Simulated ingest failure');
+    }
+    return super.ingest(sms);
   }
 }
 
@@ -364,6 +382,102 @@ void main() {
       expect(state.smsPermissionState, SmsPermissionState.granted);
       expect(state.lastInboxScanAt, clockMs);
     });
+
+    test('ingest failures do not stop capture, and keep lastInboxScanAt so they are retried', () async {
+      const initialScanAt = 1790050000000;
+      await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+      await db.appStateDao.updateLastInboxScanAt(initialScanAt);
+
+      final bridge = _FakeSmsBridge()
+        ..pendingQueue = [
+          const PendingSmsRecord(
+            address: 'MobileMoney',
+            body: 'BOOM live',
+            receivedAtUtcMs: initialScanAt + 500,
+          ),
+          const PendingSmsRecord(
+            address: 'MobileMoney',
+            body: sampleSms,
+            receivedAtUtcMs: initialScanAt + 600,
+          ),
+        ]
+        ..inboxRecords = [
+          const InboxSmsRecord(
+            smsId: 1,
+            address: 'MobileMoney',
+            body: 'BOOM inbox',
+            dateUtcMs: initialScanAt + 1000,
+          ),
+          const InboxSmsRecord(
+            smsId: 2,
+            address: 'MobileMoney',
+            body: olderSms,
+            dateUtcMs: initialScanAt + 2000,
+          ),
+        ];
+
+      final coordinator = CaptureCoordinator(
+        bridge: bridge,
+        pipeline: _FailingPipeline(
+          db: db,
+          nowUtcMs: () => clockMs,
+          nextId: () {
+            idCounter += 1;
+            return 'id-$idCounter';
+          },
+        ),
+        appStateDao: db.appStateDao,
+        nowUtcMs: () => clockMs,
+      );
+
+      final summary = await coordinator.runCatchUp();
+
+      expect(summary, isNotNull);
+      expect(summary!.newTransactions, 2);
+      expect(summary.failed, 2);
+      expect(bridge.ackPendingCalls, 0);
+      expect(bridge.pendingQueue, hasLength(2));
+      expect(bridge.scheduleDailyCatchUpCalls, 1);
+      expect(await db.select(db.transactions).get(), hasLength(2));
+
+      final state = await db.appStateDao.getState();
+      expect(state.lastInboxScanAt, initialScanAt);
+    });
+
+    test(
+      'acks pending SMS once stored, even if the inbox scan then throws',
+      () async {
+        await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+        final bridge = _FakeSmsBridge()
+          ..throwOnNextPage = true
+          ..pendingQueue = [
+            const PendingSmsRecord(
+              address: 'MobileMoney',
+              body: sampleSms,
+              receivedAtUtcMs: 1790050000000,
+            ),
+          ]
+          ..inboxRecords = [
+            const InboxSmsRecord(
+              smsId: 1,
+              address: 'MobileMoney',
+              body: olderSms,
+              dateUtcMs: 1790050001000,
+            ),
+          ];
+
+        final coordinator = CaptureCoordinator(
+          bridge: bridge,
+          pipeline: pipeline,
+          appStateDao: db.appStateDao,
+          nowUtcMs: () => clockMs,
+        );
+
+        await expectLater(() => coordinator.runCatchUp(), throwsStateError);
+        expect(bridge.ackPendingCalls, 1);
+        expect(bridge.pendingQueue, isEmpty);
+      },
+    );
 
     test('skips non-allowlisted or blank pending SMS entries safely', () async {
       await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);

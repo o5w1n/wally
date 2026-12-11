@@ -41,6 +41,19 @@ class RawMessageDao extends DatabaseAccessor<WallyDatabase>
     );
   }
 
+  Future<void> attachInboxRow(
+    String id, {
+    required int smsId,
+    required int receivedAtUtcMs,
+  }) {
+    return (update(rawMessages)..where((t) => t.id.equals(id))).write(
+      RawMessagesCompanion(
+        smsId: Value(smsId),
+        receivedAt: Value(receivedAtUtcMs),
+      ),
+    );
+  }
+
   Future<List<RawMessage>> listByStatus(ParseStatus status) {
     return (select(rawMessages)
           ..where((t) => t.parseStatus.equalsValue(status))
