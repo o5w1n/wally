@@ -52,6 +52,17 @@ abstract final class Categoriser {
     return resolved;
   }
 
+  static String? normalizeId(String? value) {
+    final trimmed = value?.trim().toLowerCase();
+    return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+
+  static String? normalizeName(String? value) {
+    if (value == null) return null;
+    final normalized = _normalizeText(value);
+    return normalized.isEmpty ? null : normalized;
+  }
+
   static String _normalizeText(String value) =>
       value.trim().replaceAll(_whitespaceRuns, ' ').toLowerCase();
 

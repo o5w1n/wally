@@ -18,18 +18,27 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Native MethodChannel bridge ("com.wally/sms_bridge") exposing runtime SMS permission helpers,
- * paged inbox cursor access, pending broadcast queue draining, and daily WorkManager scheduling.
+ * paged inbox cursor access, pending broadcast queue draining, To Sort notifications, Android
+ * share sheets, and daily WorkManager scheduling.
  * Contains zero SMS parsing and zero logging of SMS contents.
  */
 class SmsBridgePlugin(
-    private val activity: Activity,
+    private val appContext: Context,
     messenger: BinaryMessenger,
+    private val activity: Activity? = null,
+    private val onLiveDrainComplete: ((Boolean) -> Unit)? = null,
 ) : MethodChannel.MethodCallHandler {
 
-    private val appContext: Context = activity.applicationContext
+    constructor(activity: Activity, messenger: BinaryMessenger) : this(
+        appContext = activity.applicationContext,
+        messenger = messenger,
+        activity = activity,
+    )
+
     private val channel = MethodChannel(messenger, CHANNEL_NAME)
     private val cursorStore = SmsCursorStore.forContentResolver(appContext.contentResolver)
     private val pendingQueue = PendingSmsQueue(PendingSmsQueue.defaultFile(appContext))
@@ -69,6 +78,14 @@ class SmsBridgePlugin(
                 CatchUpWorker.schedule(appContext)
                 null
             }
+            "postToSortNotification" -> handlePostToSortNotification(call, result)
+            "consumeInitialSortTxnId" -> result.success(pendingSortTxnId.getAndSet(null))
+            "shareText" -> handleShareText(call, result)
+            "completeLiveDrain" -> {
+                val success = call.argument<Boolean>("success") ?: false
+                onLiveDrainComplete?.invoke(success)
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
@@ -94,8 +111,9 @@ class SmsBridgePlugin(
                 // shouldShowRequestPermissionRationale(READ_SMS) == false both before and after
                 // requestPermissions(). When the user is shown the prompt and taps "Don't allow",
                 // Android flips the rationale flag to true, which we classify as "denied".
-                val hasRationaleAfter = ActivityCompat.shouldShowRequestPermissionRationale(
-                    activity,
+                val act = activity
+                val hasRationaleAfter = act != null && ActivityCompat.shouldShowRequestPermissionRationale(
+                    act,
                     Manifest.permission.READ_SMS,
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -132,28 +150,76 @@ class SmsBridgePlugin(
             result.success("granted")
             return
         }
+        val act = activity
+        if (act == null) {
+            result.error("NO_ACTIVITY", "An Activity is required to request SMS permissions.", null)
+            return
+        }
         if (pendingPermissionResult != null) {
             result.error("PERMISSION_IN_PROGRESS", "An SMS permission request is already active.", null)
             return
         }
         pendingPermissionResult = result
         hadRationaleBeforeRequest = ActivityCompat.shouldShowRequestPermissionRationale(
-            activity,
+            act,
             Manifest.permission.READ_SMS,
         )
-        ActivityCompat.requestPermissions(activity, SMS_PERMISSIONS, REQUEST_CODE_SMS)
+        ActivityCompat.requestPermissions(act, SMS_PERMISSIONS, REQUEST_CODE_SMS)
     }
 
     private fun launchAppSettings(): Boolean {
+        val targetContext: Context = activity ?: appContext
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", activity.packageName, null),
+            Uri.fromParts("package", targetContext.packageName, null),
         )
+        if (activity == null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         return try {
-            activity.startActivity(intent)
+            targetContext.startActivity(intent)
             true
         } catch (_: ActivityNotFoundException) {
             false
+        }
+    }
+
+    private fun handlePostToSortNotification(call: MethodCall, result: MethodChannel.Result) {
+        val txnId = call.argument<String>("txnId")?.trim()
+        val amountFormatted = call.argument<String>("amountFormatted")?.trim()
+        val counterpartyName = call.argument<String>("counterpartyName")
+        if (txnId.isNullOrEmpty() || amountFormatted.isNullOrEmpty()) {
+            result.error("INVALID_ARGS", "txnId and amountFormatted are required.", null)
+            return
+        }
+        ToSortNotifier.notify(appContext, txnId, amountFormatted, counterpartyName)
+        result.success(null)
+    }
+
+    private fun handleShareText(call: MethodCall, result: MethodChannel.Result) {
+        val text = call.argument<String>("text")
+        if (text.isNullOrBlank()) {
+            result.error("INVALID_ARGS", "text must be non-blank.", null)
+            return
+        }
+        val subject = call.argument<String>("subject")
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            if (!subject.isNullOrBlank()) {
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+            }
+        }
+        val chooser = Intent.createChooser(sendIntent, null)
+        val targetContext: Context = activity ?: appContext
+        if (activity == null) {
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            targetContext.startActivity(chooser)
+            result.success(null)
+        } catch (_: ActivityNotFoundException) {
+            result.error("SHARE_UNAVAILABLE", "No app available to share text.", null)
         }
     }
 
@@ -237,9 +303,17 @@ class SmsBridgePlugin(
         const val CHANNEL_NAME = "com.wally/sms_bridge"
         private const val REQUEST_CODE_SMS = 4107
         private const val DEFAULT_PAGE_SIZE = 200
+        private val pendingSortTxnId = AtomicReference<String?>(null)
         private val SMS_PERMISSIONS = arrayOf(
             Manifest.permission.READ_SMS,
             Manifest.permission.RECEIVE_SMS,
         )
+
+        fun setPendingSortTxnId(txnId: String?) {
+            val cleaned = txnId?.trim()
+            if (!cleaned.isNullOrEmpty()) {
+                pendingSortTxnId.set(cleaned)
+            }
+        }
     }
 }

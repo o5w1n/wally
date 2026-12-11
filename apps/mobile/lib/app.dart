@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/db/tables.dart';
 import 'providers/app_providers.dart';
+import 'providers/daily_loop_providers.dart';
 import 'router/app_router.dart';
+import 'ui/theme/wally_theme.dart';
 
 /// Root Wally application widget.
 ///
@@ -100,6 +102,14 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
         return;
       }
 
+      final pendingTxnId =
+          await ref.read(smsBridgeProvider).consumeInitialSortTxnId();
+      if (mounted && pendingTxnId != null && pendingTxnId.trim().isNotEmpty) {
+        ref
+            .read(pendingNotificationSortTxnIdProvider.notifier)
+            .setTxnId(pendingTxnId.trim());
+      }
+
       if (appState.smsPermissionState == SmsPermissionState.granted) {
         await ref.read(scanProgressProvider.notifier).runCatchUp();
       } else if (appState.smsPermissionState == SmsPermissionState.denied ||
@@ -115,15 +125,24 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
     }
   }
 
+  ThemeMode _resolveThemeMode(String? raw) {
+    return switch (raw) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
+    final themeModeRaw =
+        ref.watch(appStateStreamProvider).asData?.value.themeMode;
     return MaterialApp.router(
       title: 'Wally',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0E6F5C)),
-      ),
+      theme: WallyTheme.light(),
+      darkTheme: WallyTheme.dark(),
+      themeMode: _resolveThemeMode(themeModeRaw),
       routerConfig: router,
     );
   }

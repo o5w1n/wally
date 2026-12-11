@@ -90,6 +90,22 @@ class _FakeSmsBridge implements SmsBridge {
   Future<void> scheduleDailyCatchUp() async {
     scheduleDailyCatchUpCalls += 1;
   }
+
+  @override
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  }) async {}
+
+  @override
+  Future<String?> consumeInitialSortTxnId() async => null;
+
+  @override
+  Future<void> shareText({required String text, String? subject}) async {}
+
+  @override
+  Future<void> completeLiveDrain({required bool success}) async {}
 }
 
 class _SlowFakeSmsBridge extends _FakeSmsBridge {

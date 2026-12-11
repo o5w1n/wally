@@ -1,0 +1,211 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wally_mobile/app.dart';
+import 'package:wally_mobile/data/db/default_categories.dart';
+import 'package:wally_mobile/data/db/tables.dart';
+import 'package:wally_mobile/data/db/wally_database.dart';
+import 'package:wally_mobile/ingest/sms_bridge.dart';
+import 'package:wally_mobile/providers/app_providers.dart';
+import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_parser/wally_parser.dart';
+
+class _FakeSmsBridge implements SmsBridge {
+  @override
+  Future<bool> checkPermission() async => true;
+
+  @override
+  Future<PermissionRequestOutcome> requestPermission() async =>
+      PermissionRequestOutcome.granted;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<int> openInboxCursor({
+    required List<String> senders,
+    int? sinceUtcMs,
+  }) async =>
+      0;
+
+  @override
+  Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
+      const [];
+
+  @override
+  Future<void> closeInboxCursor() async {}
+
+  @override
+  Future<List<PendingSmsRecord>> stagePendingSms() async => const [];
+
+  @override
+  Future<void> ackPendingSms() async {}
+
+  @override
+  Future<void> scheduleDailyCatchUp() async {}
+
+  @override
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  }) async {}
+
+  @override
+  Future<String?> consumeInitialSortTxnId() async => null;
+
+  @override
+  Future<void> shareText({required String text, String? subject}) async {}
+
+  @override
+  Future<void> completeLiveDrain({required bool success}) async {}
+}
+
+void main() {
+  late WallyDatabase db;
+  late _FakeSmsBridge bridge;
+  final fixedNow = DateTime.utc(2026, 12, 22, 12, 0);
+
+  setUp(() async {
+    db = WallyDatabase.inMemory();
+    await db.seedDefaults();
+    await db.appStateDao.setOnboardingDone(true);
+    await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+    bridge = _FakeSmsBridge();
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          smsBridgeProvider.overrideWithValue(bridge),
+          clockProvider.overrideWithValue(() => fixedNow),
+        ],
+        child: const WallyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Quick-log parses "35 waakye cash" with active cash pool, saves expense, and updates cash pool',
+    (tester) async {
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'cash-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|cash1',
+          type: const Value(TransactionType.cashOut),
+          direction: Direction.outflow,
+          amountPesewas: 10000,
+          occurredAt: fixedNow.millisecondsSinceEpoch - 10000,
+          categoryId: DefaultCategoryIds.cash,
+          source: TxnSource.smsBackfill,
+          createdAt: fixedNow.millisecondsSinceEpoch - 10000,
+          updatedAt: fixedNow.millisecondsSinceEpoch - 10000,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_log_text_field')),
+        '35 waakye cash',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Save GH₵35.00 expense'), findsOneWidget);
+      expect(find.text('Paid from cash I withdrew'), findsOneWidget);
+
+      final confirmBtn =
+          find.byKey(const ValueKey('quick_log_confirm_button'));
+      await tester.ensureVisible(confirmBtn);
+      await tester.tap(confirmBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Saved GH₵35.00 expense'), findsOneWidget);
+      expect(
+        await db.transactionDao.computeLifetimeCashPoolRemaining(),
+        6500,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Low-confidence quick-log preserves note in manual form, enforces input constraints, and keeps session draft',
+    (tester) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_log_text_field')),
+        'coffee somewhere',
+      );
+      await tester.pumpAndSettle();
+
+      // Dismiss and re-open: session draft must remain (ERR-5).
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+      await tester.pumpAndSettle();
+      expect(find.text('coffee somewhere'), findsOneWidget);
+
+      // Continue in manual form: typed text kept in Note (ERR-4).
+      await tester.tap(
+        find.byKey(const ValueKey('quick_log_continue_manual_button')),
+      );
+      await tester.pumpAndSettle();
+
+      final noteField = tester.widget<TextField>(
+        find.byKey(const ValueKey('manual_note_field')),
+      );
+      expect(noteField.controller?.text, 'coffee somewhere');
+      expect(find.text('Enter an amount above GH₵0.00'), findsOneWidget);
+
+      // Invalid amount characters are rejected by formatter (ERR-1).
+      await tester.enterText(
+        find.byKey(const ValueKey('manual_amount_field')),
+        '12.345',
+      );
+      await tester.pumpAndSettle();
+      final amountField = tester.widget<TextField>(
+        find.byKey(const ValueKey('manual_amount_field')),
+      );
+      expect(amountField.controller?.text, '');
+
+      await tester.enterText(
+        find.byKey(const ValueKey('manual_amount_field')),
+        '18.50',
+      );
+      await tester.pumpAndSettle();
+
+      final manualSaveBtn = find.byKey(const ValueKey('manual_save_button'));
+      await tester.ensureVisible(manualSaveBtn);
+      await tester.tap(manualSaveBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Saved GH₵18.50 expense'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+}

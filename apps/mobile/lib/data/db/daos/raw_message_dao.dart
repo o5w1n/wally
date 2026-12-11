@@ -54,6 +54,24 @@ class RawMessageDao extends DatabaseAccessor<WallyDatabase>
     );
   }
 
+  Future<RawMessage?> findById(String id) {
+    return (select(rawMessages)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<void> updateStatus(String id, ParseStatus status) {
+    return (update(rawMessages)..where((t) => t.id.equals(id))).write(
+      RawMessagesCompanion(parseStatus: Value(status)),
+    );
+  }
+
+  Stream<List<RawMessage>> watchByStatus(ParseStatus status) {
+    return (select(rawMessages)
+          ..where((t) => t.parseStatus.equalsValue(status))
+          ..orderBy([(t) => OrderingTerm.desc(t.receivedAt)]))
+        .watch();
+  }
+
   Future<List<RawMessage>> listByStatus(ParseStatus status) {
     return (select(rawMessages)
           ..where((t) => t.parseStatus.equalsValue(status))

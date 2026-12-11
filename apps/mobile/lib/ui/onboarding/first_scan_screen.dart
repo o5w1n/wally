@@ -40,7 +40,12 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
     await ref.read(scanProgressProvider.notifier).runFirstScan();
   }
 
-  Future<void> _completeOnboarding() async {
+  Future<void> _continueToBudgetSetup() async {
+    if (_finishing) return;
+    context.go('/onboarding/budget');
+  }
+
+  Future<void> _completeManualOnboarding() async {
     if (_finishing) return;
     setState(() {
       _finishing = true;
@@ -48,7 +53,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
     try {
       await ref.read(databaseProvider).appStateDao.setOnboardingDone(true);
       if (!mounted) return;
-      context.go('/ledger');
+      context.go('/today');
     } finally {
       if (mounted) {
         setState(() {
@@ -130,7 +135,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                     ),
                     const SizedBox(height: 12),
                     TextButton(
-                      onPressed: _finishing ? null : _completeOnboarding,
+                      onPressed: _finishing ? null : _completeManualOnboarding,
                       style: TextButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
                       ),
@@ -152,11 +157,11 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                     ),
                     const SizedBox(height: 32),
                     FilledButton(
-                      onPressed: _finishing ? null : _completeOnboarding,
+                      onPressed: _finishing ? null : _continueToBudgetSetup,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
                       ),
-                      child: const Text('See your transactions'),
+                      child: const Text('Continue'),
                     ),
                   ] else ...[
                     Text(

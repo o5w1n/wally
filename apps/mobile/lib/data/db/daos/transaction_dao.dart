@@ -1,5 +1,9 @@
-import 'package:drift/drift.dart';
+import 'dart:math' as math;
 
+import 'package:drift/drift.dart';
+import 'package:wally_parser/wally_parser.dart';
+
+import '../../../domain/categoriser.dart';
 import '../tables.dart';
 import '../wally_database.dart';
 
@@ -20,6 +24,11 @@ class TransactionWithCategory {
 class TransactionDao extends DatabaseAccessor<WallyDatabase>
     with _$TransactionDaoMixin {
   TransactionDao(super.db);
+
+  Future<Transaction?> findById(String id) {
+    return (select(transactions)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
 
   Future<Transaction?> findByDedupKey(String dedupKey) {
     return (select(transactions)..where((t) => t.dedupKey.equals(dedupKey)))
@@ -48,16 +57,200 @@ class TransactionDao extends DatabaseAccessor<WallyDatabase>
         OrderingTerm.desc(transactions.createdAt),
       ]);
 
-    return query.watch().map(
-          (rows) => rows
-              .map(
-                (row) => TransactionWithCategory(
-                  transaction: row.readTable(transactions),
-                  category: row.readTable(categories),
-                ),
-              )
-              .toList(),
-        );
+    return query.watch().map(_mapJoinedRows);
+  }
+
+  Stream<List<TransactionWithCategory>> watchActiveInRange(
+    int startUtcMs,
+    int endUtcMs,
+  ) {
+    return _activeInRangeQuery(startUtcMs, endUtcMs)
+        .watch()
+        .map(_mapJoinedRows);
+  }
+
+  Future<List<TransactionWithCategory>> listActiveInRange(
+    int startUtcMs,
+    int endUtcMs,
+  ) async {
+    final rows = await _activeInRangeQuery(startUtcMs, endUtcMs).get();
+    return _mapJoinedRows(rows);
+  }
+
+  JoinedSelectStatement<HasResultSet, dynamic> _activeInRangeQuery(
+    int startUtcMs,
+    int endUtcMs,
+  ) {
+    return select(transactions).join([
+      innerJoin(categories, categories.id.equalsExp(transactions.categoryId)),
+    ])
+      ..where(
+        transactions.deletedAt.isNull() &
+            transactions.occurredAt.isBiggerOrEqualValue(startUtcMs) &
+            transactions.occurredAt.isSmallerThanValue(endUtcMs),
+      )
+      ..orderBy([
+        OrderingTerm.desc(transactions.occurredAt),
+        OrderingTerm.desc(transactions.createdAt),
+      ]);
+  }
+
+  List<TransactionWithCategory> _mapJoinedRows(List<TypedResult> rows) {
+    return rows
+        .map(
+          (row) => TransactionWithCategory(
+            transaction: row.readTable(transactions),
+            category: row.readTable(categories),
+          ),
+        )
+        .toList();
+  }
+
+  Stream<Transaction?> watchLatestBalanceSnapshot() {
+    return (select(transactions)
+          ..where(
+            (t) =>
+                t.deletedAt.isNull() & t.balanceAfterPesewas.isNotNull(),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.occurredAt),
+            (t) => OrderingTerm.desc(t.createdAt),
+          ])
+          ..limit(1))
+        .watchSingleOrNull();
+  }
+
+  Stream<int> watchLifetimeCashPoolRemaining() {
+    final query = select(transactions).join([
+      innerJoin(categories, categories.id.equalsExp(transactions.categoryId)),
+    ])
+      ..where(
+        transactions.deletedAt.isNull() &
+            (categories.kind.equalsValue(CategoryKind.cash) |
+                transactions.drawFromCashPool.equals(true)),
+      );
+    return query.watch().map(_computeCashPoolFromJoined);
+  }
+
+  Future<int> computeLifetimeCashPoolRemaining() async {
+    final query = select(transactions).join([
+      innerJoin(categories, categories.id.equalsExp(transactions.categoryId)),
+    ])
+      ..where(
+        transactions.deletedAt.isNull() &
+            (categories.kind.equalsValue(CategoryKind.cash) |
+                transactions.drawFromCashPool.equals(true)),
+      );
+    final rows = await query.get();
+    return _computeCashPoolFromJoined(rows);
+  }
+
+  int _computeCashPoolFromJoined(List<TypedResult> rows) {
+    var withdrawn = 0;
+    var drawdown = 0;
+    for (final row in rows) {
+      final txn = row.readTable(transactions);
+      final cat = row.readTable(categories);
+      if (txn.direction == Direction.outflow && cat.kind == CategoryKind.cash) {
+        withdrawn += txn.amountPesewas;
+      }
+      if (txn.drawFromCashPool) {
+        drawdown += txn.amountPesewas;
+      }
+    }
+    return math.max(0, withdrawn - drawdown);
+  }
+
+  Future<List<Transaction>> listUneditedForCounterparty({
+    String? counterpartyId,
+    String? counterpartyName,
+    String? excludeTxnId,
+  }) async {
+    final normId = Categoriser.normalizeId(counterpartyId);
+    final normName = Categoriser.normalizeName(counterpartyName);
+    if (normId == null && normName == null) {
+      return const [];
+    }
+
+    final candidates = await (select(transactions)
+          ..where(
+            (t) => t.deletedAt.isNull() & t.userEdited.equals(false),
+          ))
+        .get();
+
+    return candidates.where((txn) {
+      if (excludeTxnId != null && txn.id == excludeTxnId) {
+        return false;
+      }
+      if (normId != null) {
+        return Categoriser.normalizeId(txn.counterpartyId) == normId;
+      }
+      return Categoriser.normalizeName(txn.counterpartyName) == normName;
+    }).toList();
+  }
+
+  Future<String?> lastUsedCategoryForCounterparty({
+    String? counterpartyId,
+    String? counterpartyName,
+    required String excludeCategoryId,
+  }) async {
+    final normId = Categoriser.normalizeId(counterpartyId);
+    final normName = Categoriser.normalizeName(counterpartyName);
+    if (normId == null && normName == null) {
+      return null;
+    }
+
+    final candidates = await (select(transactions)
+          ..where(
+            (t) =>
+                t.deletedAt.isNull() &
+                t.categoryId.isNotValue(excludeCategoryId),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.editedAt),
+            (t) => OrderingTerm.desc(t.occurredAt),
+          ]))
+        .get();
+
+    for (final txn in candidates) {
+      if (normId != null &&
+          Categoriser.normalizeId(txn.counterpartyId) == normId) {
+        return txn.categoryId;
+      }
+      if (normName != null &&
+          Categoriser.normalizeName(txn.counterpartyName) == normName) {
+        return txn.categoryId;
+      }
+    }
+    return null;
+  }
+
+  Future<List<String>> topSpendCategoryIds({
+    int limit = 2,
+    required String excludeCategoryId,
+  }) async {
+    final countExp = transactions.id.count();
+    final query = selectOnly(transactions)
+      ..addColumns([transactions.categoryId, countExp])
+      ..join([
+        innerJoin(categories, categories.id.equalsExp(transactions.categoryId)),
+      ])
+      ..where(
+        transactions.deletedAt.isNull() &
+            categories.deletedAt.isNull() &
+            transactions.direction.equalsValue(Direction.outflow) &
+            categories.kind.equalsValue(CategoryKind.spend) &
+            transactions.categoryId.isNotValue(excludeCategoryId),
+      )
+      ..groupBy([transactions.categoryId])
+      ..orderBy([OrderingTerm.desc(countExp)])
+      ..limit(limit);
+
+    final rows = await query.get();
+    return rows
+        .map((r) => r.read(transactions.categoryId))
+        .whereType<String>()
+        .toList();
   }
 
   Stream<int> watchCountInNotSortedYet() {

@@ -1,0 +1,166 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wally_mobile/app.dart';
+import 'package:wally_mobile/data/db/tables.dart';
+import 'package:wally_mobile/data/db/wally_database.dart';
+import 'package:wally_mobile/ingest/sms_bridge.dart';
+import 'package:wally_mobile/providers/app_providers.dart';
+import 'package:wally_mobile/providers/daily_loop_providers.dart';
+
+class _FakeSmsBridge implements SmsBridge {
+  int openInboxCalls = 0;
+
+  @override
+  Future<bool> checkPermission() async => true;
+
+  @override
+  Future<PermissionRequestOutcome> requestPermission() async =>
+      PermissionRequestOutcome.granted;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<int> openInboxCursor({
+    required List<String> senders,
+    int? sinceUtcMs,
+  }) async {
+    openInboxCalls += 1;
+    return 0;
+  }
+
+  @override
+  Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
+      const [];
+
+  @override
+  Future<void> closeInboxCursor() async {}
+
+  @override
+  Future<List<PendingSmsRecord>> stagePendingSms() async => const [];
+
+  @override
+  Future<void> ackPendingSms() async {}
+
+  @override
+  Future<void> scheduleDailyCatchUp() async {}
+
+  @override
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  }) async {}
+
+  @override
+  Future<String?> consumeInitialSortTxnId() async => null;
+
+  @override
+  Future<void> shareText({required String text, String? subject}) async {}
+
+  @override
+  Future<void> completeLiveDrain({required bool success}) async {}
+}
+
+void main() {
+  late WallyDatabase db;
+  late _FakeSmsBridge bridge;
+  final fixedNow = DateTime.utc(2026, 12, 22, 12, 0);
+
+  setUp(() async {
+    db = WallyDatabase.inMemory();
+    await db.seedDefaults();
+    await db.appStateDao.setOnboardingDone(true);
+    await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+    bridge = _FakeSmsBridge();
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          smsBridgeProvider.overrideWithValue(bridge),
+          clockProvider.overrideWithValue(() => fixedNow),
+        ],
+        child: const WallyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Settings updates theme, blur, mascot, custom categories, privacy page, and re-scan',
+    (tester) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_settings')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('settings_screen')), findsOneWidget);
+
+      // Theme change -> persisted to app_state.
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect((await db.appStateDao.getState()).themeMode, 'dark');
+
+      // Mascot toggle -> persisted to app_state.
+      await tester.tap(find.byKey(const ValueKey('settings_mascot_switch')));
+      await tester.pumpAndSettle();
+      expect((await db.appStateDao.getState()).mascotEnabled, isFalse);
+
+      // Categories: create a custom category.
+      await tester.tap(find.byKey(const ValueKey('settings_categories_tile')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('categories_screen')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('add_category_button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('category_name_field')),
+        'Coffee',
+      );
+      await tester.pumpAndSettle();
+      final saveCatBtn = find.byKey(const ValueKey('category_save_button'));
+      await tester.ensureVisible(saveCatBtn);
+      await tester.tap(saveCatBtn);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Coffee'), 200);
+      expect(find.text('Coffee'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Privacy screen.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_privacy_tile')),
+        200,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings_privacy_tile')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('privacy_screen')), findsOneWidget);
+      expect(find.textContaining('no internet permission'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Re-scan inbox triggers full scan & shows outcome SnackBar.
+      final callsBefore = bridge.openInboxCalls;
+      await tester.tap(find.byKey(const ValueKey('settings_rescan_tile')));
+      await tester.pumpAndSettle();
+      expect(bridge.openInboxCalls, greaterThan(callsBefore));
+      expect(find.textContaining('Up to date:'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+}

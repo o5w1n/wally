@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import 'daos/app_state_dao.dart';
+import 'daos/budget_plan_dao.dart';
 import 'daos/category_dao.dart';
 import 'daos/raw_message_dao.dart';
 import 'daos/transaction_dao.dart';
@@ -14,6 +15,7 @@ import 'default_categories.dart';
 import 'tables.dart';
 
 export 'daos/app_state_dao.dart' show AppStateDao;
+export 'daos/budget_plan_dao.dart' show BudgetPlanDao;
 export 'daos/category_dao.dart' show CategoryDao;
 export 'daos/raw_message_dao.dart' show RawMessageDao;
 export 'daos/transaction_dao.dart'
@@ -35,6 +37,7 @@ part 'wally_database.g.dart';
     TransactionDao,
     CategoryDao,
     AppStateDao,
+    BudgetPlanDao,
   ],
 )
 class WallyDatabase extends _$WallyDatabase {
@@ -96,6 +99,12 @@ LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File(p.join(dir.path, 'wally.sqlite'));
-    return NativeDatabase.createInBackground(file);
+    return NativeDatabase.createInBackground(
+      file,
+      setup: (rawDb) {
+        rawDb.execute('PRAGMA journal_mode = WAL;');
+        rawDb.execute('PRAGMA busy_timeout = 5000;');
+      },
+    );
   });
 }
