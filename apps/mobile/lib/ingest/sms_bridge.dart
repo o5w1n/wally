@@ -1,0 +1,56 @@
+/// Outcome of requesting Android runtime SMS permissions (`READ_SMS` + `RECEIVE_SMS`).
+enum PermissionRequestOutcome {
+  granted,
+  denied,
+  restricted,
+}
+
+/// Raw inbox row returned by the native `SmsBridge` cursor.
+class InboxSmsRecord {
+  final int smsId;
+  final String address;
+  final String body;
+  final int dateUtcMs;
+
+  const InboxSmsRecord({
+    required this.smsId,
+    required this.address,
+    required this.body,
+    required this.dateUtcMs,
+  });
+}
+
+/// Pending SMS captured by the native broadcast receiver or background catch-up queue.
+class PendingSmsRecord {
+  final String address;
+  final String body;
+  final int receivedAtUtcMs;
+
+  const PendingSmsRecord({
+    required this.address,
+    required this.body,
+    required this.receivedAtUtcMs,
+  });
+}
+
+/// Platform boundary for Android SMS permissions, paged inbox access, and live queue draining.
+abstract interface class SmsBridge {
+  Future<bool> checkPermission();
+
+  Future<PermissionRequestOutcome> requestPermission();
+
+  Future<bool> openAppSettings();
+
+  Future<int> openInboxCursor({
+    required List<String> senders,
+    int? sinceUtcMs,
+  });
+
+  Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200});
+
+  Future<void> closeInboxCursor();
+
+  Future<List<PendingSmsRecord>> drainPendingSms();
+
+  Future<void> scheduleDailyCatchUp();
+}
