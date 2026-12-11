@@ -1,0 +1,289 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:wally_parser/wally_parser.dart';
+
+import '../../domain/sort_service.dart';
+
+/// Text-safe semantic colour tokens verified for WCAG AA contrast (CON-4, A11Y-3).
+@immutable
+class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
+  final Color positive;
+  final Color positiveContainer;
+  final Color onPositiveContainer;
+  final Color negative;
+  final Color negativeContainer;
+  final Color onNegativeContainer;
+  final Color warning;
+  final Color warningContainer;
+  final Color onWarningContainer;
+  final Color mutedText;
+
+  const WallySemanticColors({
+    required this.positive,
+    required this.positiveContainer,
+    required this.onPositiveContainer,
+    required this.negative,
+    required this.negativeContainer,
+    required this.onNegativeContainer,
+    required this.warning,
+    required this.warningContainer,
+    required this.onWarningContainer,
+    required this.mutedText,
+  });
+
+  static const light = WallySemanticColors(
+    positive: Color(0xFF047857),
+    positiveContainer: Color(0xFFD1FAE5),
+    onPositiveContainer: Color(0xFF064E3B),
+    negative: Color(0xFFB91C1C),
+    negativeContainer: Color(0xFFFEE2E2),
+    onNegativeContainer: Color(0xFF7F1D1D),
+    warning: Color(0xFFB45309),
+    warningContainer: Color(0xFFFEF3C7),
+    onWarningContainer: Color(0xFF78350F),
+    mutedText: Color(0xFF475569),
+  );
+
+  static const dark = WallySemanticColors(
+    positive: Color(0xFF34D399),
+    positiveContainer: Color(0xFF064E3B),
+    onPositiveContainer: Color(0xFFD1FAE5),
+    negative: Color(0xFFF87171),
+    negativeContainer: Color(0xFF7F1D1D),
+    onNegativeContainer: Color(0xFFFEE2E2),
+    warning: Color(0xFFFBBF24),
+    warningContainer: Color(0xFF78350F),
+    onWarningContainer: Color(0xFFFEF3C7),
+    mutedText: Color(0xFF94A3B8),
+  );
+
+  @override
+  WallySemanticColors copyWith({
+    Color? positive,
+    Color? positiveContainer,
+    Color? onPositiveContainer,
+    Color? negative,
+    Color? negativeContainer,
+    Color? onNegativeContainer,
+    Color? warning,
+    Color? warningContainer,
+    Color? onWarningContainer,
+    Color? mutedText,
+  }) {
+    return WallySemanticColors(
+      positive: positive ?? this.positive,
+      positiveContainer: positiveContainer ?? this.positiveContainer,
+      onPositiveContainer: onPositiveContainer ?? this.onPositiveContainer,
+      negative: negative ?? this.negative,
+      negativeContainer: negativeContainer ?? this.negativeContainer,
+      onNegativeContainer: onNegativeContainer ?? this.onNegativeContainer,
+      warning: warning ?? this.warning,
+      warningContainer: warningContainer ?? this.warningContainer,
+      onWarningContainer: onWarningContainer ?? this.onWarningContainer,
+      mutedText: mutedText ?? this.mutedText,
+    );
+  }
+
+  @override
+  WallySemanticColors lerp(
+    covariant ThemeExtension<WallySemanticColors>? other,
+    double t,
+  ) {
+    if (other is! WallySemanticColors) return this;
+    return WallySemanticColors(
+      positive: Color.lerp(positive, other.positive, t)!,
+      positiveContainer:
+          Color.lerp(positiveContainer, other.positiveContainer, t)!,
+      onPositiveContainer:
+          Color.lerp(onPositiveContainer, other.onPositiveContainer, t)!,
+      negative: Color.lerp(negative, other.negative, t)!,
+      negativeContainer:
+          Color.lerp(negativeContainer, other.negativeContainer, t)!,
+      onNegativeContainer:
+          Color.lerp(onNegativeContainer, other.onNegativeContainer, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      warningContainer:
+          Color.lerp(warningContainer, other.warningContainer, t)!,
+      onWarningContainer:
+          Color.lerp(onWarningContainer, other.onWarningContainer, t)!,
+      mutedText: Color.lerp(mutedText, other.mutedText, t)!,
+    );
+  }
+}
+
+/// Application Material 3 light & dark themes.
+abstract final class WallyTheme {
+  static const Color _seed = Color(0xFF0E6F5C);
+
+  static ThemeData light() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: _seed,
+      brightness: Brightness.light,
+      surface: const Color(0xFFF8FAF9),
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: const Color(0xFFF8FAF9),
+      cardTheme: const CardThemeData(
+        elevation: 0,
+        color: Colors.white,
+        margin: EdgeInsets.zero,
+      ),
+      extensions: const [WallySemanticColors.light],
+    );
+  }
+
+  static ThemeData dark() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: _seed,
+      brightness: Brightness.dark,
+      surface: const Color(0xFF121716),
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: const Color(0xFF0D1110),
+      cardTheme: const CardThemeData(
+        elevation: 0,
+        color: Color(0xFF171E1D),
+        margin: EdgeInsets.zero,
+      ),
+      extensions: const [WallySemanticColors.dark],
+    );
+  }
+
+  static WallySemanticColors semanticOf(BuildContext context) {
+    return Theme.of(context).extension<WallySemanticColors>() ??
+        (Theme.of(context).brightness == Brightness.dark
+            ? WallySemanticColors.dark
+            : WallySemanticColors.light);
+  }
+}
+
+/// Renders integer pesewas with `FontFeature.tabularFigures()` and optional balance blur (CON-1, CUS-2).
+class WallyMoneyText extends StatelessWidget {
+  const WallyMoneyText(
+    this.pesewas, {
+    super.key,
+    this.blurred = false,
+    this.style,
+    this.showSign = false,
+    this.trimZeroDecimals = false,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+  });
+
+  final int pesewas;
+  final bool blurred;
+  final TextStyle? style;
+  final bool showSign;
+  final bool trimZeroDecimals;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  @override
+  Widget build(BuildContext context) {
+    final formatted = blurred
+        ? 'GH₵ ••••'
+        : Money.formatGhs(
+            pesewas,
+            showSign: showSign,
+            trimZeroDecimals: trimZeroDecimals,
+          );
+    final baseStyle = style ?? Theme.of(context).textTheme.bodyLarge;
+    return Text(
+      formatted,
+      textAlign: textAlign,
+      maxLines: maxLines,
+      overflow: overflow,
+      style: (baseStyle ?? const TextStyle()).copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
+}
+
+/// Displays a 5-second Undo SnackBar and surfaces stale-undo notice if changed (REV-1, REV-2).
+void showWallyUndoSnackBar(
+  BuildContext context, {
+  required String message,
+  required Future<UndoResult> Function() onUndo,
+}) {
+  showWallyUndoSnackBarWithMessenger(
+    ScaffoldMessenger.maybeOf(context),
+    message: message,
+    onUndo: onUndo,
+  );
+}
+
+/// Displays a 5-second Undo SnackBar using a pre-captured [ScaffoldMessengerState].
+void showWallyUndoSnackBarWithMessenger(
+  ScaffoldMessengerState? messenger, {
+  required String message,
+  required Future<UndoResult> Function() onUndo,
+}) {
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      duration: const Duration(seconds: 5),
+      content: Text(message),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () async {
+          final outcome = await onUndo();
+          if (outcome == UndoResult.stale) {
+            messenger.hideCurrentSnackBar();
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text('This transaction changed. Edit it in Activity'),
+              ),
+            );
+          }
+        },
+      ),
+    ),
+  );
+}
+
+Color parseHexColor(String hex, {Color fallback = const Color(0xFF64748B)}) {
+  final cleaned = hex.trim().replaceFirst('#', '');
+  if (cleaned.length == 6) {
+    final value = int.tryParse('FF$cleaned', radix: 16);
+    if (value != null) return Color(value);
+  } else if (cleaned.length == 8) {
+    final value = int.tryParse(cleaned, radix: 16);
+    if (value != null) return Color(value);
+  }
+  return fallback;
+}
+
+IconData categoryIconData(String iconName) {
+  return switch (iconName) {
+    'shopping_basket' => Icons.shopping_basket_outlined,
+    'directions_car' => Icons.directions_car_outlined,
+    'bolt' => Icons.bolt_outlined,
+    'cell_tower' => Icons.cell_tower_outlined,
+    'home' => Icons.home_outlined,
+    'local_pharmacy' => Icons.local_pharmacy_outlined,
+    'restaurant' => Icons.restaurant_outlined,
+    'shopping_bag' => Icons.shopping_bag_outlined,
+    'movie' => Icons.movie_outlined,
+    'card_giftcard' => Icons.card_giftcard_outlined,
+    'savings' => Icons.savings_outlined,
+    'account_balance' => Icons.account_balance_outlined,
+    'payments' => Icons.payments_outlined,
+    'swap_horiz' => Icons.swap_horiz,
+    'receipt_long' => Icons.receipt_long_outlined,
+    'arrow_downward' => Icons.arrow_downward,
+    'help_outline' => Icons.help_outline,
+    'local_cafe' => Icons.local_cafe_outlined,
+    'school' => Icons.school_outlined,
+    'pets' => Icons.pets_outlined,
+    'flight' => Icons.flight_outlined,
+    'fitness_center' => Icons.fitness_center_outlined,
+    _ => Icons.category_outlined,
+  };
+}

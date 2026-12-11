@@ -6,18 +6,22 @@ import 'package:material_ui/material_ui.dart';
 import '../data/db/tables.dart';
 import '../data/db/wally_database.dart';
 import '../providers/app_providers.dart';
+import '../ui/activity/activity_screen.dart';
 import '../ui/debug/paste_sms_screen.dart';
-import '../ui/ledger/m2_ledger_screen.dart';
 import '../ui/onboarding/disclosure_screen.dart';
 import '../ui/onboarding/first_scan_screen.dart';
+import '../ui/onboarding/onboarding_budget_screen.dart';
+import '../ui/settings/settings_screen.dart';
+import '../ui/shell/wally_shell_scaffold.dart';
+import '../ui/today/today_screen.dart';
 
-/// Builder signature for the `/ledger` destination so M3+ can swap in the full home screen.
+/// Builder signature for the `/ledger` destination when overridden in legacy M2 tests.
 typedef LedgerRouteBuilder = Widget Function(
   BuildContext context,
   GoRouterState state,
 );
 
-/// Builds Wally's [GoRouter] with onboarding guards and optional extra routes.
+/// Builds Wally's [GoRouter] with onboarding guards and the M3 daily-loop shell.
 GoRouter createWallyRouter({
   required Ref ref,
   LedgerRouteBuilder? ledgerBuilder,
@@ -26,6 +30,7 @@ GoRouter createWallyRouter({
 }) {
   final refreshListenable = _AppStateRefreshListenable(ref);
   final debugRoutesEnabled = enableDebugRoutes ?? kDebugMode;
+  final postOnboardingHome = ledgerBuilder != null ? '/ledger' : '/today';
 
   final router = GoRouter(
     initialLocation: '/',
@@ -39,14 +44,17 @@ GoRouter createWallyRouter({
       }
 
       if (appState.onboardingDone) {
-        if (location == '/' || location.startsWith('/onboarding')) {
-          return '/ledger';
+        if (location == '/' ||
+            location.startsWith('/onboarding') ||
+            (location == '/ledger' && ledgerBuilder == null)) {
+          return postOnboardingHome;
         }
         return null;
       }
 
       if (appState.smsPermissionState == SmsPermissionState.granted) {
-        if (location != '/onboarding/scanning') {
+        if (location != '/onboarding/scanning' &&
+            location != '/onboarding/budget') {
           return '/onboarding/scanning';
         }
         return null;
@@ -54,7 +62,11 @@ GoRouter createWallyRouter({
 
       if (location == '/' ||
           location == '/ledger' ||
-          location == '/onboarding/scanning') {
+          location == '/today' ||
+          location == '/activity' ||
+          location == '/settings' ||
+          location == '/onboarding/scanning' ||
+          location == '/onboarding/budget') {
         return '/onboarding/disclosure';
       }
       return null;
@@ -73,11 +85,54 @@ GoRouter createWallyRouter({
         builder: (context, state) => const FirstScanScreen(),
       ),
       GoRoute(
-        path: '/ledger',
-        builder: ledgerBuilder ??
-            (context, state) => M2LedgerScreen(
+        path: '/onboarding/budget',
+        builder: (context, state) => const OnboardingBudgetScreen(),
+      ),
+      if (ledgerBuilder != null)
+        GoRoute(
+          path: '/ledger',
+          builder: ledgerBuilder,
+        )
+      else
+        GoRoute(
+          path: '/ledger',
+          redirect: (_, _) => '/today',
+        ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return WallyShellScaffold(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/today',
+                builder: (context, state) => const TodayScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/activity',
+                builder: (context, state) {
+                  final tab = state.uri.queryParameters['tab'] ?? 'all';
+                  return ActivityScreen(initialTab: tab);
+                },
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                builder: (context, state) => SettingsScreen(
                   showDebugToolsOverride: enableDebugRoutes,
                 ),
+              ),
+            ],
+          ),
+        ],
       ),
       if (debugRoutesEnabled)
         GoRoute(

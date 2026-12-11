@@ -8,3 +8,5 @@
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 -keep class com.wally.wally_mobile.sms.CatchUpWorker { *; }
+-keep class com.wally.wally_mobile.sms.LiveDrainWorker { *; }
+-keep class com.wally.wally_mobile.sms.ToSortNotifier { *; }

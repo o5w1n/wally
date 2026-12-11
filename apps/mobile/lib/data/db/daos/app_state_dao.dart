@@ -35,4 +35,22 @@ class AppStateDao extends DatabaseAccessor<WallyDatabase>
       AppStateCompanion(lastInboxScanAt: Value(lastScanUtcMs)),
     );
   }
+
+  Future<void> setBalanceBlur(bool blur) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(balanceBlur: Value(blur)),
+    );
+  }
+
+  Future<void> setThemeMode(String mode) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(themeMode: Value(mode)),
+    );
+  }
+
+  Future<void> setMascotEnabled(bool enabled) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(mascotEnabled: Value(enabled)),
+    );
+  }
 }

@@ -88,6 +88,46 @@ class MethodChannelSmsBridge implements SmsBridge {
     return channel.invokeMethod<void>('scheduleDailyCatchUp');
   }
 
+  @override
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  }) {
+    return channel.invokeMethod<void>(
+      'postToSortNotification',
+      <String, Object?>{
+        'txnId': txnId,
+        'amountFormatted': amountFormatted,
+        'counterpartyName': counterpartyName,
+      },
+    );
+  }
+
+  @override
+  Future<String?> consumeInitialSortTxnId() {
+    return channel.invokeMethod<String>('consumeInitialSortTxnId');
+  }
+
+  @override
+  Future<void> shareText({required String text, String? subject}) {
+    return channel.invokeMethod<void>(
+      'shareText',
+      <String, Object?>{
+        'text': text,
+        'subject': subject,
+      },
+    );
+  }
+
+  @override
+  Future<void> completeLiveDrain({required bool success}) {
+    return channel.invokeMethod<void>(
+      'completeLiveDrain',
+      <String, Object?>{'success': success},
+    );
+  }
+
   static InboxSmsRecord _decodeInboxRecord(dynamic entry) {
     final map = Map<Object?, Object?>.from(entry as Map<Object?, Object?>);
     return InboxSmsRecord(

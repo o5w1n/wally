@@ -1,0 +1,316 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wally_mobile/app.dart';
+import 'package:wally_mobile/data/db/default_categories.dart';
+import 'package:wally_mobile/data/db/tables.dart';
+import 'package:wally_mobile/data/db/wally_database.dart';
+import 'package:wally_mobile/ingest/sms_bridge.dart';
+import 'package:wally_mobile/providers/app_providers.dart';
+import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_parser/wally_parser.dart';
+
+class _FakeSmsBridge implements SmsBridge {
+  String? sharedText;
+  String? sharedSubject;
+
+  @override
+  Future<bool> checkPermission() async => true;
+
+  @override
+  Future<PermissionRequestOutcome> requestPermission() async =>
+      PermissionRequestOutcome.granted;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<int> openInboxCursor({
+    required List<String> senders,
+    int? sinceUtcMs,
+  }) async =>
+      0;
+
+  @override
+  Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
+      const [];
+
+  @override
+  Future<void> closeInboxCursor() async {}
+
+  @override
+  Future<List<PendingSmsRecord>> stagePendingSms() async => const [];
+
+  @override
+  Future<void> ackPendingSms() async {}
+
+  @override
+  Future<void> scheduleDailyCatchUp() async {}
+
+  @override
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  }) async {}
+
+  @override
+  Future<String?> consumeInitialSortTxnId() async => null;
+
+  @override
+  Future<void> shareText({required String text, String? subject}) async {
+    sharedText = text;
+    sharedSubject = subject;
+  }
+
+  @override
+  Future<void> completeLiveDrain({required bool success}) async {}
+}
+
+void main() {
+  late WallyDatabase db;
+  late _FakeSmsBridge bridge;
+  final fixedNow = DateTime.utc(2026, 12, 22, 12, 0);
+
+  setUp(() async {
+    db = WallyDatabase.inMemory();
+    await db.seedDefaults();
+    await db.appStateDao.setOnboardingDone(true);
+    await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+    bridge = _FakeSmsBridge();
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          smsBridgeProvider.overrideWithValue(bridge),
+          clockProvider.overrideWithValue(() => fixedNow),
+        ],
+        child: const WallyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'To Sort batch rule sorts past sends and Undo reverts the entire batch',
+    (tester) async {
+      final ts = DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch;
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'u1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|u1',
+          type: const Value(TransactionType.transferOut),
+          direction: Direction.outflow,
+          amountPesewas: 4500,
+          counterpartyName: const Value('KWAME BOATENG'),
+          occurredAt: ts,
+          categoryId: DefaultCategoryIds.notSortedYet,
+          source: TxnSource.smsLive,
+          createdAt: ts,
+          updatedAt: ts,
+        ),
+      );
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'u2',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|u2',
+          type: const Value(TransactionType.transferOut),
+          direction: Direction.outflow,
+          amountPesewas: 2500,
+          counterpartyName: const Value('kwame boateng'),
+          occurredAt: ts - 10000,
+          categoryId: DefaultCategoryIds.notSortedYet,
+          source: TxnSource.smsBackfill,
+          createdAt: ts - 10000,
+          updatedAt: ts - 10000,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      // Navigate via Today's To Sort badge straight to Activity -> To Sort tab.
+      await tester.tap(find.byKey(const ValueKey('today_to_sort_badge')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('activity_screen')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('txn_row_u1')));
+      await tester.pumpAndSettle();
+
+      final sortCatFinder =
+          find.byKey(const ValueKey('sort_category_food_market'));
+      await tester.ensureVisible(sortCatFinder);
+      await tester.tap(sortCatFinder);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Always use Food & Market for KWAME BOATENG?'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Updates 1 past send'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('sort_always_use_button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Nothing to sort. Wally will ask when a new send arrives'),
+        findsOneWidget,
+      );
+      expect((await db.transactionDao.findById('u1'))!.categoryId,
+          DefaultCategoryIds.foodMarket);
+      expect((await db.transactionDao.findById('u2'))!.categoryId,
+          DefaultCategoryIds.foodMarket);
+
+      // Undo reverts both transactions and removes the rule.
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect((await db.transactionDao.findById('u1'))!.categoryId,
+          DefaultCategoryIds.notSortedYet);
+      expect((await db.transactionDao.findById('u2'))!.categoryId,
+          DefaultCategoryIds.notSortedYet);
+      expect(await db.categoryDao.listActiveRules(), isEmpty);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Unrecognised tab shows redacted preview, shares redacted text, and supports dismiss + undo',
+    (tester) async {
+      await db.rawMessageDao.insertRaw(
+        RawMessagesCompanion.insert(
+          id: 'raw-unrec-1',
+          sender: 'MobileMoney',
+          body: 'Payment made to Kwame Mensah 0244123456 for GHS 12.00.',
+          bodyHash: 'hash-1',
+          receivedAt: fixedNow.millisecondsSinceEpoch,
+          parseStatus: ParseStatus.unrecognised,
+          parserVersion: 1,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('today_unrecognised_badge')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('unrecognised_row_raw-unrec-1')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Only what you share leaves this phone'),
+        findsOneWidget,
+      );
+
+      final shareBtn = find.byKey(const ValueKey('share_redacted_button'));
+      await tester.ensureVisible(shareBtn);
+      await tester.tap(shareBtn);
+      await tester.pumpAndSettle();
+      expect(bridge.sharedText, isNotNull);
+      expect(bridge.sharedText, isNot(contains('Kwame')));
+      expect(bridge.sharedText, isNot(contains('0244123456')));
+
+      final dismissBtn =
+          find.byKey(const ValueKey('dismiss_unrecognised_button'));
+      await tester.ensureVisible(dismissBtn);
+      await tester.tap(dismissBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+        (await db.rawMessageDao.findById('raw-unrec-1'))!.parseStatus,
+        ParseStatus.dismissed,
+      );
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(
+        (await db.rawMessageDao.findById('raw-unrec-1'))!.parseStatus,
+        ParseStatus.unrecognised,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Activity search filters rows and detail sheet edits and soft-deletes with Undo',
+    (tester) async {
+      final ts = fixedNow.millisecondsSinceEpoch;
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-a',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-a',
+          direction: Direction.outflow,
+          amountPesewas: 3500,
+          note: const Value('Waakye lunch'),
+          occurredAt: ts,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.quickLog,
+          createdAt: ts,
+          updatedAt: ts,
+        ),
+      );
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-b',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-b',
+          direction: Direction.inflow,
+          amountPesewas: 20000,
+          note: const Value('Freelance gig'),
+          occurredAt: ts - 1000,
+          categoryId: DefaultCategoryIds.income,
+          source: TxnSource.manual,
+          createdAt: ts - 1000,
+          updatedAt: ts - 1000,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_activity')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('activity_search_field')),
+        'Waakye',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('txn_row_t-a')), findsOneWidget);
+      expect(find.byKey(const ValueKey('txn_row_t-b')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('txn_row_t-a')));
+      await tester.pumpAndSettle();
+
+      final deleteBtn = find.byKey(const ValueKey('detail_delete_button'));
+      await tester.ensureVisible(deleteBtn);
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+      expect((await db.transactionDao.findById('t-a'))!.deletedAt, isNotNull);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect((await db.transactionDao.findById('t-a'))!.deletedAt, isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+}

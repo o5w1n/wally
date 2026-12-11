@@ -3685,6 +3685,7 @@ abstract class _$WallyDatabase extends GeneratedDatabase {
   );
   late final CategoryDao categoryDao = CategoryDao(this as WallyDatabase);
   late final AppStateDao appStateDao = AppStateDao(this as WallyDatabase);
+  late final BudgetPlanDao budgetPlanDao = BudgetPlanDao(this as WallyDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();

@@ -54,6 +54,7 @@ class SmsReceiver : BroadcastReceiver() {
         IO_EXECUTOR.execute {
             try {
                 PendingSmsQueue(PendingSmsQueue.defaultFile(appContext)).enqueueAll(entries)
+                LiveDrainWorker.enqueue(appContext)
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to queue incoming SMS (${e::class.java.simpleName})")
             } finally {

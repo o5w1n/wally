@@ -57,4 +57,20 @@ abstract interface class SmsBridge {
   Future<void> ackPendingSms();
 
   Future<void> scheduleDailyCatchUp();
+
+  /// Posts a local notification prompting the user to sort a new send.
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  });
+
+  /// Returns and clears any transaction ID from a tapped To Sort notification.
+  Future<String?> consumeInitialSortTxnId();
+
+  /// Opens the Android system share sheet with [text].
+  Future<void> shareText({required String text, String? subject});
+
+  /// Signals completion of the headless live-drain Dart entrypoint to Kotlin.
+  Future<void> completeLiveDrain({required bool success});
 }

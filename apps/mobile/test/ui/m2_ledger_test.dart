@@ -106,6 +106,22 @@ class _FakeSmsBridge implements SmsBridge {
 
   @override
   Future<void> scheduleDailyCatchUp() async {}
+
+  @override
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  }) async {}
+
+  @override
+  Future<String?> consumeInitialSortTxnId() async => null;
+
+  @override
+  Future<void> shareText({required String text, String? subject}) async {}
+
+  @override
+  Future<void> completeLiveDrain({required bool success}) async {}
 }
 
 class _FailingIngestionPipeline extends IngestionPipeline {
@@ -172,13 +188,15 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             smsBridgeProvider.overrideWithValue(bridge),
-            if (enableDebugRoutes != null)
-              appRouterProvider.overrideWith(
-                (ref) => createWallyRouter(
-                  ref: ref,
-                  enableDebugRoutes: enableDebugRoutes,
+            appRouterProvider.overrideWith(
+              (ref) => createWallyRouter(
+                ref: ref,
+                ledgerBuilder: (_, _) => M2LedgerScreen(
+                  showDebugToolsOverride: enableDebugRoutes,
                 ),
+                enableDebugRoutes: enableDebugRoutes,
               ),
+            ),
           ],
           child: const WallyApp(),
         ),
@@ -365,6 +383,9 @@ void main() {
               appRouterProvider.overrideWith((ref) {
                 capturedRouter = createWallyRouter(
                   ref: ref,
+                  ledgerBuilder: (_, _) => const M2LedgerScreen(
+                    showDebugToolsOverride: false,
+                  ),
                   enableDebugRoutes: false,
                 );
                 return capturedRouter;

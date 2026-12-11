@@ -266,6 +266,26 @@ class SmsBridgeUnitTest {
         assertTrue(failingRowCursor.closed)
     }
 
+    @Test
+    fun toSortNotifierFormatsPromptWithAndWithoutCounterparty() {
+        assertEquals(
+            "What was this GH₵45.00 send to Kwame Boateng for?",
+            ToSortNotifier.buildToSortPrompt("GH₵45.00", "Kwame Boateng"),
+        )
+        assertEquals(
+            "What was this GH₵45.00 send to Ama Mensah for?",
+            ToSortNotifier.buildToSortPrompt("GH₵45.00", "  Ama Mensah  "),
+        )
+        assertEquals(
+            "What was this GH₵45.00 send for?",
+            ToSortNotifier.buildToSortPrompt("GH₵45.00", null),
+        )
+        assertEquals(
+            "What was this GH₵45.00 send for?",
+            ToSortNotifier.buildToSortPrompt("GH₵45.00", "   "),
+        )
+    }
+
     private class FakeSmsRowCursor(
         private val rows: List<InboxSmsRow>,
     ) : SmsRowCursor {

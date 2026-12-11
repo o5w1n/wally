@@ -9,9 +9,9 @@ import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
-import 'package:wally_mobile/ui/ledger/m2_ledger_screen.dart';
 import 'package:wally_mobile/ui/onboarding/first_scan_screen.dart';
 import 'package:wally_mobile/ui/onboarding/restricted_settings_card.dart';
+import 'package:wally_mobile/ui/today/today_screen.dart';
 
 class _FakeSmsBridge implements SmsBridge {
   bool permissionGranted = false;
@@ -98,6 +98,22 @@ class _FakeSmsBridge implements SmsBridge {
   Future<void> scheduleDailyCatchUp() async {
     scheduleDailyCatchUpCalls += 1;
   }
+
+  @override
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  }) async {}
+
+  @override
+  Future<String?> consumeInitialSortTxnId() async => null;
+
+  @override
+  Future<void> shareText({required String text, String? subject}) async {}
+
+  @override
+  Future<void> completeLiveDrain({required bool success}) async {}
 }
 
 void main() {
@@ -180,7 +196,7 @@ void main() {
         expect(state.smsPermissionState, SmsPermissionState.denied);
         expect(state.onboardingDone, isTrue);
         expect(find.text('Allow Wally to read MoMo messages'), findsNothing);
-        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+        expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
@@ -252,7 +268,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.widgetWithText(FilledButton, 'See your transactions'),
+          find.widgetWithText(FilledButton, 'Continue'),
           findsOneWidget,
         );
 
@@ -320,16 +336,25 @@ void main() {
           findsOneWidget,
         );
 
-        final cta = find.widgetWithText(FilledButton, 'See your transactions');
+        final cta = find.widgetWithText(FilledButton, 'Continue');
         expect(cta, findsOneWidget);
         expect(tester.getSize(cta).height, greaterThanOrEqualTo(48));
 
         await tester.tap(cta);
         await tester.pumpAndSettle();
 
+        expect(
+          find.byKey(const ValueKey('onboarding_budget_screen')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('onboarding_skip_budget_button')),
+        );
+        await tester.pumpAndSettle();
+
         final state = await db.appStateDao.getState();
         expect(state.onboardingDone, isTrue);
-        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+        expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
@@ -345,7 +370,7 @@ void main() {
 
         await pumpWallyApp(tester);
 
-        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+        expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
         expect(find.text('Allow Wally to read MoMo messages'), findsNothing);
 
         final state = await db.appStateDao.getState();
@@ -372,7 +397,7 @@ void main() {
         final state = await db.appStateDao.getState();
         expect(state.smsPermissionState, SmsPermissionState.denied);
         expect(state.onboardingDone, isTrue);
-        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+        expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
@@ -458,10 +483,8 @@ void main() {
               builder: (_, _) => const FirstScanScreen(),
             ),
             GoRoute(
-              path: '/ledger',
-              builder: (_, _) => const M2LedgerScreen(
-                showDebugToolsOverride: false,
-              ),
+              path: '/today',
+              builder: (_, _) => const TodayScreen(),
             ),
           ],
         );
@@ -503,7 +526,7 @@ void main() {
 
         final state = await db.appStateDao.getState();
         expect(state.onboardingDone, isTrue);
-        expect(find.byKey(const ValueKey('m2_ledger_screen')), findsOneWidget);
+        expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();

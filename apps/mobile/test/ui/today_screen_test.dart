@@ -1,0 +1,224 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wally_mobile/app.dart';
+import 'package:wally_mobile/data/db/default_categories.dart';
+import 'package:wally_mobile/data/db/tables.dart';
+import 'package:wally_mobile/data/db/wally_database.dart';
+import 'package:wally_mobile/ingest/sms_bridge.dart';
+import 'package:wally_mobile/providers/app_providers.dart';
+import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_parser/wally_parser.dart';
+
+class _FakeSmsBridge implements SmsBridge {
+  bool permissionGranted = true;
+  String? initialSortTxnId;
+
+  @override
+  Future<bool> checkPermission() async => permissionGranted;
+
+  @override
+  Future<PermissionRequestOutcome> requestPermission() async =>
+      PermissionRequestOutcome.granted;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<int> openInboxCursor({
+    required List<String> senders,
+    int? sinceUtcMs,
+  }) async =>
+      0;
+
+  @override
+  Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
+      const [];
+
+  @override
+  Future<void> closeInboxCursor() async {}
+
+  @override
+  Future<List<PendingSmsRecord>> stagePendingSms() async => const [];
+
+  @override
+  Future<void> ackPendingSms() async {}
+
+  @override
+  Future<void> scheduleDailyCatchUp() async {}
+
+  @override
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  }) async {}
+
+  @override
+  Future<String?> consumeInitialSortTxnId() async {
+    final id = initialSortTxnId;
+    initialSortTxnId = null;
+    return id;
+  }
+
+  @override
+  Future<void> shareText({required String text, String? subject}) async {}
+
+  @override
+  Future<void> completeLiveDrain({required bool success}) async {}
+}
+
+void main() {
+  late WallyDatabase db;
+  late _FakeSmsBridge bridge;
+  final fixedNow = DateTime.utc(2026, 12, 22, 12, 0);
+
+  setUp(() async {
+    db = WallyDatabase.inMemory();
+    await db.seedDefaults();
+    await db.appStateDao.setOnboardingDone(true);
+    await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+    bridge = _FakeSmsBridge();
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          smsBridgeProvider.overrideWithValue(bridge),
+          clockProvider.overrideWithValue(() => fixedNow),
+        ],
+        child: const WallyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Today shows summary-only without budget, sets budget via sheet, hides zero badges, and toggles blur',
+    (tester) async {
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-in',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|in1',
+          type: const Value(TransactionType.transferIn),
+          direction: Direction.inflow,
+          amountPesewas: 150000,
+          balanceAfterPesewas: const Value(250000),
+          counterpartyName: const Value('AMA MENSAH'),
+          occurredAt: DateTime.utc(2026, 12, 22, 9, 0).millisecondsSinceEpoch,
+          categoryId: DefaultCategoryIds.income,
+          source: TxnSource.smsBackfill,
+          createdAt: DateTime.utc(2026, 12, 22, 9, 0).millisecondsSinceEpoch,
+          updatedAt: DateTime.utc(2026, 12, 22, 9, 0).millisecondsSinceEpoch,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('today_summary_hero_card')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('today_to_sort_badge')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('today_unrecognised_badge')),
+        findsNothing,
+      );
+      expect(find.text('GH₵2,500.00'), findsOneWidget);
+      expect(find.textContaining('as of today at 09:00'), findsOneWidget);
+
+      // Set a monthly budget of GH₵1,000.00 -> 10 days left -> GH₵100/day.
+      await tester.tap(find.byKey(const ValueKey('today_set_budget_button')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('budget_editor_amount_field')),
+        '1000',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('budget_editor_save_button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('today_safe_to_spend_card')),
+        findsOneWidget,
+      );
+      expect(find.text('GH₵100'), findsOneWidget);
+      expect(find.text('10 days left'), findsOneWidget);
+
+      // Toggle balance blur -> masks amounts.
+      await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('GH₵ ••••'), findsWidgets);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Today shows calm over-budget copy, actionable badges, and opens SortSheet from notification txnId',
+    (tester) async {
+      await db.budgetPlanDao.updatePlan(budgetPesewas: 5000);
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-sort-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|s1',
+          type: const Value(TransactionType.transferOut),
+          direction: Direction.outflow,
+          amountPesewas: 8000,
+          feePesewas: const Value(75),
+          counterpartyName: const Value('KWAME BOATENG'),
+          occurredAt: DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch,
+          categoryId: DefaultCategoryIds.notSortedYet,
+          source: TxnSource.smsLive,
+          createdAt: DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch,
+          updatedAt: DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch,
+        ),
+      );
+      bridge.initialSortTxnId = 't-sort-1';
+
+      await pumpApp(tester);
+
+      // Notification tap opened SortSheet automatically for t-sort-1.
+      expect(find.text('To Sort'), findsOneWidget);
+      expect(find.text('KWAME BOATENG'), findsWidgets);
+
+      // Close SortSheet and inspect Today screen badges & over-budget copy.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Over budget by GH₵30.75 · GH₵0.75 in fees this cycle'),
+          findsOneWidget);
+      expect(find.text('1 To Sort'), findsOneWidget);
+
+      // Tapping "+" opens Quick-log without switching active tab.
+      await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('quick_log_text_field')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+}
