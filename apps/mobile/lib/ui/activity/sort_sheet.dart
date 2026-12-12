@@ -234,14 +234,16 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                   ),
                   child: const Text('Cancel'),
                 ),
-                const Spacer(),
-                Text(
-                  'To Sort',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    'To Sort',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                // Balances the Cancel button so the title stays centred.
                 const SizedBox(width: 64),
               ],
             ),

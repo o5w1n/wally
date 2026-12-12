@@ -129,6 +129,10 @@ abstract final class WallyTheme {
         color: Colors.white,
         margin: EdgeInsets.zero,
       ),
+      // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
+      badgeTheme: const BadgeThemeData(
+        textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+      ),
       extensions: const [WallySemanticColors.light],
     );
   }
@@ -147,6 +151,10 @@ abstract final class WallyTheme {
         elevation: 0,
         color: Color(0xFF171E1D),
         margin: EdgeInsets.zero,
+      ),
+      // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
+      badgeTheme: const BadgeThemeData(
+        textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
       extensions: const [WallySemanticColors.dark],
     );

@@ -226,7 +226,12 @@ class SettingsScreen extends ConsumerWidget {
             key: const ValueKey('settings_budget_tile'),
             leading: const Icon(Icons.savings_outlined),
             title: const Text('Budget & Cycle'),
-            subtitle: Text(budgetText),
+            subtitle: Text(
+              budgetText,
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showBudgetEditorSheet(context),
           ),

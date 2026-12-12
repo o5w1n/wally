@@ -268,7 +268,10 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            // Wraps onto two lines at large text sizes instead of overflowing.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -277,14 +280,12 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   ),
                   child: const Text('Cancel'),
                 ),
-                const Spacer(),
                 Text(
                   _manualMode ? 'Manual entry' : 'Quick-log',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Spacer(),
                 TextButton(
                   key: const ValueKey('quick_log_mode_toggle'),
                   onPressed: () {
