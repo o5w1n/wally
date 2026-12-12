@@ -363,6 +363,8 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                         if (categories.isNotEmpty)
                           DropdownButtonFormField<String>(
                             key: const ValueKey('quick_log_category_dropdown'),
+                            // Lets long labels ellipsize instead of overflowing (A11Y-5).
+                            isExpanded: true,
                             initialValue: quickCategory?.id ??
                                 categories.first.id,
                             decoration: const InputDecoration(
@@ -537,6 +539,8 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
               if (categories.isNotEmpty)
                 DropdownButtonFormField<String>(
                   key: const ValueKey('manual_category_dropdown'),
+                  // Lets long labels ellipsize instead of overflowing (A11Y-5).
+                  isExpanded: true,
                   initialValue:
                       categories.any((c) => c.id == _manualCategoryId)
                           ? _manualCategoryId
@@ -605,6 +609,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                 Text(
                   'Enter an amount above GH₵0.00',
                   style: theme.textTheme.bodyMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: semantic.mutedText,
                   ),
                 ),

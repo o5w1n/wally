@@ -59,7 +59,7 @@ class TransactionRow extends StatelessWidget {
     final fee = feeTotal > 0
         ? Text(
             blur ? 'Fee ••••' : 'Fee ${Money.formatGhs(feeTotal)}',
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: semantic.warning,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
@@ -88,7 +88,10 @@ class TransactionRow extends StatelessWidget {
               children: [
                 CircleAvatar(
                   backgroundColor: catColor.withValues(alpha: 0.14),
-                  child: Icon(categoryIconData(cat.icon), color: catColor),
+                  child: Icon(
+                    categoryIconData(cat.icon),
+                    color: categoryIconColor(context, catColor),
+                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -174,20 +177,4 @@ String transactionSemanticsLabel(
     AccraTime.formatRelativeDateTime(txn.occurredAt, nowUtc: nowUtc),
     ?hint,
   ].join(', ');
-}
-
-/// Integer pesewas as a screen reader should say them: "1,250 cedis 50 pesewas".
-String spokenCedis(int pesewas) {
-  final abs = pesewas.abs();
-  final cedis = abs ~/ 100;
-  final rest = abs % 100;
-  final cediText = Money.formatGhs(
-    cedis * 100,
-    trimZeroDecimals: true,
-  ).replaceFirst('GH₵', '');
-  final parts = [
-    if (cedis > 0 || rest == 0) '$cediText ${cedis == 1 ? 'cedi' : 'cedis'}',
-    if (rest > 0) '$rest ${rest == 1 ? 'pesewa' : 'pesewas'}',
-  ];
-  return '${pesewas < 0 ? 'minus ' : ''}${parts.join(' ')}';
 }

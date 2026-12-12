@@ -27,11 +27,16 @@ final _fixedNow = DateTime.utc(2026, 12, 22, 12, 0);
 
 /// A screen from A11Y-5, reached from a freshly pumped app.
 class _Screen {
-  const _Screen(this.name, this.open, {this.onboarded = true, this.sheet});
+  const _Screen(
+    this.name,
+    this.open, {
+    this.onboarding = _Onboarding.done,
+    this.sheet,
+  });
 
   final String name;
   final Future<void> Function(WidgetTester tester) open;
-  final bool onboarded;
+  final _Onboarding onboarding;
 
   /// Finder for the modal sheet when the screen is a bottom sheet (CON-3).
   final Finder Function()? sheet;
@@ -52,8 +57,27 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+/// Where the seeded user is in onboarding.
+enum _Onboarding { notStarted, permissionGranted, done }
+
 final _screens = <_Screen>[
-  _Screen('Onboarding', (_) async {}, onboarded: false),
+  _Screen('Onboarding', (_) async {}, onboarding: _Onboarding.notStarted),
+  _Screen(
+    'Onboarding budget',
+    (t) async {
+      // The first scan runs on real async IO before Continue appears.
+      final next = find.text('Continue');
+      for (var i = 0; i < 100 && next.evaluate().isEmpty; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await t.pump();
+      }
+      await t.tap(next);
+      await t.pumpAndSettle();
+    },
+    onboarding: _Onboarding.permissionGranted,
+  ),
   _Screen('Today', (_) async {}),
   _Screen('Activity', (t) => _tapKey(t, 'nav_activity')),
   _Screen('Activity / To Sort', (t) => _tapKey(t, 'today_to_sort_badge')),
@@ -67,6 +91,14 @@ final _screens = <_Screen>[
     sheet: () => find.byType(BottomSheet),
   ),
   _Screen(
+    'Quick-log manual entry',
+    (t) async {
+      await _tapKey(t, 'nav_quick_log');
+      await _tapKey(t, 'quick_log_mode_toggle');
+    },
+    sheet: () => find.byType(BottomSheet),
+  ),
+  _Screen(
     'Sort sheet',
     (t) async {
       await _tapKey(t, 'today_to_sort_badge');
@@ -77,11 +109,12 @@ final _screens = <_Screen>[
   _Screen('Settings', (t) => _tapKey(t, 'nav_settings')),
 ];
 
-Future<void> _seed(WallyDatabase db, {required bool onboarded}) async {
+Future<void> _seed(WallyDatabase db, {required _Onboarding onboarding}) async {
   await db.seedDefaults();
-  if (!onboarded) return;
-  await db.appStateDao.setOnboardingDone(true);
+  if (onboarding == _Onboarding.notStarted) return;
   await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+  if (onboarding == _Onboarding.permissionGranted) return;
+  await db.appStateDao.setOnboardingDone(true);
   await db.budgetPlanDao.updatePlan(cycleStartDay: 1, budgetPesewas: 150000);
 
   final ts = _fixedNow.millisecondsSinceEpoch;
@@ -182,7 +215,7 @@ void main() {
       tester.platformDispatcher.clearAllTestValues();
     });
 
-    await _seed(db, onboarded: screen.onboarded);
+    await _seed(db, onboarding: screen.onboarding);
     await db.appStateDao.setThemeMode(themeMode);
 
     addTearDown(() async {
@@ -211,9 +244,17 @@ void main() {
         (tester) async {
           final handle = tester.ensureSemantics();
           await pumpScreen(tester, screen, themeMode: themeMode);
-          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          await _atEveryScrollStep(tester, screen, () async {
+            await expectLater(
+              tester,
+              meetsGuideline(androidTapTargetGuideline),
+            );
+            await expectLater(
+              tester,
+              meetsGuideline(labeledTapTargetGuideline),
+            );
+            await expectLater(tester, meetsGuideline(textContrastGuideline));
+          });
           handle.dispose();
         },
       );
@@ -223,18 +264,26 @@ void main() {
       '${screen.name}: A11Y-1 type floors and CON-1 tabular money',
       (tester) async {
         await pumpScreen(tester, screen);
-        final problems = <String>[];
-        for (final paragraph in _visibleParagraphs(tester)) {
-          _checkSpans(paragraph.text, null, problems);
-        }
-        for (final field in tester.widgetList<EditableText>(
-          find.byType(EditableText),
-        )) {
-          final size = field.style.fontSize ?? 14;
-          if (size < 16) {
-            problems.add('input text ${size}sp < 16sp');
+        final problems = <String>{};
+        await _atEveryScrollStep(tester, screen, () async {
+          for (final paragraph in _visibleParagraphs(tester)) {
+            _checkSpans(paragraph.text, null, problems);
           }
-        }
+          for (final field in tester.widgetList<EditableText>(
+            find.byType(EditableText),
+          )) {
+            final size = field.style.fontSize ?? 14;
+            if (size < 16) problems.add('input text ${size}sp < 16sp');
+            final isAmount = field.keyboardType.decimal ?? false;
+            final tabular = field.style.fontFeatures?.any(
+                  (f) => f.feature == 'tnum',
+                ) ??
+                false;
+            if (isAmount && !tabular) {
+              problems.add('amount input without tabular figures');
+            }
+          }
+        });
         expect(problems, isEmpty);
       },
     );
@@ -242,32 +291,18 @@ void main() {
     testWidgets('${screen.name}: A11Y-5 renders at 200% text without overflow',
         (tester) async {
       await pumpScreen(tester, screen, textScale: 2.0);
-      expect(tester.takeException(), isNull);
+      await _atEveryScrollStep(tester, screen, () async {
+        expect(tester.takeException(), isNull);
+      });
     });
 
     testWidgets('${screen.name}: CON-3 one primary action', (tester) async {
       await pumpScreen(tester, screen);
-      final scope = screen.sheet?.call();
-      final buttons = find.byWidgetPredicate((w) => w is FilledButton);
-      final inScope = scope == null
-          ? buttons
-          : find.descendant(of: scope, matching: buttons);
-      final primary = Theme.of(
-        tester.element(find.byType(Scaffold).first),
-      ).colorScheme.primary;
-      var primaryCount = 0;
-      for (final element in inScope.hitTestable().evaluate()) {
-        final material = tester.widget<Material>(
-          find
-              .descendant(
-                of: find.byWidget(element.widget),
-                matching: find.byType(Material),
-              )
-              .first,
-        );
-        if (material.color == primary) primaryCount++;
-      }
-      expect(primaryCount, lessThanOrEqualTo(1));
+      final primaries = <Element>{};
+      await _atEveryScrollStep(tester, screen, () async {
+        primaries.addAll(_primaryButtons(tester, screen));
+      });
+      expect(primaries.length, lessThanOrEqualTo(1));
     });
   }
 
@@ -314,7 +349,40 @@ void main() {
         );
         expect(failures, isEmpty);
       });
+
+      test('$name category icons meet 3:1 on their row tint', () {
+        final card = theme.cardTheme.color ?? theme.colorScheme.surface;
+        final failures = <String>[];
+        for (final seed in defaultCategorySeeds) {
+          final raw = parseHexColor(seed.colorHex.value);
+          final tint = Color.alphaBlend(raw.withValues(alpha: 0.14), card);
+          final icon = legibleIconColor(raw, card, theme.brightness);
+          final ratio = _contrast(icon, tint);
+          if (ratio < 3) {
+            failures.add(
+              '${seed.name.value} ${seed.colorHex.value} '
+              '${ratio.toStringAsFixed(2)}:1',
+            );
+          }
+        }
+        expect(failures, isEmpty);
+      });
     }
+  });
+
+  testWidgets('A11Y-7 Today hero card reads as one phrase in cedis',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpScreen(tester, const _Screen('Today', _noop));
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Safe-to-Spend today[\s\S]*\d cedis')),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Safe-to-Spend today[\s\S]*GH₵')),
+      findsNothing,
+    );
+    handle.dispose();
   });
 
   testWidgets(
@@ -413,7 +481,7 @@ void main() {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
-      await _seed(db, onboarded: true);
+      await _seed(db, onboarding: _Onboarding.done);
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
@@ -470,13 +538,22 @@ Iterable<RenderParagraph> _visibleParagraphs(WidgetTester tester) sync* {
   }
 }
 
-void _checkSpans(InlineSpan span, TextStyle? inherited, List<String> out) {
+/// A11Y-1 allows 12sp only for timestamps and badge counts; everything else
+/// is a label, chip or metadata at 14sp or more. The 16sp body-text tier
+/// needs a human to tell body copy from labels, so it stays a design-review
+/// item; inputs are held to 16sp in the tests above.
+final _twelveSpAllowed = RegExp(
+  r'^\d+$|\b(today|yesterday) at\b|\bas of\b|\d{1,2} [A-Z][a-z]{2} at\b',
+);
+
+void _checkSpans(InlineSpan span, TextStyle? inherited, Set<String> out) {
   final style = inherited?.merge(span.style) ?? span.style;
   if (span is TextSpan) {
     final text = span.text ?? '';
     final size = style?.fontSize;
-    if (text.trim().isNotEmpty && size != null && size < 12) {
-      out.add('"$text" ${size}sp < 12sp');
+    if (text.trim().isNotEmpty && size != null) {
+      final floor = _twelveSpAllowed.hasMatch(text) ? 12 : 14;
+      if (size < floor) out.add('"$text" ${size}sp < ${floor}sp');
     }
     final hasTabular = style?.fontFeatures?.any(
           (f) => f.feature == 'tnum',
@@ -488,6 +565,66 @@ void _checkSpans(InlineSpan span, TextStyle? inherited, List<String> out) {
     for (final child in span.children ?? const <InlineSpan>[]) {
       _checkSpans(child, style, out);
     }
+  }
+}
+
+/// Runs [check] at every scroll position of the screen's main vertical list:
+/// lazy lists only build what is near the viewport, so one look at the top
+/// misses the rest of the screen.
+Future<void> _atEveryScrollStep(
+  WidgetTester tester,
+  _Screen screen,
+  Future<void> Function() check,
+) async {
+  for (var step = 0; step < 40; step++) {
+    await check();
+    final scrollable = _mainScrollable(screen);
+    if (scrollable == null) return;
+    final position = tester.state<ScrollableState>(scrollable).position;
+    if (position.extentAfter <= 0) return;
+    await tester.drag(scrollable, const Offset(0, -300));
+    await tester.pumpAndSettle();
+  }
+  fail('${screen.name} did not reach the end of its scroll view');
+}
+
+Finder? _mainScrollable(_Screen screen) {
+  final scope = screen.sheet?.call();
+  final scrollables = scope == null
+      ? find.byType(Scrollable)
+      : find.descendant(of: scope, matching: find.byType(Scrollable));
+  Element? best;
+  var bestHeight = 0.0;
+  for (final element in scrollables.hitTestable().evaluate()) {
+    final state = (element as StatefulElement).state as ScrollableState;
+    if (state.position.axis != Axis.vertical) continue;
+    final height = state.position.viewportDimension;
+    if (height > bestHeight) {
+      best = element;
+      bestHeight = height;
+    }
+  }
+  final found = best;
+  return found == null ? null : find.byElementPredicate((e) => e == found);
+}
+
+/// Visible filled buttons styled in the primary colour (CON-3). Reads the
+/// enabled-state colour from the style so a disabled primary still counts.
+Iterable<Element> _primaryButtons(WidgetTester tester, _Screen screen) sync* {
+  final scope = screen.sheet?.call();
+  final buttons = find.byWidgetPredicate((w) => w is FilledButton);
+  final inScope = scope == null
+      ? buttons
+      : find.descendant(of: scope, matching: buttons);
+  for (final element in inScope.hitTestable().evaluate()) {
+    final button = element.widget as FilledButton;
+    final primary = Theme.of(element).colorScheme.primary;
+    final background =
+        button.style?.backgroundColor?.resolve(const <WidgetState>{}) ??
+        button.defaultStyleOf(element).backgroundColor?.resolve(
+              const <WidgetState>{},
+            );
+    if (background == primary) yield element;
   }
 }
 

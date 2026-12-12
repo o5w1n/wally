@@ -347,7 +347,10 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                         avatar: Icon(
                           categoryIconData(cat.icon),
                           size: 18,
-                          color: parseHexColor(cat.colorHex),
+                          color: categoryIconColor(
+                            context,
+                            parseHexColor(cat.colorHex),
+                          ),
                         ),
                         label: Text(cat.name),
                         onPressed: _busy ? null : () => _onTapCategory(cat),
@@ -372,7 +375,10 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                         parseHexColor(cat.colorHex).withValues(alpha: 0.14),
                     child: Icon(
                       categoryIconData(cat.icon),
-                      color: parseHexColor(cat.colorHex),
+                      color: categoryIconColor(
+                        context,
+                        parseHexColor(cat.colorHex),
+                      ),
                     ),
                   ),
                   title: Text(cat.name),

@@ -133,6 +133,19 @@ abstract final class WallyTheme {
       badgeTheme: const BadgeThemeData(
         textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
+      // A11Y-1: labels and field metadata at 14sp (Material uses 12sp).
+      navigationBarTheme: const NavigationBarThemeData(
+        labelTextStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        ),
+      ),
+      inputDecorationTheme: const InputDecorationTheme(
+        helperStyle: TextStyle(fontSize: 14),
+        errorStyle: TextStyle(
+          fontSize: 14,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      ),
       extensions: const [WallySemanticColors.light],
     );
   }
@@ -155,6 +168,19 @@ abstract final class WallyTheme {
       // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
       badgeTheme: const BadgeThemeData(
         textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+      ),
+      // A11Y-1: labels and field metadata at 14sp (Material uses 12sp).
+      navigationBarTheme: const NavigationBarThemeData(
+        labelTextStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        ),
+      ),
+      inputDecorationTheme: const InputDecorationTheme(
+        helperStyle: TextStyle(fontSize: 14),
+        errorStyle: TextStyle(
+          fontSize: 14,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
       ),
       extensions: const [WallySemanticColors.dark],
     );
@@ -203,6 +229,7 @@ class WallyMoneyText extends StatelessWidget {
     final baseStyle = style ?? Theme.of(context).textTheme.bodyLarge;
     return Text(
       formatted,
+      semanticsLabel: blurred ? 'amount hidden' : spokenCedis(pesewas),
       textAlign: textAlign,
       maxLines: maxLines,
       overflow: overflow,
@@ -294,4 +321,49 @@ IconData categoryIconData(String iconName) {
     'fitness_center' => Icons.fitness_center_outlined,
     _ => Icons.category_outlined,
   };
+}
+
+/// Integer pesewas as a screen reader should say them: "1,250 cedis 50 pesewas".
+String spokenCedis(int pesewas) {
+  final abs = pesewas.abs();
+  final cedis = abs ~/ 100;
+  final rest = abs % 100;
+  final cediText = Money.formatGhs(
+    cedis * 100,
+    trimZeroDecimals: true,
+  ).replaceFirst('GH₵', '');
+  final parts = [
+    if (cedis > 0 || rest == 0) '$cediText ${cedis == 1 ? 'cedi' : 'cedis'}',
+    if (rest > 0) '$rest ${rest == 1 ? 'pesewa' : 'pesewas'}',
+  ];
+  return '${pesewas < 0 ? 'minus ' : ''}${parts.join(' ')}';
+}
+
+/// [category] as an icon colour on its own 14% tint over [surface]: moved
+/// toward black (light) or white (dark) until it reaches the 3:1 icon
+/// contrast of A11Y-3. Fills keep the raw category colour.
+Color legibleIconColor(Color category, Color surface, Brightness brightness) {
+  final tint = Color.alphaBlend(category.withValues(alpha: 0.14), surface);
+  final target = brightness == Brightness.dark ? Colors.white : Colors.black;
+  var color = category;
+  for (var step = 1; step <= 10 && _contrastRatio(color, tint) < 3; step++) {
+    color = Color.lerp(category, target, step / 10)!;
+  }
+  return color;
+}
+
+/// [legibleIconColor] against the current theme's card colour.
+Color categoryIconColor(BuildContext context, Color category) {
+  final theme = Theme.of(context);
+  return legibleIconColor(
+    category,
+    theme.cardTheme.color ?? theme.colorScheme.surface,
+    theme.brightness,
+  );
+}
+
+double _contrastRatio(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
 }
