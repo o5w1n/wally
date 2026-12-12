@@ -107,6 +107,8 @@ class SettingsScreen extends ConsumerWidget {
       return;
     }
 
+    // Backgrounding during the device-credential screen may re-lock the gate;
+    // unlocking after success keeps this flow from ending on the lock screen.
     final verified = await bridge.authenticateBiometric(
       reason: 'Confirm your identity to turn on app lock',
     );
@@ -180,12 +182,23 @@ class SettingsScreen extends ConsumerWidget {
     );
 
     if (confirmed != true) return;
-    await db.deleteAllData();
-    await ref.read(smsBridgeProvider).clearPendingSmsQueue();
-    ref.read(quickLogDraftSessionProvider.notifier).clear();
-    messenger?.showSnackBar(
-      const SnackBar(content: Text('All Wally data deleted')),
-    );
+    try {
+      await db.deleteAllData();
+      await ref.read(smsBridgeProvider).clearPendingSmsQueue();
+      await ref.read(ledgerExportServiceProvider).clearExports();
+      ref.read(quickLogDraftSessionProvider.notifier).clear();
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('All Wally data deleted')),
+      );
+    } catch (_) {
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not finish deleting your data. Try Delete all data again.',
+          ),
+        ),
+      );
+    }
   }
 
   @override

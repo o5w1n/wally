@@ -11,15 +11,18 @@ import 'package:wally_mobile/domain/ledger_export_service.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_mobile/ui/lock/app_lock_gate.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 class _FakeSmsBridge implements SmsBridge {
   bool biometricAvailable = true;
   bool nextBiometricOutcome = true;
   int authenticateCalls = 0;
+  void Function()? onAuthenticate;
   int clearQueueCalls = 0;
-  final List<({String filePath, String mimeType, String? subject})> sharedFiles =
-      [];
+  final List<bool> screenSecureCalls = [];
+  final List<({String filePath, String mimeType, String? subject})>
+  sharedFiles = [];
 
   @override
   Future<bool> checkPermission() async => true;
@@ -35,8 +38,7 @@ class _FakeSmsBridge implements SmsBridge {
   Future<int> openInboxCursor({
     required List<String> senders,
     int? sinceUtcMs,
-  }) async =>
-      0;
+  }) async => 0;
 
   @override
   Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
@@ -87,7 +89,13 @@ class _FakeSmsBridge implements SmsBridge {
   @override
   Future<bool> authenticateBiometric({required String reason}) async {
     authenticateCalls += 1;
+    onAuthenticate?.call();
     return nextBiometricOutcome;
+  }
+
+  @override
+  Future<void> setScreenSecure({required bool secure}) async {
+    screenSecureCalls.add(secure);
   }
 
   @override
@@ -116,10 +124,7 @@ void main() {
     }
   });
 
-  Future<void> pumpUntil(
-    WidgetTester tester,
-    bool Function() predicate,
-  ) async {
+  Future<void> pumpUntil(WidgetTester tester, bool Function() predicate) async {
     for (var i = 0; i < 60 && !predicate(); i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -186,8 +191,10 @@ void main() {
 
       expect(bridge.sharedFiles, hasLength(1));
       expect(bridge.sharedFiles.single.mimeType, 'text/csv');
-      expect(File(bridge.sharedFiles.single.filePath).readAsStringSync(),
-          contains('GH₵25.00'));
+      expect(
+        File(bridge.sharedFiles.single.filePath).readAsStringSync(),
+        contains('GH₵25.00'),
+      );
 
       await tester.tap(find.byKey(const ValueKey('settings_export_json_tile')));
       await pumpUntil(tester, () => bridge.sharedFiles.length >= 2);
@@ -207,7 +214,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('settings_delete_all_tile')));
       await pumpUntil(
         tester,
-        () => find.byKey(const ValueKey('delete_all_dialog')).evaluate().isNotEmpty,
+        () => find
+            .byKey(const ValueKey('delete_all_dialog'))
+            .evaluate()
+            .isNotEmpty,
       );
       await tester.pumpAndSettle();
 
@@ -219,13 +229,12 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(
-        find.byKey(const ValueKey('confirm_delete_all_button')),
-      );
+      await tester.tap(find.byKey(const ValueKey('confirm_delete_all_button')));
       await pumpUntil(tester, () => bridge.clearQueueCalls == 1);
       await tester.pumpAndSettle();
 
       expect(bridge.clearQueueCalls, 1);
+      expect(Directory('${tempDir.path}/exports').existsSync(), isFalse);
       expect(await db.select(db.transactions).get(), isEmpty);
       expect((await db.appStateDao.getState()).onboardingDone, isFalse);
       expect(find.text('Allow Wally to read MoMo messages'), findsOneWidget);
@@ -256,12 +265,78 @@ void main() {
       expect(find.byKey(const ValueKey('app_lock_screen')), findsNothing);
       expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
 
-      // Background -> resume re-locks Wally.
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await tester.pump();
+      // Leaving the app locks before it returns, so no ledger frame shows on resume.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      // No frames render while hidden, so check the state the first resumed
+      // frame will be built from.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const ValueKey('today_screen'))),
+      );
+      expect(container.read(appLockUnlockedProvider), isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('app_lock_screen')), findsOneWidget);
+      expect(bridge.screenSecureCalls, [true]);
+    },
+  );
+
+  testWidgets('App lock never renders the ledger before app_state has loaded', (
+    tester,
+  ) async {
+    await db.appStateDao.setAppLockEnabled(true);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          smsBridgeProvider.overrideWithValue(bridge),
+          clockProvider.overrideWithValue(() => fixedNow),
+        ],
+        child: const WallyApp(),
+      ),
+    );
+    // First frame: the app_state stream has not emitted yet.
+    expect(find.byKey(const ValueKey('today_screen')), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('app_lock_screen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('today_screen')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'Turning on app lock through the device-credential screen does not re-lock',
+    (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const ValueKey('nav_settings')));
+      await tester.pumpAndSettle();
+
+      // The credential screen is a separate activity, so Wally is hidden
+      // while the prompt is up.
+      bridge.onAuthenticate = () {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      };
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_app_lock_switch')),
+        200,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings_app_lock_switch')));
+      await pumpUntil(tester, () => bridge.screenSecureCalls.contains(true));
+      await tester.pumpAndSettle();
+
+      expect((await db.appStateDao.getState()).appLockEnabled, isTrue);
+      expect(find.byKey(const ValueKey('app_lock_screen')), findsNothing);
+      expect(find.byKey(const ValueKey('settings_screen')), findsOneWidget);
     },
   );
 }

@@ -32,7 +32,7 @@ class _OnboardingBudgetScreenState
       _cycleStartDay = existing.cycleStartDay;
       if (existing.budgetPesewas != null) {
         _amountController.text =
-            (existing.budgetPesewas! / 100).toStringAsFixed(2);
+            Money.formatPlain(existing.budgetPesewas!);
       }
     }
   }

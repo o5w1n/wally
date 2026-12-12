@@ -112,7 +112,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
           draft.amountPesewas != null &&
           draft.amountPesewas! > 0) {
         _manualAmountController.text =
-            (draft.amountPesewas! / 100).toStringAsFixed(2);
+            Money.formatPlain(draft.amountPesewas!);
       }
       _manualDirection = draft.direction;
       _manualCategoryId = _resolveCategoryId(draft, categories);

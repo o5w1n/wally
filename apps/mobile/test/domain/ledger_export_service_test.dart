@@ -70,10 +70,18 @@ void main() {
     );
 
     final csv = await service.buildCsv();
-    expect(csv, contains('t-active,2026-12-12 12:30,outflow,manual,GH₵35.50,3550,50,0,,Food & Market,"Ama, ""Shop""",,"Waakye\nExtra",quickLog,true,true'));
+    expect(
+      csv,
+      contains(
+        't-active,2026-12-12 12:30,outflow,manual,GH₵35.50,3550,50,0,,Food & Market,"Ama, ""Shop""",,"Waakye\nExtra",quickLog,true,true',
+      ),
+    );
     expect(csv, isNot(contains('t-deleted')));
 
-    final csvFile = await service.writeExportFile(format: 'csv', baseDir: tempDir);
+    final csvFile = await service.writeExportFile(
+      format: 'csv',
+      baseDir: tempDir,
+    );
     expect(csvFile.existsSync(), isTrue);
     expect(csvFile.path, endsWith('wally-ledger-2026-12-12.csv'));
     expect(await csvFile.readAsString(), equals(csv));
@@ -96,16 +104,66 @@ void main() {
       ),
     );
 
-    final jsonFile = await service.writeExportFile(format: 'json', baseDir: tempDir);
+    final jsonFile = await service.writeExportFile(
+      format: 'json',
+      baseDir: tempDir,
+    );
     expect(jsonFile.path, endsWith('wally-ledger-2026-12-12.json'));
-    final decoded = jsonDecode(await jsonFile.readAsString()) as Map<String, dynamic>;
+    final decoded =
+        jsonDecode(await jsonFile.readAsString()) as Map<String, dynamic>;
 
     expect(decoded['schema_version'], 2);
     expect(decoded['exported_at_accra'], '2026-12-12 18:00');
-    expect(decoded['budget_plan'], {'cycle_start_day': 5, 'budget_pesewas': 200000});
+    expect(decoded['budget_plan'], {
+      'cycle_start_day': 5,
+      'budget_pesewas': 200000,
+    });
     expect(decoded['categories'] as List, hasLength(17));
     final txns = decoded['transactions'] as List;
     expect(txns, hasLength(1));
     expect((txns.single as Map<String, dynamic>)['amount_pesewas'], 4500);
+  });
+
+  test(
+    'buildCsv neutralizes spreadsheet formulas in free-text cells only',
+    () async {
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-formula',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-formula',
+          direction: Direction.outflow,
+          amountPesewas: 1000,
+          counterpartyName: const Value('=HYPERLINK("http://x","y")'),
+          reference: const Value('+233'),
+          note: const Value('@lunch'),
+          occurredAt: DateTime.utc(2026, 12, 12, 12, 30).millisecondsSinceEpoch,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.manual,
+          createdAt: 1797000000000,
+          updatedAt: 1797000000000,
+        ),
+      );
+
+      final csv = await service.buildCsv();
+      final row = csv.split('\n')[1];
+      expect(row, contains('"\'=HYPERLINK(""http://x"",""y"")"'));
+      expect(row, contains(",'+233,"));
+      expect(row, contains(",'@lunch,"));
+      expect(row, contains(',1000,'));
+    },
+  );
+
+  test('clearExports removes every written export file', () async {
+    await service.writeExportFile(format: 'csv', baseDir: tempDir);
+    await service.writeExportFile(format: 'json', baseDir: tempDir);
+    final exportsDir = Directory('${tempDir.path}/exports');
+    expect(exportsDir.listSync(), hasLength(2));
+
+    await service.clearExports(baseDir: tempDir);
+    expect(exportsDir.existsSync(), isFalse);
+
+    // Clearing again with nothing on disk is a no-op.
+    await service.clearExports(baseDir: tempDir);
   });
 }

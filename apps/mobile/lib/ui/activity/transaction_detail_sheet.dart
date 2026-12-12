@@ -60,7 +60,7 @@ class _TransactionDetailSheetBodyState
     super.initState();
     final txn = widget.item.transaction;
     _amountController = TextEditingController(
-      text: (txn.amountPesewas / 100).toStringAsFixed(2),
+      text: Money.formatPlain(txn.amountPesewas),
     );
     _noteController = TextEditingController(text: txn.note ?? '');
     _direction = txn.direction;

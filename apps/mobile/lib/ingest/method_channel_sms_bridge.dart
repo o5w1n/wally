@@ -158,6 +158,14 @@ class MethodChannelSmsBridge implements SmsBridge {
   }
 
   @override
+  Future<void> setScreenSecure({required bool secure}) {
+    return channel.invokeMethod<void>(
+      'setScreenSecure',
+      <String, Object?>{'secure': secure},
+    );
+  }
+
+  @override
   Future<void> completeLiveDrain({required bool success}) {
     return channel.invokeMethod<void>(
       'completeLiveDrain',

@@ -65,6 +65,16 @@ abstract final class Money {
     return whole * 100 + frac;
   }
 
+  /// Formats integer [pesewas] as a bare editable amount (`1250.50`): no
+  /// symbol and no thousands separators, so it round-trips through
+  /// [tryParsePesewas] and amount input fields.
+  static String formatPlain(int pesewas) {
+    final sign = pesewas < 0 ? '-' : '';
+    final absPesewas = pesewas.abs();
+    final frac = (absPesewas % 100).toString().padLeft(2, '0');
+    return '$sign${absPesewas ~/ 100}.$frac';
+  }
+
   /// Formats integer [pesewas] as a Ghana Cedi string (e.g. `GH₵1,250.50`).
   ///
   /// Negative amounts always include a leading `-` even when [showSign] is

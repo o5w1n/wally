@@ -43,7 +43,7 @@ class _BudgetEditorSheetBodyState
       if (plan.budgetPesewas != null) {
         _hadBudget = true;
         _amountController.text =
-            (plan.budgetPesewas! / 100).toStringAsFixed(2);
+            Money.formatPlain(plan.budgetPesewas!);
       }
     }
   }

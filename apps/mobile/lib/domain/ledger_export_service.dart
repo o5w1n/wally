@@ -68,10 +68,10 @@ class LedgerExportService {
         txn.feePesewas.toString(),
         txn.taxPesewas.toString(),
         txn.balanceAfterPesewas?.toString() ?? '',
-        cat.name,
-        txn.counterpartyName ?? '',
-        txn.reference ?? '',
-        txn.note ?? '',
+        _neutralizeFormula(cat.name),
+        _neutralizeFormula(txn.counterpartyName ?? ''),
+        _neutralizeFormula(txn.reference ?? ''),
+        _neutralizeFormula(txn.note ?? ''),
         txn.source.name,
         txn.drawFromCashPool.toString(),
         txn.userEdited.toString(),
@@ -150,14 +150,35 @@ class LedgerExportService {
     }
     final content =
         normalizedFormat == 'csv' ? await buildCsv() : await buildJson();
-    final root = baseDir ?? defaultExportDir ?? await getTemporaryDirectory();
-    final exportsDir = Directory(p.join(root.path, 'exports'));
+    final exportsDir = await _exportsDir(baseDir);
     await exportsDir.create(recursive: true);
 
     final dayTag = AccraTime.accraDayKey(_nowUtc().millisecondsSinceEpoch);
     final file = File(p.join(exportsDir.path, 'wally-ledger-$dayTag.$normalizedFormat'));
     await file.writeAsString(content, flush: true);
     return file;
+  }
+
+  /// Deletes every previously written export file (Delete all data, REV-3).
+  Future<void> clearExports({Directory? baseDir}) async {
+    final exportsDir = await _exportsDir(baseDir);
+    if (await exportsDir.exists()) {
+      await exportsDir.delete(recursive: true);
+    }
+  }
+
+  Future<Directory> _exportsDir(Directory? baseDir) async {
+    final root = baseDir ?? defaultExportDir ?? await getTemporaryDirectory();
+    return Directory(p.join(root.path, 'exports'));
+  }
+
+  static const _formulaTriggers = {'=', '+', '-', '@', '\t', '\r'};
+
+  /// Free-text cells come from SMS names and user notes; a leading formula
+  /// character would execute when the CSV is opened in a spreadsheet.
+  static String _neutralizeFormula(String value) {
+    if (value.isEmpty || !_formulaTriggers.contains(value[0])) return value;
+    return "'$value";
   }
 
   static String _escapeCsv(String value) {
