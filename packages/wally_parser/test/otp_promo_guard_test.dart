@@ -81,14 +81,14 @@ void main() {
       expect(OtpPromoGuard.check(pinClinicReceipt), isNull);
     });
 
-    test('rejects none of the 103 real Quail MTN fixtures', () {
+    test('rejects none of the 105 real MTN fixtures', () {
       final fixtures = loadMomoFixtures();
-      expect(fixtures.length, 103);
+      expect(fixtures.length, 105);
 
       final transactionalFixtures = fixtures
           .where((fixture) => fixture.folderName != 'unrecognised')
           .toList();
-      expect(transactionalFixtures.length, 100);
+      expect(transactionalFixtures.length, 102);
 
       final coveredFolders = transactionalFixtures
           .map((fixture) => fixture.folderName)

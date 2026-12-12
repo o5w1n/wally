@@ -3276,6 +3276,21 @@ class $AppStateTable extends AppState
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _appLockEnabledMeta = const VerificationMeta(
+    'appLockEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> appLockEnabled = GeneratedColumn<bool>(
+    'app_lock_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("app_lock_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3285,6 +3300,7 @@ class $AppStateTable extends AppState
     mascotEnabled,
     themeMode,
     balanceBlur,
+    appLockEnabled,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3343,6 +3359,15 @@ class $AppStateTable extends AppState
         ),
       );
     }
+    if (data.containsKey('app_lock_enabled')) {
+      context.handle(
+        _appLockEnabledMeta,
+        appLockEnabled.isAcceptableOrUnknown(
+          data['app_lock_enabled']!,
+          _appLockEnabledMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3382,6 +3407,10 @@ class $AppStateTable extends AppState
         DriftSqlType.bool,
         data['${effectivePrefix}balance_blur'],
       )!,
+      appLockEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}app_lock_enabled'],
+      )!,
     );
   }
 
@@ -3404,6 +3433,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
   final bool mascotEnabled;
   final String themeMode;
   final bool balanceBlur;
+  final bool appLockEnabled;
   const AppStateData({
     required this.id,
     required this.onboardingDone,
@@ -3412,6 +3442,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     required this.mascotEnabled,
     required this.themeMode,
     required this.balanceBlur,
+    required this.appLockEnabled,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3429,6 +3460,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     map['mascot_enabled'] = Variable<bool>(mascotEnabled);
     map['theme_mode'] = Variable<String>(themeMode);
     map['balance_blur'] = Variable<bool>(balanceBlur);
+    map['app_lock_enabled'] = Variable<bool>(appLockEnabled);
     return map;
   }
 
@@ -3443,6 +3475,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       mascotEnabled: Value(mascotEnabled),
       themeMode: Value(themeMode),
       balanceBlur: Value(balanceBlur),
+      appLockEnabled: Value(appLockEnabled),
     );
   }
 
@@ -3461,6 +3494,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       mascotEnabled: serializer.fromJson<bool>(json['mascotEnabled']),
       themeMode: serializer.fromJson<String>(json['themeMode']),
       balanceBlur: serializer.fromJson<bool>(json['balanceBlur']),
+      appLockEnabled: serializer.fromJson<bool>(json['appLockEnabled']),
     );
   }
   @override
@@ -3476,6 +3510,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       'mascotEnabled': serializer.toJson<bool>(mascotEnabled),
       'themeMode': serializer.toJson<String>(themeMode),
       'balanceBlur': serializer.toJson<bool>(balanceBlur),
+      'appLockEnabled': serializer.toJson<bool>(appLockEnabled),
     };
   }
 
@@ -3487,6 +3522,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     bool? mascotEnabled,
     String? themeMode,
     bool? balanceBlur,
+    bool? appLockEnabled,
   }) => AppStateData(
     id: id ?? this.id,
     onboardingDone: onboardingDone ?? this.onboardingDone,
@@ -3497,6 +3533,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     mascotEnabled: mascotEnabled ?? this.mascotEnabled,
     themeMode: themeMode ?? this.themeMode,
     balanceBlur: balanceBlur ?? this.balanceBlur,
+    appLockEnabled: appLockEnabled ?? this.appLockEnabled,
   );
   AppStateData copyWithCompanion(AppStateCompanion data) {
     return AppStateData(
@@ -3517,6 +3554,9 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       balanceBlur: data.balanceBlur.present
           ? data.balanceBlur.value
           : this.balanceBlur,
+      appLockEnabled: data.appLockEnabled.present
+          ? data.appLockEnabled.value
+          : this.appLockEnabled,
     );
   }
 
@@ -3529,7 +3569,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           ..write('lastInboxScanAt: $lastInboxScanAt, ')
           ..write('mascotEnabled: $mascotEnabled, ')
           ..write('themeMode: $themeMode, ')
-          ..write('balanceBlur: $balanceBlur')
+          ..write('balanceBlur: $balanceBlur, ')
+          ..write('appLockEnabled: $appLockEnabled')
           ..write(')'))
         .toString();
   }
@@ -3543,6 +3584,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     mascotEnabled,
     themeMode,
     balanceBlur,
+    appLockEnabled,
   );
   @override
   bool operator ==(Object other) =>
@@ -3554,7 +3596,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           other.lastInboxScanAt == this.lastInboxScanAt &&
           other.mascotEnabled == this.mascotEnabled &&
           other.themeMode == this.themeMode &&
-          other.balanceBlur == this.balanceBlur);
+          other.balanceBlur == this.balanceBlur &&
+          other.appLockEnabled == this.appLockEnabled);
 }
 
 class AppStateCompanion extends UpdateCompanion<AppStateData> {
@@ -3565,6 +3608,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
   final Value<bool> mascotEnabled;
   final Value<String> themeMode;
   final Value<bool> balanceBlur;
+  final Value<bool> appLockEnabled;
   const AppStateCompanion({
     this.id = const Value.absent(),
     this.onboardingDone = const Value.absent(),
@@ -3573,6 +3617,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.mascotEnabled = const Value.absent(),
     this.themeMode = const Value.absent(),
     this.balanceBlur = const Value.absent(),
+    this.appLockEnabled = const Value.absent(),
   });
   AppStateCompanion.insert({
     this.id = const Value.absent(),
@@ -3582,6 +3627,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.mascotEnabled = const Value.absent(),
     this.themeMode = const Value.absent(),
     this.balanceBlur = const Value.absent(),
+    this.appLockEnabled = const Value.absent(),
   });
   static Insertable<AppStateData> custom({
     Expression<int>? id,
@@ -3591,6 +3637,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Expression<bool>? mascotEnabled,
     Expression<String>? themeMode,
     Expression<bool>? balanceBlur,
+    Expression<bool>? appLockEnabled,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3601,6 +3648,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
       if (mascotEnabled != null) 'mascot_enabled': mascotEnabled,
       if (themeMode != null) 'theme_mode': themeMode,
       if (balanceBlur != null) 'balance_blur': balanceBlur,
+      if (appLockEnabled != null) 'app_lock_enabled': appLockEnabled,
     });
   }
 
@@ -3612,6 +3660,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Value<bool>? mascotEnabled,
     Value<String>? themeMode,
     Value<bool>? balanceBlur,
+    Value<bool>? appLockEnabled,
   }) {
     return AppStateCompanion(
       id: id ?? this.id,
@@ -3621,6 +3670,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
       mascotEnabled: mascotEnabled ?? this.mascotEnabled,
       themeMode: themeMode ?? this.themeMode,
       balanceBlur: balanceBlur ?? this.balanceBlur,
+      appLockEnabled: appLockEnabled ?? this.appLockEnabled,
     );
   }
 
@@ -3652,6 +3702,9 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     if (balanceBlur.present) {
       map['balance_blur'] = Variable<bool>(balanceBlur.value);
     }
+    if (appLockEnabled.present) {
+      map['app_lock_enabled'] = Variable<bool>(appLockEnabled.value);
+    }
     return map;
   }
 
@@ -3664,7 +3717,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
           ..write('lastInboxScanAt: $lastInboxScanAt, ')
           ..write('mascotEnabled: $mascotEnabled, ')
           ..write('themeMode: $themeMode, ')
-          ..write('balanceBlur: $balanceBlur')
+          ..write('balanceBlur: $balanceBlur, ')
+          ..write('appLockEnabled: $appLockEnabled')
           ..write(')'))
         .toString();
   }
@@ -5286,6 +5340,7 @@ typedef $$AppStateTableCreateCompanionBuilder = AppStateCompanion Function({
   Value<bool> mascotEnabled,
   Value<String> themeMode,
   Value<bool> balanceBlur,
+  Value<bool> appLockEnabled,
 });
 typedef $$AppStateTableUpdateCompanionBuilder = AppStateCompanion Function({
   Value<int> id,
@@ -5295,6 +5350,7 @@ typedef $$AppStateTableUpdateCompanionBuilder = AppStateCompanion Function({
   Value<bool> mascotEnabled,
   Value<String> themeMode,
   Value<bool> balanceBlur,
+  Value<bool> appLockEnabled,
 });
 
 class $$AppStateTableFilterComposer
@@ -5339,6 +5395,11 @@ class $$AppStateTableFilterComposer
 
   ColumnFilters<bool> get balanceBlur => $composableBuilder(
     column: $table.balanceBlur,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get appLockEnabled => $composableBuilder(
+    column: $table.appLockEnabled,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5386,6 +5447,11 @@ class $$AppStateTableOrderingComposer
     column: $table.balanceBlur,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get appLockEnabled => $composableBuilder(
+    column: $table.appLockEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppStateTableAnnotationComposer
@@ -5426,6 +5492,11 @@ class $$AppStateTableAnnotationComposer
 
   GeneratedColumn<bool> get balanceBlur => $composableBuilder(
     column: $table.balanceBlur,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get appLockEnabled => $composableBuilder(
+    column: $table.appLockEnabled,
     builder: (column) => column,
   );
 }
@@ -5469,6 +5540,7 @@ class $$AppStateTableTableManager
                 Value<bool> mascotEnabled = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
                 Value<bool> balanceBlur = const Value.absent(),
+                Value<bool> appLockEnabled = const Value.absent(),
               }) => AppStateCompanion(
                 id: id,
                 onboardingDone: onboardingDone,
@@ -5477,6 +5549,7 @@ class $$AppStateTableTableManager
                 mascotEnabled: mascotEnabled,
                 themeMode: themeMode,
                 balanceBlur: balanceBlur,
+                appLockEnabled: appLockEnabled,
               ),
           createCompanionCallback:
               ({
@@ -5488,6 +5561,7 @@ class $$AppStateTableTableManager
                 Value<bool> mascotEnabled = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
                 Value<bool> balanceBlur = const Value.absent(),
+                Value<bool> appLockEnabled = const Value.absent(),
               }) => AppStateCompanion.insert(
                 id: id,
                 onboardingDone: onboardingDone,
@@ -5496,6 +5570,7 @@ class $$AppStateTableTableManager
                 mascotEnabled: mascotEnabled,
                 themeMode: themeMode,
                 balanceBlur: balanceBlur,
+                appLockEnabled: appLockEnabled,
               ),
           withReferenceMapper: (p0) => p0
               .map(

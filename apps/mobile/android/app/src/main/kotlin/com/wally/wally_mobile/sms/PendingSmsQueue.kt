@@ -65,6 +65,14 @@ class PendingSmsQueue(private val file: File) {
         }
     }
 
+    /** Deletes both queued and staged pending SMS entries (used on Delete all data). */
+    fun clearAll() {
+        synchronized(FILE_LOCK) {
+            file.delete()
+            stagingFile().delete()
+        }
+    }
+
     private fun stagingFile(): File = File(file.parentFile, "${file.name}.draining")
 
     private fun readEntriesFromFile(source: File, out: MutableList<PendingSmsEntry>) {

@@ -71,6 +71,22 @@ abstract interface class SmsBridge {
   /// Opens the Android system share sheet with [text].
   Future<void> shareText({required String text, String? subject});
 
+  /// Opens the Android system share sheet for an exported file.
+  Future<void> shareFile({
+    required String filePath,
+    required String mimeType,
+    String? subject,
+  });
+
+  /// Deletes all queued and staged native pending SMS entries.
+  Future<void> clearPendingSmsQueue();
+
+  /// Returns `true` if device biometric or screen lock authentication is available.
+  Future<bool> canAuthenticateBiometric();
+
+  /// Prompts the user with the system biometric / device credential prompt.
+  Future<bool> authenticateBiometric({required String reason});
+
   /// Signals completion of the headless live-drain Dart entrypoint to Kotlin.
   Future<void> completeLiveDrain({required bool success});
 }

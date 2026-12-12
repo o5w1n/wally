@@ -217,6 +217,28 @@ class SmsBridgeUnitTest {
     }
 
     @Test
+    fun pendingSmsQueueClearAllDeletesBothQueueAndDrainingFiles() {
+        val queueFile = File(tempFolder.root, "pending_sms_queue.jsonl")
+        val drainingFile = File(tempFolder.root, "pending_sms_queue.jsonl.draining")
+        val queue = PendingSmsQueue(queueFile)
+
+        queue.enqueueAll(
+            listOf(PendingSmsEntry(address = "MobileMoney", body = "First", receivedAt = 1L)),
+        )
+        assertEquals(1, queue.stageAll().size)
+        queue.enqueueAll(
+            listOf(PendingSmsEntry(address = "MobileMoney", body = "Second", receivedAt = 2L)),
+        )
+        assertTrue(queueFile.exists())
+        assertTrue(drainingFile.exists())
+
+        queue.clearAll()
+        assertFalse(queueFile.exists())
+        assertFalse(drainingFile.exists())
+        assertEquals(emptyList<PendingSmsEntry>(), queue.stageAll())
+    }
+
+    @Test
     fun cursorWrapClosesRawCursorOnInitExceptionAndStoreClosesOnNextPageError() {
         var closedRawCursor = false
         val brokenCursor = Proxy.newProxyInstance(

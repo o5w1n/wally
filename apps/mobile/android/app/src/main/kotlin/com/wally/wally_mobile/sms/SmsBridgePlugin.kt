@@ -11,11 +11,16 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.fragment.app.FragmentActivity
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicReference
@@ -81,6 +86,13 @@ class SmsBridgePlugin(
             "postToSortNotification" -> handlePostToSortNotification(call, result)
             "consumeInitialSortTxnId" -> result.success(pendingSortTxnId.getAndSet(null))
             "shareText" -> handleShareText(call, result)
+            "shareFile" -> handleShareFile(call, result)
+            "clearPendingSmsQueue" -> runOnIo(result) {
+                pendingQueue.clearAll()
+                null
+            }
+            "canAuthenticateBiometric" -> result.success(canAuthenticateWithDevice())
+            "authenticateBiometric" -> handleAuthenticateBiometric(call, result)
             "completeLiveDrain" -> {
                 val success = call.argument<Boolean>("success") ?: false
                 onLiveDrainComplete?.invoke(success)
@@ -223,6 +235,106 @@ class SmsBridgePlugin(
         }
     }
 
+    private fun handleShareFile(call: MethodCall, result: MethodChannel.Result) {
+        val filePath = call.argument<String>("filePath")?.trim()
+        val mimeType = call.argument<String>("mimeType")?.trim()
+        if (filePath.isNullOrEmpty() || mimeType.isNullOrEmpty()) {
+            result.error("INVALID_ARGS", "filePath and mimeType are required.", null)
+            return
+        }
+        val file = File(filePath)
+        if (!file.exists()) {
+            result.error("FILE_NOT_FOUND", "Export file does not exist.", null)
+            return
+        }
+        val subject = call.argument<String>("subject")
+        val uri = FileProvider.getUriForFile(
+            appContext,
+            "${appContext.packageName}.fileprovider",
+            file,
+        )
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            if (!subject.isNullOrBlank()) {
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+            }
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(sendIntent, null).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (activity == null) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        val targetContext: Context = activity ?: appContext
+        try {
+            targetContext.startActivity(chooser)
+            result.success(null)
+        } catch (_: ActivityNotFoundException) {
+            result.error("SHARE_UNAVAILABLE", "No app available to share file.", null)
+        }
+    }
+
+    private fun canAuthenticateWithDevice(): Boolean {
+        val manager = BiometricManager.from(appContext)
+        return manager.canAuthenticate(BIOMETRIC_AUTHENTICATORS) ==
+            BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    private fun handleAuthenticateBiometric(
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val fragmentActivity = activity as? FragmentActivity
+        if (fragmentActivity == null) {
+            result.success(false)
+            return
+        }
+        if (!canAuthenticateWithDevice()) {
+            result.success(false)
+            return
+        }
+        val reason = call.argument<String>("reason")?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "Confirm your identity to continue"
+
+        postMain {
+            var settled = false
+            val executor = ContextCompat.getMainExecutor(fragmentActivity)
+            val prompt = BiometricPrompt(
+                fragmentActivity,
+                executor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(
+                        authResult: BiometricPrompt.AuthenticationResult,
+                    ) {
+                        if (!settled) {
+                            settled = true
+                            result.success(true)
+                        }
+                    }
+
+                    override fun onAuthenticationError(
+                        errorCode: Int,
+                        errString: CharSequence,
+                    ) {
+                        if (!settled) {
+                            settled = true
+                            result.success(false)
+                        }
+                    }
+                },
+            )
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Unlock Wally")
+                .setSubtitle(reason)
+                .setAllowedAuthenticators(BIOMETRIC_AUTHENTICATORS)
+                .build()
+            prompt.authenticate(info)
+        }
+    }
+
     private fun handleOpenInboxCursor(call: MethodCall, result: MethodChannel.Result) {
         val rawSenders = call.argument<List<*>>("senders")
         val senders = rawSenders?.filterIsInstance<String>()?.filter { it.isNotBlank() }.orEmpty()
@@ -308,6 +420,9 @@ class SmsBridgePlugin(
             Manifest.permission.READ_SMS,
             Manifest.permission.RECEIVE_SMS,
         )
+        private const val BIOMETRIC_AUTHENTICATORS =
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
         fun setPendingSortTxnId(txnId: String?) {
             val cleaned = txnId?.trim()

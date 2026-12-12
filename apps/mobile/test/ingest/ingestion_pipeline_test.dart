@@ -539,15 +539,16 @@ void main() {
       expect(notTxnRaw.single.transactionId, isNull);
       expect(await db.select(db.transactions).get(), isEmpty);
 
-      // Same version (v1) does not re-parse or upgrade unrecognised row
+      // Same version does not re-parse or upgrade unrecognised row
       expect(await pipelineV1.reparseUnrecognised(), 0);
 
-      // Newer parser version (v2) upgrades the unrecognised row
+      // Newer parser version upgrades the unrecognised row
+      final upgradedVersion = const MtnMomoParser().version + 1;
       final pipelineV2 = IngestionPipeline(
         db: db,
         registry: ParserRegistry([
           _StubParser(
-            version: 2,
+            version: upgradedVersion,
             onParse: (_, _, receivedAt) => Parsed(
               ParsedTransaction(
                 type: TransactionType.transferOut,
@@ -574,7 +575,7 @@ void main() {
       final upgradedRaw =
           (await db.select(db.rawMessages).get()).firstWhere((r) => r.id == rawAfterUnrec.single.id);
       expect(upgradedRaw.parseStatus, ParseStatus.parsed);
-      expect(upgradedRaw.parserVersion, 2);
+      expect(upgradedRaw.parserVersion, upgradedVersion);
       expect(upgradedRaw.transactionId, txnsAfterUpgrade.single.id);
     });
 

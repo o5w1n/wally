@@ -60,6 +60,22 @@ class _FakeSmsBridge implements SmsBridge {
   Future<void> shareText({required String text, String? subject}) async {}
 
   @override
+  Future<void> shareFile({
+    required String filePath,
+    required String mimeType,
+    String? subject,
+  }) async {}
+
+  @override
+  Future<void> clearPendingSmsQueue() async {}
+
+  @override
+  Future<bool> canAuthenticateBiometric() async => false;
+
+  @override
+  Future<bool> authenticateBiometric({required String reason}) async => false;
+
+  @override
   Future<void> completeLiveDrain({required bool success}) async {}
 }
 
@@ -83,7 +99,7 @@ void main() {
   Future<void> pumpApp(WidgetTester tester) async {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
+      await tester.pumpAndSettle();
     });
     await tester.pumpWidget(
       ProviderScope(
@@ -154,6 +170,10 @@ void main() {
 
       // Re-scan inbox triggers full scan & shows outcome SnackBar.
       final callsBefore = bridge.openInboxCalls;
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_rescan_tile')),
+        -200,
+      );
       await tester.tap(find.byKey(const ValueKey('settings_rescan_tile')));
       await tester.pumpAndSettle();
       expect(bridge.openInboxCalls, greaterThan(callsBefore));

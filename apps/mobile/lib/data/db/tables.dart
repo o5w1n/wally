@@ -149,6 +149,8 @@ class AppState extends Table {
       text().withDefault(const Constant('system'))();
   BoolColumn get balanceBlur =>
       boolean().withDefault(const Constant(false))();
+  BoolColumn get appLockEnabled =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};

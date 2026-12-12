@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/db/tables.dart';
 import '../data/db/wally_database.dart';
 import '../domain/accra_cycle.dart';
+import '../domain/ledger_export_service.dart';
 import '../domain/ledger_totals.dart';
 import '../domain/safe_to_spend.dart';
 import '../domain/sort_service.dart';
@@ -126,6 +127,13 @@ final transactionMutationServiceProvider =
   return TransactionMutationService(
     ref.watch(databaseProvider),
     nowUtcMs: () => ref.read(clockProvider)().millisecondsSinceEpoch,
+  );
+});
+
+final ledgerExportServiceProvider = Provider<LedgerExportService>((ref) {
+  return LedgerExportService(
+    ref.watch(databaseProvider),
+    nowUtc: ref.read(clockProvider),
   );
 });
 

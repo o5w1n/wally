@@ -105,6 +105,22 @@ class _FakeSmsBridge implements SmsBridge {
   Future<void> shareText({required String text, String? subject}) async {}
 
   @override
+  Future<void> shareFile({
+    required String filePath,
+    required String mimeType,
+    String? subject,
+  }) async {}
+
+  @override
+  Future<void> clearPendingSmsQueue() async {}
+
+  @override
+  Future<bool> canAuthenticateBiometric() async => false;
+
+  @override
+  Future<bool> authenticateBiometric({required String reason}) async => false;
+
+  @override
   Future<void> completeLiveDrain({required bool success}) async {}
 }
 
@@ -605,6 +621,52 @@ void main() {
 
         final txns = await db.select(db.transactions).get();
         expect(txns, hasLength(2));
+      },
+    );
+
+    test(
+      'runCatchUp automatically upgrades v1 unrecognised rows to parsed when parser v2 matches',
+      () async {
+        await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+        const v2Sms =
+            'Your payment of GHS 7.00 to MTN AIRTIME has been completed at '
+            '2026-12-11 07:54:43. Your new balance: GHS 0.44. '
+            'Fee was GHS 0.00 Tax was GHS -. Reference: -. '
+            'Financial Transaction Id: 90000000002. '
+            'External Transaction Id: 90000000002.'
+            'Download the MoMo App for a Faster & Easier Experience. '
+            'Click here: https://mtnmymomo.onelink.me/XJOt/MoMo';
+
+        await db.rawMessageDao.insertRaw(
+          RawMessagesCompanion.insert(
+            id: 'raw-v1-unrec',
+            sender: 'MobileMoney',
+            body: v2Sms,
+            bodyHash: 'v2-hash-1',
+            receivedAt: 1796975760000,
+            parseStatus: ParseStatus.unrecognised,
+            parserVersion: 1,
+          ),
+        );
+
+        final coordinator = CaptureCoordinator(
+          bridge: _FakeSmsBridge()..permissionGranted = true,
+          pipeline: pipeline,
+          appStateDao: db.appStateDao,
+          nowUtcMs: () => clockMs,
+        );
+
+        final summary = await coordinator.runCatchUp();
+        expect(summary?.newTransactions, 1);
+
+        final upgradedRaw = await db.rawMessageDao.findById('raw-v1-unrec');
+        expect(upgradedRaw!.parseStatus, ParseStatus.parsed);
+        expect(upgradedRaw.parserVersion, 2);
+        expect(upgradedRaw.transactionId, isNotNull);
+
+        final txns = await db.select(db.transactions).get();
+        expect(txns, hasLength(1));
+        expect(txns.single.amountPesewas, 700);
       },
     );
   });

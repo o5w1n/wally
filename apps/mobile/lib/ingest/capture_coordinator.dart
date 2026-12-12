@@ -168,6 +168,7 @@ class CaptureCoordinator {
       onProgress: onProgress,
     );
 
+    final upgraded = await _pipeline.reparseUnrecognised();
     final failed = liveFailed + inboxSummary.failed;
     // Holding the checkpoint back makes the next catch-up retry failed messages.
     if (failed == 0) {
@@ -177,14 +178,14 @@ class CaptureCoordinator {
 
     final summary = ScanSummary(
       scanned: liveScanned + inboxSummary.scanned,
-      newTransactions: liveNew + inboxSummary.newTransactions,
+      newTransactions: liveNew + inboxSummary.newTransactions + upgraded,
       unrecognised: liveUnrecognised + inboxSummary.unrecognised,
       failed: failed,
     );
     WallyLogger.info(
       'capture',
       'scanned=${summary.scanned} new=${summary.newTransactions} '
-          'unrecognised=${summary.unrecognised} failed=${summary.failed}',
+          'upgraded=$upgraded unrecognised=${summary.unrecognised} failed=${summary.failed}',
     );
     return summary;
   }
