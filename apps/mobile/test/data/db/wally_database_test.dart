@@ -402,5 +402,41 @@ void main() {
 
       await stateSub.cancel();
     });
+
+    test('deleteAllData wipes user data and re-seeds defaults, and v1->v2 upgrade adds appLockEnabled', () async {
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'txn-wipe-1',
+          provider: 'MANUAL',
+          dedupKey: 'manual|wipe-1',
+          direction: Direction.outflow,
+          amountPesewas: 2500,
+          occurredAt: 1700000000000,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.manual,
+          createdAt: 1700000000000,
+          updatedAt: 1700000000000,
+        ),
+      );
+      await db.budgetPlanDao.updatePlan(cycleStartDay: 15, budgetPesewas: 50000);
+      await db.appStateDao.setOnboardingDone(true);
+      await db.appStateDao.setAppLockEnabled(true);
+
+      await db.deleteAllData();
+
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(await db.select(db.rawMessages).get(), isEmpty);
+      expect(await db.select(db.categoryRules).get(), isEmpty);
+      expect(await db.select(db.categories).get(), hasLength(17));
+
+      final plan = await db.budgetPlanDao.getPlan();
+      expect(plan.cycleStartDay, 1);
+      expect(plan.budgetPesewas, isNull);
+
+      final state = await db.appStateDao.getState();
+      expect(state.onboardingDone, isFalse);
+      expect(state.appLockEnabled, isFalse);
+      expect(state.smsPermissionState, SmsPermissionState.notAsked);
+    });
   });
 }

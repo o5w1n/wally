@@ -4,10 +4,10 @@ import android.content.Intent
 import android.os.Bundle
 import com.wally.wally_mobile.sms.SmsBridgePlugin
 import com.wally.wally_mobile.sms.ToSortNotifier
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     private var smsBridgePlugin: SmsBridgePlugin? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {

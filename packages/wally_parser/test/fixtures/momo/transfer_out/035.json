@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1797000000000,
+  "expected": {
+    "result": "Parsed",
+    "type": "TRANSFER_OUT",
+    "direction": "OUT",
+    "amountPesewas": 800,
+    "feePesewas": 0,
+    "taxPesewas": 0,
+    "balanceAfterPesewas": 744,
+    "counterpartyName": "AMA MENSAH",
+    "counterpartyId": null,
+    "reference": null,
+    "providerTxnId": "90000000001",
+    "occurredAt": 1797000000000
+  }
+}

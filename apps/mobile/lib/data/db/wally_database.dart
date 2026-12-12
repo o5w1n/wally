@@ -50,13 +50,18 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (Migrator m) async {
           await m.createAll();
           await seedDefaults();
+        },
+        onUpgrade: (Migrator m, int from, int to) async {
+          if (from < 2) {
+            await m.addColumn(appState, appState.appLockEnabled);
+          }
         },
       );
 
@@ -88,9 +93,23 @@ class WallyDatabase extends _$WallyDatabase {
           mascotEnabled: Value(true),
           themeMode: Value('system'),
           balanceBlur: Value(false),
+          appLockEnabled: Value(false),
         ),
         mode: InsertMode.insertOrIgnore,
       );
+    });
+  }
+
+  /// Wipes all user data from local SQLite and re-seeds clean defaults (FR-18, REV-3).
+  Future<void> deleteAllData() {
+    return transaction(() async {
+      await delete(rawMessages).go();
+      await delete(transactions).go();
+      await delete(categoryRules).go();
+      await delete(categories).go();
+      await delete(budgetPlan).go();
+      await delete(appState).go();
+      await seedDefaults();
     });
   }
 }

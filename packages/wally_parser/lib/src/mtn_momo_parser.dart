@@ -4,6 +4,10 @@ import 'money.dart';
 /// Parser for MTN Mobile Money Ghana SMS notifications (`MobileMoney`).
 class MtnMomoParser implements MessageParser {
   static final RegExp _whitespacePattern = RegExp(r'\s+');
+  static final RegExp _promoFooterPattern = RegExp(
+    r'\s*Download the MoMo App\b.*$',
+    caseSensitive: false,
+  );
   static final RegExp _bankReferencePattern = RegExp(
     r'\bfrom .*\bBank\b',
     caseSensitive: false,
@@ -23,20 +27,31 @@ class MtnMomoParser implements MessageParser {
     r'has been completed at (?<at>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\. '
     r'Reference: (?<ref>.*?)\. '
     r'Your new balance: GHS (?<bal>[\d,]+\.\d{2})\. '
-    r'Fee was GHS (?<fee>[\d,]+\.\d{2}) '
-    r'Tax was GHS (?<tax>[\d,]+\.\d{2})\. '
+    r'Fee was GHS\s*(?<fee>[\d,]+\.\d{2}) '
+    r'Tax was (?:GHS\s*)?(?<tax>(?:[\d,]+(?:\.\d{1,2})?|-))\. '
     r'Financial Transaction Id: (?<id>\d+)\. '
-    r'External Transaction Id: .*\.$',
+    r'External Transaction Id: .*\.?$',
+  );
+
+  static final RegExp _billPaymentV2Pattern = RegExp(
+    r'^Your payment of GHS (?<amt>[\d,]+\.\d{2}) to (?<name>.+?) '
+    r'has been completed at (?<at>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\. '
+    r'Your new balance: GHS (?<bal>[\d,]+\.\d{2})\. '
+    r'Fee was GHS\s*(?<fee>[\d,]+\.\d{2}) '
+    r'Tax was (?:GHS\s*)?(?<tax>(?:[\d,]+(?:\.\d{1,2})?|-))\. '
+    r'Reference: (?<ref>.*?)\. '
+    r'Financial Transaction Id: (?<id>\d+)\. '
+    r'External Transaction Id: .*\.?$',
   );
 
   static final RegExp _paymentMadePattern = RegExp(
-    r'^Payment made for GHS (?<amt>[\d,]+\.\d{2}) to (?<name>.+?)\. '
-    r'Current Balance: GHS (?<bal>[\d,]+\.\d{2})\. '
+    r'^Payment made for GHS (?<amt>[\d,]+\.\d{2}) to (?<name>.+?)\.? '
+    r'Current Balance: GHS (?<bal>[\d,]+\.\d{2})\s*\. '
     r'Available Balance: GHS [\d,]+\.\d{2}\. '
     r'Reference: (?<ref>.*?)\. '
     r'Transaction ID: (?<id>\d+)\. '
-    r'Fee charged: GHS (?<fee>[\d,]+\.\d{2}) '
-    r'TAX charged: GHS (?<tax>[\d,]+\.\d{2})\.$',
+    r'Fee charged: GHS\s*(?<fee>[\d,]+\.\d{2}) '
+    r'(?:TAX|Tax) charged: (?:GHS\s*)?(?<tax>(?:[\d,]+(?:\.\d{1,2})?|-))\.$',
   );
 
   static final RegExp _cashOutPattern = RegExp(
@@ -44,8 +59,8 @@ class MtnMomoParser implements MessageParser {
     r'Current Balance: GHS (?<bal>[\d,]+\.\d{2}) '
     r'Available Balance: GHS [\d,]+\.\d{2}\. '
     r'Transaction ID: (?<id>\d+)\. '
-    r'Fee charged: GHS (?<fee>[\d,]+\.\d{2}) '
-    r'TAX charged: GHS (?<tax>[\d,]+\.\d{2})\.$',
+    r'Fee charged: GHS\s*(?<fee>[\d,]+\.\d{2}) '
+    r'(?:TAX|Tax) charged: (?:GHS\s*)?(?<tax>(?:[\d,]+(?:\.\d{1,2})?|-))\.$',
   );
 
   static const Set<String> _airtimeDataPayees = <String>{
@@ -59,7 +74,7 @@ class MtnMomoParser implements MessageParser {
   Provider get provider => Provider.mtnMomo;
 
   @override
-  int get version => 1;
+  int get version => 2;
 
   @override
   bool accepts(String sender) => sender.toLowerCase() == 'mobilemoney';
@@ -67,23 +82,28 @@ class MtnMomoParser implements MessageParser {
   @override
   ParseResult parse(String sender, String body, int receivedAt) {
     final normalized = body.trim().replaceAll(_whitespacePattern, ' ');
+    final bodyForMatch = normalized
+        .replaceFirst(_promoFooterPattern, '')
+        .trimRight();
 
-    final receivedMatch = _receivedPattern.firstMatch(normalized);
+    final receivedMatch = _receivedPattern.firstMatch(bodyForMatch);
     if (receivedMatch != null) {
       return _parseReceived(receivedMatch, receivedAt);
     }
 
-    final billMatch = _billPaymentPattern.firstMatch(normalized);
+    final billMatch =
+        _billPaymentPattern.firstMatch(bodyForMatch) ??
+        _billPaymentV2Pattern.firstMatch(bodyForMatch);
     if (billMatch != null) {
       return _parseBillPayment(billMatch);
     }
 
-    final paymentMadeMatch = _paymentMadePattern.firstMatch(normalized);
+    final paymentMadeMatch = _paymentMadePattern.firstMatch(bodyForMatch);
     if (paymentMadeMatch != null) {
       return _parsePaymentMade(paymentMadeMatch, receivedAt);
     }
 
-    final cashOutMatch = _cashOutPattern.firstMatch(normalized);
+    final cashOutMatch = _cashOutPattern.firstMatch(bodyForMatch);
     if (cashOutMatch != null) {
       return _parseCashOut(cashOutMatch, receivedAt);
     }
@@ -128,7 +148,7 @@ class MtnMomoParser implements MessageParser {
   static ParseResult _parseBillPayment(RegExpMatch match) {
     final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
     final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
-    final taxPesewas = Money.tryParsePesewas(match.namedGroup('tax')!);
+    final taxPesewas = _parseTaxPesewas(match.namedGroup('tax')!);
     final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
     final occurredAt = _parseUtcTimestamp(match.namedGroup('at')!);
     if (amountPesewas == null ||
@@ -163,7 +183,7 @@ class MtnMomoParser implements MessageParser {
   static ParseResult _parsePaymentMade(RegExpMatch match, int receivedAt) {
     final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
     final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
-    final taxPesewas = Money.tryParsePesewas(match.namedGroup('tax')!);
+    final taxPesewas = _parseTaxPesewas(match.namedGroup('tax')!);
     final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
     if (amountPesewas == null ||
         feePesewas == null ||
@@ -196,7 +216,7 @@ class MtnMomoParser implements MessageParser {
   static ParseResult _parseCashOut(RegExpMatch match, int receivedAt) {
     final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
     final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
-    final taxPesewas = Money.tryParsePesewas(match.namedGroup('tax')!);
+    final taxPesewas = _parseTaxPesewas(match.namedGroup('tax')!);
     final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
     if (amountPesewas == null ||
         feePesewas == null ||
@@ -219,6 +239,12 @@ class MtnMomoParser implements MessageParser {
         occurredAt: receivedAt,
       ),
     );
+  }
+
+  static int? _parseTaxPesewas(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed == '-') return 0;
+    return Money.tryParsePesewas(trimmed);
   }
 
   static String? _normalizeReference(String raw) {

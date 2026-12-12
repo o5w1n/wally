@@ -8,6 +8,7 @@ import '../../data/db/tables.dart';
 import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../lock/app_lock_gate.dart';
 import '../theme/wally_theme.dart';
 import 'budget_editor_sheet.dart';
 import 'categories_screen.dart';
@@ -78,6 +79,112 @@ class SettingsScreen extends ConsumerWidget {
           'Up to date: ${summary.newTransactions} new transactions',
         ),
       ),
+    );
+  }
+
+  Future<void> _onToggleAppLock(
+    BuildContext context,
+    WidgetRef ref,
+    bool enable,
+  ) async {
+    final dao = ref.read(databaseProvider).appStateDao;
+    if (!enable) {
+      await dao.setAppLockEnabled(false);
+      return;
+    }
+
+    final bridge = ref.read(smsBridgeProvider);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final available = await bridge.canAuthenticateBiometric();
+    if (!available) {
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Set up a screen lock or fingerprint in Android Settings first',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final verified = await bridge.authenticateBiometric(
+      reason: 'Confirm your identity to turn on app lock',
+    );
+    if (!verified) return;
+    ref.read(appLockUnlockedProvider.notifier).unlock();
+    await dao.setAppLockEnabled(true);
+  }
+
+  Future<void> _onExport(
+    BuildContext context,
+    WidgetRef ref,
+    String format,
+  ) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final file = await ref
+          .read(ledgerExportServiceProvider)
+          .writeExportFile(format: format);
+      await ref.read(smsBridgeProvider).shareFile(
+            filePath: file.path,
+            mimeType: format == 'csv' ? 'text/csv' : 'application/json',
+            subject: 'Wally ledger export (${format.toUpperCase()})',
+          );
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text('Exported ${format.toUpperCase()} ready to share'),
+        ),
+      );
+    } catch (_) {
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('Could not export your ledger. Try again.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onDeleteAllData(BuildContext context, WidgetRef ref) async {
+    final db = ref.read(databaseProvider);
+    final count = await db.transactionDao.watchActiveCount().first;
+    if (!context.mounted) return;
+
+    final semantic = WallyTheme.semanticOf(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('delete_all_dialog'),
+        title: const Text('Delete all data?'),
+        content: Text(
+          'Permanently deletes $count ${count == 1 ? 'transaction' : 'transactions'} '
+          'and your categories from this phone. Your SMS messages are not touched.',
+        ),
+        actions: [
+          FilledButton.tonal(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const ValueKey('confirm_delete_all_button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: semantic.negative,
+              minimumSize: const Size(48, 48),
+            ),
+            child: const Text('Delete all data'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    await db.deleteAllData();
+    await ref.read(smsBridgeProvider).clearPendingSmsQueue();
+    ref.read(quickLogDraftSessionProvider.notifier).clear();
+    messenger?.showSnackBar(
+      const SnackBar(content: Text('All Wally data deleted')),
     );
   }
 
@@ -168,7 +275,7 @@ class SettingsScreen extends ConsumerWidget {
             key: const ValueKey('settings_mascot_switch'),
             secondary: const Icon(Icons.pets_outlined),
             title: const Text('Show Wally mascot'),
-            subtitle: const Text('Mascot reactions arrive in Milestone 4'),
+            subtitle: const Text('Optional character on Today'),
             value: appState?.mascotEnabled ?? true,
             onChanged: (val) {
               ref.read(databaseProvider).appStateDao.setMascotEnabled(val);
@@ -217,6 +324,28 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const Divider(),
           _SectionHeader('Privacy & Data'),
+          SwitchListTile.adaptive(
+            key: const ValueKey('settings_app_lock_switch'),
+            secondary: const Icon(Icons.fingerprint),
+            title: const Text('App lock'),
+            subtitle: const Text('Require fingerprint or screen lock to open'),
+            value: appState?.appLockEnabled ?? false,
+            onChanged: (val) => _onToggleAppLock(context, ref, val),
+          ),
+          ListTile(
+            key: const ValueKey('settings_export_csv_tile'),
+            leading: const Icon(Icons.table_chart_outlined),
+            title: const Text('Export ledger (CSV)'),
+            subtitle: const Text('Share a spreadsheet backup of your ledger'),
+            onTap: () => _onExport(context, ref, 'csv'),
+          ),
+          ListTile(
+            key: const ValueKey('settings_export_json_tile'),
+            leading: const Icon(Icons.data_object),
+            title: const Text('Export ledger (JSON)'),
+            subtitle: const Text('Share full structured ledger backup'),
+            onTap: () => _onExport(context, ref, 'json'),
+          ),
           ListTile(
             key: const ValueKey('settings_privacy_tile'),
             leading: const Icon(Icons.lock_outline),
@@ -228,6 +357,16 @@ class SettingsScreen extends ConsumerWidget {
                 builder: (_) => const PrivacyScreen(),
               ),
             ),
+          ),
+          ListTile(
+            key: const ValueKey('settings_delete_all_tile'),
+            leading: Icon(Icons.delete_forever_outlined, color: semantic.negative),
+            title: Text(
+              'Delete all data',
+              style: TextStyle(color: semantic.negative),
+            ),
+            subtitle: const Text('Erase Wally database on this phone'),
+            onTap: () => _onDeleteAllData(context, ref),
           ),
           if (_showDebugTools) ...[
             const Divider(),

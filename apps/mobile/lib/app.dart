@@ -6,6 +6,7 @@ import 'data/db/tables.dart';
 import 'providers/app_providers.dart';
 import 'providers/daily_loop_providers.dart';
 import 'router/app_router.dart';
+import 'ui/lock/app_lock_gate.dart';
 import 'ui/theme/wally_theme.dart';
 
 /// Root Wally application widget.
@@ -112,12 +113,16 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
 
       if (appState.smsPermissionState == SmsPermissionState.granted) {
         await ref.read(scanProgressProvider.notifier).runCatchUp();
-      } else if (appState.smsPermissionState == SmsPermissionState.denied ||
-          appState.smsPermissionState == SmsPermissionState.revoked ||
-          appState.smsPermissionState == SmsPermissionState.restricted) {
-        final granted = await ref.read(smsBridgeProvider).checkPermission();
-        if (mounted && granted) {
-          await ref.read(scanProgressProvider.notifier).runCatchUp();
+      } else {
+        await ref.read(ingestionPipelineProvider).reparseUnrecognised();
+        if (!mounted) return;
+        if (appState.smsPermissionState == SmsPermissionState.denied ||
+            appState.smsPermissionState == SmsPermissionState.revoked ||
+            appState.smsPermissionState == SmsPermissionState.restricted) {
+          final granted = await ref.read(smsBridgeProvider).checkPermission();
+          if (mounted && granted) {
+            await ref.read(scanProgressProvider.notifier).runCatchUp();
+          }
         }
       }
     } finally {
@@ -144,6 +149,8 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
       darkTheme: WallyTheme.dark(),
       themeMode: _resolveThemeMode(themeModeRaw),
       routerConfig: router,
+      builder: (context, child) =>
+          AppLockGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }

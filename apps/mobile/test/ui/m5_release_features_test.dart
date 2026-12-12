@@ -1,0 +1,267 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wally_mobile/app.dart';
+import 'package:wally_mobile/data/db/default_categories.dart';
+import 'package:wally_mobile/data/db/tables.dart';
+import 'package:wally_mobile/data/db/wally_database.dart';
+import 'package:wally_mobile/domain/ledger_export_service.dart';
+import 'package:wally_mobile/ingest/sms_bridge.dart';
+import 'package:wally_mobile/providers/app_providers.dart';
+import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_parser/wally_parser.dart';
+
+class _FakeSmsBridge implements SmsBridge {
+  bool biometricAvailable = true;
+  bool nextBiometricOutcome = true;
+  int authenticateCalls = 0;
+  int clearQueueCalls = 0;
+  final List<({String filePath, String mimeType, String? subject})> sharedFiles =
+      [];
+
+  @override
+  Future<bool> checkPermission() async => true;
+
+  @override
+  Future<PermissionRequestOutcome> requestPermission() async =>
+      PermissionRequestOutcome.granted;
+
+  @override
+  Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<int> openInboxCursor({
+    required List<String> senders,
+    int? sinceUtcMs,
+  }) async =>
+      0;
+
+  @override
+  Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
+      const [];
+
+  @override
+  Future<void> closeInboxCursor() async {}
+
+  @override
+  Future<List<PendingSmsRecord>> stagePendingSms() async => const [];
+
+  @override
+  Future<void> ackPendingSms() async {}
+
+  @override
+  Future<void> scheduleDailyCatchUp() async {}
+
+  @override
+  Future<void> postToSortNotification({
+    required String txnId,
+    required String amountFormatted,
+    String? counterpartyName,
+  }) async {}
+
+  @override
+  Future<String?> consumeInitialSortTxnId() async => null;
+
+  @override
+  Future<void> shareText({required String text, String? subject}) async {}
+
+  @override
+  Future<void> shareFile({
+    required String filePath,
+    required String mimeType,
+    String? subject,
+  }) async {
+    sharedFiles.add((filePath: filePath, mimeType: mimeType, subject: subject));
+  }
+
+  @override
+  Future<void> clearPendingSmsQueue() async {
+    clearQueueCalls += 1;
+  }
+
+  @override
+  Future<bool> canAuthenticateBiometric() async => biometricAvailable;
+
+  @override
+  Future<bool> authenticateBiometric({required String reason}) async {
+    authenticateCalls += 1;
+    return nextBiometricOutcome;
+  }
+
+  @override
+  Future<void> completeLiveDrain({required bool success}) async {}
+}
+
+void main() {
+  late WallyDatabase db;
+  late _FakeSmsBridge bridge;
+  late Directory tempDir;
+  final fixedNow = DateTime.utc(2026, 12, 12, 18, 0);
+
+  setUp(() async {
+    db = WallyDatabase.inMemory();
+    await db.seedDefaults();
+    await db.appStateDao.setOnboardingDone(true);
+    await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+    bridge = _FakeSmsBridge();
+    tempDir = await Directory.systemTemp.createTemp('wally_m5_ui_test_');
+  });
+
+  tearDown(() async {
+    await db.close();
+    if (tempDir.existsSync()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  Future<void> pumpUntil(
+    WidgetTester tester,
+    bool Function() predicate,
+  ) async {
+    for (var i = 0; i < 60 && !predicate(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+  }
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          smsBridgeProvider.overrideWithValue(bridge),
+          clockProvider.overrideWithValue(() => fixedNow),
+          ledgerExportServiceProvider.overrideWithValue(
+            LedgerExportService(
+              db,
+              nowUtc: () => fixedNow,
+              defaultExportDir: tempDir,
+            ),
+          ),
+        ],
+        child: const WallyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Export CSV and JSON write files and open share sheet, and Delete all data follows REV-3',
+    (tester) async {
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'm5-txn-1',
+          provider: 'MANUAL',
+          dedupKey: 'manual|m5-1',
+          direction: Direction.outflow,
+          amountPesewas: 2500,
+          occurredAt: fixedNow.millisecondsSinceEpoch,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.manual,
+          createdAt: fixedNow.millisecondsSinceEpoch,
+          updatedAt: fixedNow.millisecondsSinceEpoch,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_settings')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_export_csv_tile')),
+        200,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings_export_csv_tile')));
+      await pumpUntil(tester, () => bridge.sharedFiles.isNotEmpty);
+      await tester.pumpAndSettle();
+
+      expect(bridge.sharedFiles, hasLength(1));
+      expect(bridge.sharedFiles.single.mimeType, 'text/csv');
+      expect(File(bridge.sharedFiles.single.filePath).readAsStringSync(),
+          contains('GH₵25.00'));
+
+      await tester.tap(find.byKey(const ValueKey('settings_export_json_tile')));
+      await pumpUntil(tester, () => bridge.sharedFiles.length >= 2);
+      await tester.pumpAndSettle();
+      expect(bridge.sharedFiles, hasLength(2));
+      expect(bridge.sharedFiles.last.mimeType, 'application/json');
+
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(const ValueKey('settings_screen'))),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_delete_all_tile')),
+        200,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings_delete_all_tile')));
+      await pumpUntil(
+        tester,
+        () => find.byKey(const ValueKey('delete_all_dialog')).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('delete_all_dialog')), findsOneWidget);
+      expect(
+        find.text(
+          'Permanently deletes 1 transaction and your categories from this phone. Your SMS messages are not touched.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('confirm_delete_all_button')),
+      );
+      await pumpUntil(tester, () => bridge.clearQueueCalls == 1);
+      await tester.pumpAndSettle();
+
+      expect(bridge.clearQueueCalls, 1);
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect((await db.appStateDao.getState()).onboardingDone, isFalse);
+      expect(find.text('Allow Wally to read MoMo messages'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Biometric app lock gates app on launch and unlocks on authentication',
+    (tester) async {
+      await db.appStateDao.setAppLockEnabled(true);
+      bridge.nextBiometricOutcome = false;
+
+      await pumpApp(tester);
+
+      expect(find.byKey(const ValueKey('app_lock_screen')), findsOneWidget);
+      expect(find.byKey(const ValueKey('today_screen')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('app_lock_unlock_button')));
+      await tester.pumpAndSettle();
+      expect(bridge.authenticateCalls, 1);
+      expect(find.text('Could not unlock. Try again.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('app_lock_screen')), findsOneWidget);
+
+      bridge.nextBiometricOutcome = true;
+      await tester.tap(find.byKey(const ValueKey('app_lock_unlock_button')));
+      await tester.pumpAndSettle();
+      expect(bridge.authenticateCalls, 2);
+      expect(find.byKey(const ValueKey('app_lock_screen')), findsNothing);
+      expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
+
+      // Background -> resume re-locks Wally.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('app_lock_screen')), findsOneWidget);
+    },
+  );
+}

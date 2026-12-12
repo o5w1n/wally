@@ -121,6 +121,43 @@ class MethodChannelSmsBridge implements SmsBridge {
   }
 
   @override
+  Future<void> shareFile({
+    required String filePath,
+    required String mimeType,
+    String? subject,
+  }) {
+    return channel.invokeMethod<void>(
+      'shareFile',
+      <String, Object?>{
+        'filePath': filePath,
+        'mimeType': mimeType,
+        'subject': subject,
+      },
+    );
+  }
+
+  @override
+  Future<void> clearPendingSmsQueue() {
+    return channel.invokeMethod<void>('clearPendingSmsQueue');
+  }
+
+  @override
+  Future<bool> canAuthenticateBiometric() async {
+    final result =
+        await channel.invokeMethod<bool>('canAuthenticateBiometric');
+    return result ?? false;
+  }
+
+  @override
+  Future<bool> authenticateBiometric({required String reason}) async {
+    final result = await channel.invokeMethod<bool>(
+      'authenticateBiometric',
+      <String, Object?>{'reason': reason},
+    );
+    return result ?? false;
+  }
+
+  @override
   Future<void> completeLiveDrain({required bool success}) {
     return channel.invokeMethod<void>(
       'completeLiveDrain',

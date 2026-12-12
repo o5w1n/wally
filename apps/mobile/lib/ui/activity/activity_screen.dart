@@ -102,6 +102,9 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
               ),
               TabBar(
                 controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.center,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 14),
                 tabs: [
                   const Tab(text: 'All'),
                   Tab(
