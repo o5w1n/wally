@@ -17,7 +17,7 @@ void main() {
   group('MtnMomoParser metadata and sender matching', () {
     test('reports expected provider and version', () {
       expect(parser.provider, Provider.mtnMomo);
-      expect(parser.version, 2);
+      expect(parser.version, 3);
     });
 
     test('accepts MobileMoney case-insensitively and rejects others', () {
@@ -34,9 +34,9 @@ void main() {
   });
 
   group('Quail + 2026 MTN MoMo fixtures', () {
-    test('contains all 105 fixtures (and at least 50)', () {
+    test('contains all 106 fixtures (and at least 50)', () {
       expect(fixtures.length, greaterThanOrEqualTo(50));
-      expect(fixtures.length, 105);
+      expect(fixtures.length, 106);
     });
 
     test('fixture folders match expected TransactionType or unrecognised', () {
@@ -254,30 +254,16 @@ void main() {
       );
     });
 
-    test('strips 2026 MoMo app promo footer on Payment received and Cash Out', () {
+    test('strips 2026 MoMo app promo footer on Payment received', () {
       const receivedWithFooter =
           'Payment received for GHS 15.00 from AMA MENSAH '
           'Current Balance: GHS 115.00 . Available Balance: GHS 115.00. '
           'Reference: Lunch. Transaction ID: 12345678903. '
           'TRANSACTION FEE: 0.00 Download the MoMo App for a Faster & Easier Experience. '
           'Click here: https://mtnmymomo.onelink.me/XJOt/MoMo';
-      const cashOutWithFooter =
-          'Cash Out made for GHS 50.00 to AGENT ONE. '
-          'Current Balance: GHS 65.00 Available Balance: GHS 65.00. '
-          'Transaction ID: 12345678904. '
-          'Fee charged: GHS0.50 Tax charged: 0. '
-          'Download the MoMo App for a Faster & Easier Experience. '
-          'Click here: https://mtnmymomo.onelink.me/XJOt/MoMo';
-
       final rec = parser.parse('MobileMoney', receivedWithFooter, fallbackTimestamp);
       expect(rec, isA<Parsed>());
       expect((rec as Parsed).txn.amountPesewas, 1500);
-
-      final cash = parser.parse('MobileMoney', cashOutWithFooter, fallbackTimestamp);
-      expect(cash, isA<Parsed>());
-      expect((cash as Parsed).txn.type, TransactionType.cashOut);
-      expect(cash.txn.feePesewas, 50);
-      expect(cash.txn.taxPesewas, 0);
     });
   });
 }

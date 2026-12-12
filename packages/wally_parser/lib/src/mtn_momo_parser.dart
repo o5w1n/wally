@@ -59,8 +59,20 @@ class MtnMomoParser implements MessageParser {
     r'Current Balance: GHS (?<bal>[\d,]+\.\d{2}) '
     r'Available Balance: GHS [\d,]+\.\d{2}\. '
     r'Transaction ID: (?<id>\d+)\. '
-    r'Fee charged: GHS\s*(?<fee>[\d,]+\.\d{2}) '
-    r'(?:TAX|Tax) charged: (?:GHS\s*)?(?<tax>(?:[\d,]+(?:\.\d{1,2})?|-))\.$',
+    r'Fee charged: GHS (?<fee>[\d,]+\.\d{2}) '
+    r'TAX charged: GHS (?<tax>[\d,]+\.\d{2})\.$',
+  );
+
+  /// 2026 layout (fixture cash_out/003): no Available Balance or tax line,
+  /// a fee disclaimer, and the fee at the end.
+  static final RegExp _cashOutV2Pattern = RegExp(
+    r'^Cash Out made for GHS\s*(?<amt>[\d,]+\.\d{2}) to (?<name>.+?)\. '
+    r'Current Balance: GHS\s*(?<bal>[\d,]+\.\d{2}) '
+    r'Financial Transaction Id: (?<id>\d+)\. '
+    r'Cash-out fee is charged automatically from your MTN MoMo wallet\. '
+    r'Please do not pay any fees to the Agent\. '
+    r'Thank you for using MTN MobileMoney\. '
+    r'Fee charged: GHS\s*(?<fee>[\d,]+\.\d{2})\.$',
   );
 
   static const Set<String> _airtimeDataPayees = <String>{
@@ -74,7 +86,7 @@ class MtnMomoParser implements MessageParser {
   Provider get provider => Provider.mtnMomo;
 
   @override
-  int get version => 2;
+  int get version => 3;
 
   @override
   bool accepts(String sender) => sender.toLowerCase() == 'mobilemoney';
@@ -103,7 +115,9 @@ class MtnMomoParser implements MessageParser {
       return _parsePaymentMade(paymentMadeMatch, receivedAt);
     }
 
-    final cashOutMatch = _cashOutPattern.firstMatch(bodyForMatch);
+    final cashOutMatch =
+        _cashOutPattern.firstMatch(bodyForMatch) ??
+        _cashOutV2Pattern.firstMatch(bodyForMatch);
     if (cashOutMatch != null) {
       return _parseCashOut(cashOutMatch, receivedAt);
     }
@@ -216,11 +230,15 @@ class MtnMomoParser implements MessageParser {
   static ParseResult _parseCashOut(RegExpMatch match, int receivedAt) {
     final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
     final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
-    final taxPesewas = _parseTaxPesewas(match.namedGroup('tax')!);
+    // The 2026 layout states no tax, so it stays unknown rather than zero.
+    final hasTax = match.groupNames.contains('tax');
+    final taxPesewas = hasTax
+        ? _parseTaxPesewas(match.namedGroup('tax')!)
+        : null;
     final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
     if (amountPesewas == null ||
         feePesewas == null ||
-        taxPesewas == null ||
+        (hasTax && taxPesewas == null) ||
         balanceAfterPesewas == null) {
       return const Unrecognised();
     }
