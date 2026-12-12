@@ -72,12 +72,15 @@ class CategoriesScreen extends ConsumerWidget {
             minVerticalPadding: 10,
             leading: CircleAvatar(
               backgroundColor: color.withValues(alpha: 0.14),
-              child: Icon(categoryIconData(cat.icon), color: color),
+              child: Icon(
+                categoryIconData(cat.icon),
+                color: categoryIconColor(context, color),
+              ),
             ),
             title: Text(cat.name),
             subtitle: Text(
               cat.excludeFromTotals ? 'Excluded from totals' : 'Counted in totals',
-              style: theme.textTheme.bodySmall?.copyWith(
+              style: theme.textTheme.bodyMedium?.copyWith(
                 color: semantic.mutedText,
               ),
             ),

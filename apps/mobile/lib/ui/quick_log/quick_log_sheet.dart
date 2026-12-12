@@ -112,7 +112,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
           draft.amountPesewas != null &&
           draft.amountPesewas! > 0) {
         _manualAmountController.text =
-            (draft.amountPesewas! / 100).toStringAsFixed(2);
+            Money.formatPlain(draft.amountPesewas!);
       }
       _manualDirection = draft.direction;
       _manualCategoryId = _resolveCategoryId(draft, categories);
@@ -268,7 +268,10 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            // Wraps onto two lines at large text sizes instead of overflowing.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -277,14 +280,12 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   ),
                   child: const Text('Cancel'),
                 ),
-                const Spacer(),
                 Text(
                   _manualMode ? 'Manual entry' : 'Quick-log',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Spacer(),
                 TextButton(
                   key: const ValueKey('quick_log_mode_toggle'),
                   onPressed: () {
@@ -362,6 +363,8 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                         if (categories.isNotEmpty)
                           DropdownButtonFormField<String>(
                             key: const ValueKey('quick_log_category_dropdown'),
+                            // Lets long labels ellipsize instead of overflowing (A11Y-5).
+                            isExpanded: true,
                             initialValue: quickCategory?.id ??
                                 categories.first.id,
                             decoration: const InputDecoration(
@@ -536,6 +539,8 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
               if (categories.isNotEmpty)
                 DropdownButtonFormField<String>(
                   key: const ValueKey('manual_category_dropdown'),
+                  // Lets long labels ellipsize instead of overflowing (A11Y-5).
+                  isExpanded: true,
                   initialValue:
                       categories.any((c) => c.id == _manualCategoryId)
                           ? _manualCategoryId
@@ -604,6 +609,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                 Text(
                   'Enter an amount above GH₵0.00',
                   style: theme.textTheme.bodyMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: semantic.mutedText,
                   ),
                 ),

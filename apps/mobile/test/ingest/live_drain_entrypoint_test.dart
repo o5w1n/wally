@@ -85,6 +85,9 @@ class _RecordingSmsBridge implements SmsBridge {
   Future<bool> authenticateBiometric({required String reason}) async => false;
 
   @override
+  Future<void> setScreenSecure({required bool secure}) async {}
+
+  @override
   Future<void> completeLiveDrain({required bool success}) async {}
 }
 

@@ -10,6 +10,7 @@ import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/quick_log_sheet.dart';
+import '../shared/transaction_row.dart';
 import '../theme/wally_theme.dart';
 import 'redacted_preview_sheet.dart';
 import 'sort_sheet.dart';
@@ -31,8 +32,8 @@ class ActivityScreen extends ConsumerStatefulWidget {
 }
 
 class _ActivityScreenState extends ConsumerState<ActivityScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+    with TickerProviderStateMixin {
+  late TabController _tabController;
   final _searchController = TextEditingController();
   _DirectionFilter _directionFilter = _DirectionFilter.all;
   String? _selectedCategoryId;
@@ -45,14 +46,24 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
     };
   }
 
+  bool? _reduceMotion;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A11Y-4: TabController's duration is fixed at creation, so rebuild it
+    // when the system reduced-motion setting changes.
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion == _reduceMotion) return;
+    final previous = _reduceMotion == null ? null : _tabController;
+    _reduceMotion = reduceMotion;
     _tabController = TabController(
       length: 3,
       vsync: this,
-      initialIndex: _tabIndexFor(widget.initialTab),
+      initialIndex: previous?.index ?? _tabIndexFor(widget.initialTab),
+      animationDuration: reduceMotion ? Duration.zero : null,
     );
+    previous?.dispose();
   }
 
   @override
@@ -419,6 +430,22 @@ class _AllTransactionsTab extends ConsumerWidget {
                             color: semantic.mutedText,
                           ),
                         ),
+                        if (allRows.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          TextButton(
+                            key: const ValueKey('activity_clear_filters'),
+                            onPressed: () {
+                              searchController.clear();
+                              onDirectionChanged(_DirectionFilter.all);
+                              onCategoryChanged(null);
+                              onSearchChanged();
+                            },
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
+                            child: const Text('Clear filters'),
+                          ),
+                        ],
                         if (allRows.isEmpty) ...[
                           const SizedBox(height: 16),
                           FilledButton(
@@ -448,7 +475,9 @@ class _AllTransactionsTab extends ConsumerWidget {
                             ),
                           ),
                         ),
-                      _ActivityTxnEntry(:final item) => _TransactionRowTile(
+                      _ActivityTxnEntry(:final item) => TransactionRow(
+                          key: ValueKey('txn_row_${item.transaction.id}'),
+                          showFee: true,
                           item: item,
                           blur: blur,
                           nowUtc: nowUtc,
@@ -506,7 +535,9 @@ class _ToSortTab extends ConsumerWidget {
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final item = toSort[index];
-        return _TransactionRowTile(
+        return TransactionRow(
+          key: ValueKey('txn_row_${item.transaction.id}'),
+          showFee: true,
           item: item,
           blur: blur,
           nowUtc: nowUtc,
@@ -574,94 +605,6 @@ class _UnrecognisedTab extends ConsumerWidget {
           onTap: () => showRedactedPreviewSheet(context, raw: raw),
         );
       },
-    );
-  }
-}
-
-class _TransactionRowTile extends StatelessWidget {
-  const _TransactionRowTile({
-    required this.item,
-    required this.blur,
-    required this.nowUtc,
-    required this.onTap,
-    this.trailingHint,
-  });
-
-  final TransactionWithCategory item;
-  final bool blur;
-  final DateTime nowUtc;
-  final VoidCallback onTap;
-  final String? trailingHint;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final semantic = WallyTheme.semanticOf(context);
-    final txn = item.transaction;
-    final cat = item.category;
-    final isInflow = txn.direction == Direction.inflow;
-    final title = txn.counterpartyName?.trim().isNotEmpty == true
-        ? txn.counterpartyName!
-        : (txn.note?.trim().isNotEmpty == true
-            ? txn.note!
-            : (txn.reference?.trim().isNotEmpty == true
-                ? txn.reference!
-                : cat.name));
-    final feeTotal = txn.feePesewas + txn.taxPesewas;
-    final catColor = parseHexColor(cat.colorHex);
-
-    return MergeSemantics(
-      child: ListTile(
-        key: ValueKey('txn_row_${txn.id}'),
-        minVerticalPadding: 10,
-        leading: CircleAvatar(
-          backgroundColor: catColor.withValues(alpha: 0.14),
-          child: Icon(categoryIconData(cat.icon), color: catColor),
-        ),
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Text(
-          '${cat.name} · ${AccraTime.formatRelativeDateTime(txn.occurredAt, nowUtc: nowUtc)}'
-          '${trailingHint != null ? ' · $trailingHint' : ''}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: semantic.mutedText,
-          ),
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            WallyMoneyText(
-              isInflow ? txn.amountPesewas : -txn.amountPesewas,
-              blurred: blur,
-              showSign: true,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: isInflow
-                    ? semantic.positive
-                    : theme.colorScheme.onSurface,
-              ),
-            ),
-            if (feeTotal > 0)
-              Text(
-                blur ? 'Fee ••••' : 'Fee ${Money.formatGhs(feeTotal)}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: semantic.warning,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-          ],
-        ),
-        onTap: onTap,
-      ),
     );
   }
 }

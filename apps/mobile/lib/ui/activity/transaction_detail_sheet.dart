@@ -60,7 +60,7 @@ class _TransactionDetailSheetBodyState
     super.initState();
     final txn = widget.item.transaction;
     _amountController = TextEditingController(
-      text: (txn.amountPesewas / 100).toStringAsFixed(2),
+      text: Money.formatPlain(txn.amountPesewas),
     );
     _noteController = TextEditingController(text: txn.note ?? '');
     _direction = txn.direction;
@@ -268,7 +268,10 @@ class _TransactionDetailSheetBodyState
                                 .withValues(alpha: 0.16),
                             child: Icon(
                               categoryIconData(cat.icon),
-                              color: parseHexColor(cat.colorHex),
+                              color: categoryIconColor(
+                                context,
+                                parseHexColor(cat.colorHex),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -384,6 +387,8 @@ class _TransactionDetailSheetBodyState
               if (categories.isNotEmpty)
                 DropdownButtonFormField<String>(
                   key: const ValueKey('detail_category_dropdown'),
+                  // Lets long labels ellipsize instead of overflowing (A11Y-5).
+                  isExpanded: true,
                   initialValue: categories.any((c) => c.id == _categoryId)
                       ? _categoryId
                       : DefaultCategoryIds.notSortedYet,
@@ -448,6 +453,7 @@ class _TransactionDetailSheetBodyState
                 Text(
                   'Enter an amount above GH₵0.00',
                   style: theme.textTheme.bodyMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: semantic.mutedText,
                   ),
                 ),

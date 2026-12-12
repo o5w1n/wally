@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.app.ActivityCompat
@@ -93,6 +94,7 @@ class SmsBridgePlugin(
             }
             "canAuthenticateBiometric" -> result.success(canAuthenticateWithDevice())
             "authenticateBiometric" -> handleAuthenticateBiometric(call, result)
+            "setScreenSecure" -> handleSetScreenSecure(call, result)
             "completeLiveDrain" -> {
                 val success = call.argument<Boolean>("success") ?: false
                 onLiveDrainComplete?.invoke(success)
@@ -273,6 +275,23 @@ class SmsBridgePlugin(
             result.success(null)
         } catch (_: ActivityNotFoundException) {
             result.error("SHARE_UNAVAILABLE", "No app available to share file.", null)
+        }
+    }
+
+    private fun handleSetScreenSecure(call: MethodCall, result: MethodChannel.Result) {
+        val secure = call.argument<Boolean>("secure") ?: false
+        val act = activity
+        if (act == null) {
+            result.success(null)
+            return
+        }
+        postMain {
+            if (secure) {
+                act.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                act.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            result.success(null)
         }
     }
 

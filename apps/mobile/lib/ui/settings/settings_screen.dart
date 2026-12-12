@@ -107,6 +107,8 @@ class SettingsScreen extends ConsumerWidget {
       return;
     }
 
+    // Backgrounding during the device-credential screen may re-lock the gate;
+    // unlocking after success keeps this flow from ending on the lock screen.
     final verified = await bridge.authenticateBiometric(
       reason: 'Confirm your identity to turn on app lock',
     );
@@ -180,12 +182,23 @@ class SettingsScreen extends ConsumerWidget {
     );
 
     if (confirmed != true) return;
-    await db.deleteAllData();
-    await ref.read(smsBridgeProvider).clearPendingSmsQueue();
-    ref.read(quickLogDraftSessionProvider.notifier).clear();
-    messenger?.showSnackBar(
-      const SnackBar(content: Text('All Wally data deleted')),
-    );
+    try {
+      await db.deleteAllData();
+      await ref.read(smsBridgeProvider).clearPendingSmsQueue();
+      await ref.read(ledgerExportServiceProvider).clearExports();
+      ref.read(quickLogDraftSessionProvider.notifier).clear();
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('All Wally data deleted')),
+      );
+    } catch (_) {
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not finish deleting your data. Try Delete all data again.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -213,7 +226,12 @@ class SettingsScreen extends ConsumerWidget {
             key: const ValueKey('settings_budget_tile'),
             leading: const Icon(Icons.savings_outlined),
             title: const Text('Budget & Cycle'),
-            subtitle: Text(budgetText),
+            subtitle: Text(
+              budgetText,
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showBudgetEditorSheet(context),
           ),
@@ -269,16 +287,6 @@ class SettingsScreen extends ConsumerWidget {
             value: appState?.balanceBlur ?? false,
             onChanged: (val) {
               ref.read(databaseProvider).appStateDao.setBalanceBlur(val);
-            },
-          ),
-          SwitchListTile.adaptive(
-            key: const ValueKey('settings_mascot_switch'),
-            secondary: const Icon(Icons.pets_outlined),
-            title: const Text('Show Wally mascot'),
-            subtitle: const Text('Optional character on Today'),
-            value: appState?.mascotEnabled ?? true,
-            onChanged: (val) {
-              ref.read(databaseProvider).appStateDao.setMascotEnabled(val);
             },
           ),
           const Divider(),

@@ -137,6 +137,9 @@ class _FakeSmsBridge implements SmsBridge {
   Future<bool> authenticateBiometric({required String reason}) async => false;
 
   @override
+  Future<void> setScreenSecure({required bool secure}) async {}
+
+  @override
   Future<void> completeLiveDrain({required bool success}) async {}
 }
 
@@ -586,7 +589,6 @@ void main() {
             id: 1,
             onboardingDone: true,
             smsPermissionState: SmsPermissionState.notAsked,
-            mascotEnabled: true,
             themeMode: 'system',
             balanceBlur: false,
             appLockEnabled: false,

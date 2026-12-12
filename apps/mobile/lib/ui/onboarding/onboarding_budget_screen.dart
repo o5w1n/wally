@@ -32,7 +32,7 @@ class _OnboardingBudgetScreenState
       _cycleStartDay = existing.cycleStartDay;
       if (existing.budgetPesewas != null) {
         _amountController.text =
-            (existing.budgetPesewas! / 100).toStringAsFixed(2);
+            Money.formatPlain(existing.budgetPesewas!);
       }
     }
   }
@@ -165,6 +165,8 @@ class _OnboardingBudgetScreenState
                   const SizedBox(height: 20),
                   DropdownButtonFormField<int>(
                     key: const ValueKey('onboarding_cycle_day_field'),
+                    // Lets long labels ellipsize instead of overflowing (A11Y-5).
+                    isExpanded: true,
                     initialValue: _cycleStartDay,
                     decoration: const InputDecoration(
                       labelText: 'Cycle start day',
@@ -198,6 +200,7 @@ class _OnboardingBudgetScreenState
                     Text(
                       'Enter an amount above GH₵0.00',
                       style: theme.textTheme.bodyMedium?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
                         color: semantic.mutedText,
                       ),
                     ),

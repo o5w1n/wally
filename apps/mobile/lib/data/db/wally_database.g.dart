@@ -3234,21 +3234,6 @@ class $AppStateTable extends AppState
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _mascotEnabledMeta = const VerificationMeta(
-    'mascotEnabled',
-  );
-  @override
-  late final GeneratedColumn<bool> mascotEnabled = GeneratedColumn<bool>(
-    'mascot_enabled',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("mascot_enabled" IN (0, 1))',
-    ),
-    defaultValue: const Constant(true),
-  );
   static const VerificationMeta _themeModeMeta = const VerificationMeta(
     'themeMode',
   );
@@ -3297,7 +3282,6 @@ class $AppStateTable extends AppState
     onboardingDone,
     smsPermissionState,
     lastInboxScanAt,
-    mascotEnabled,
     themeMode,
     balanceBlur,
     appLockEnabled,
@@ -3332,15 +3316,6 @@ class $AppStateTable extends AppState
         lastInboxScanAt.isAcceptableOrUnknown(
           data['last_inbox_scan_at']!,
           _lastInboxScanAtMeta,
-        ),
-      );
-    }
-    if (data.containsKey('mascot_enabled')) {
-      context.handle(
-        _mascotEnabledMeta,
-        mascotEnabled.isAcceptableOrUnknown(
-          data['mascot_enabled']!,
-          _mascotEnabledMeta,
         ),
       );
     }
@@ -3395,10 +3370,6 @@ class $AppStateTable extends AppState
         DriftSqlType.int,
         data['${effectivePrefix}last_inbox_scan_at'],
       ),
-      mascotEnabled: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}mascot_enabled'],
-      )!,
       themeMode: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}theme_mode'],
@@ -3430,7 +3401,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
   final bool onboardingDone;
   final SmsPermissionState smsPermissionState;
   final int? lastInboxScanAt;
-  final bool mascotEnabled;
   final String themeMode;
   final bool balanceBlur;
   final bool appLockEnabled;
@@ -3439,7 +3409,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     required this.onboardingDone,
     required this.smsPermissionState,
     this.lastInboxScanAt,
-    required this.mascotEnabled,
     required this.themeMode,
     required this.balanceBlur,
     required this.appLockEnabled,
@@ -3457,7 +3426,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     if (!nullToAbsent || lastInboxScanAt != null) {
       map['last_inbox_scan_at'] = Variable<int>(lastInboxScanAt);
     }
-    map['mascot_enabled'] = Variable<bool>(mascotEnabled);
     map['theme_mode'] = Variable<String>(themeMode);
     map['balance_blur'] = Variable<bool>(balanceBlur);
     map['app_lock_enabled'] = Variable<bool>(appLockEnabled);
@@ -3472,7 +3440,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       lastInboxScanAt: lastInboxScanAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastInboxScanAt),
-      mascotEnabled: Value(mascotEnabled),
       themeMode: Value(themeMode),
       balanceBlur: Value(balanceBlur),
       appLockEnabled: Value(appLockEnabled),
@@ -3491,7 +3458,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
         serializer.fromJson<String>(json['smsPermissionState']),
       ),
       lastInboxScanAt: serializer.fromJson<int?>(json['lastInboxScanAt']),
-      mascotEnabled: serializer.fromJson<bool>(json['mascotEnabled']),
       themeMode: serializer.fromJson<String>(json['themeMode']),
       balanceBlur: serializer.fromJson<bool>(json['balanceBlur']),
       appLockEnabled: serializer.fromJson<bool>(json['appLockEnabled']),
@@ -3507,7 +3473,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
         $AppStateTable.$convertersmsPermissionState.toJson(smsPermissionState),
       ),
       'lastInboxScanAt': serializer.toJson<int?>(lastInboxScanAt),
-      'mascotEnabled': serializer.toJson<bool>(mascotEnabled),
       'themeMode': serializer.toJson<String>(themeMode),
       'balanceBlur': serializer.toJson<bool>(balanceBlur),
       'appLockEnabled': serializer.toJson<bool>(appLockEnabled),
@@ -3519,7 +3484,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     bool? onboardingDone,
     SmsPermissionState? smsPermissionState,
     Value<int?> lastInboxScanAt = const Value.absent(),
-    bool? mascotEnabled,
     String? themeMode,
     bool? balanceBlur,
     bool? appLockEnabled,
@@ -3530,7 +3494,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     lastInboxScanAt: lastInboxScanAt.present
         ? lastInboxScanAt.value
         : this.lastInboxScanAt,
-    mascotEnabled: mascotEnabled ?? this.mascotEnabled,
     themeMode: themeMode ?? this.themeMode,
     balanceBlur: balanceBlur ?? this.balanceBlur,
     appLockEnabled: appLockEnabled ?? this.appLockEnabled,
@@ -3547,9 +3510,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       lastInboxScanAt: data.lastInboxScanAt.present
           ? data.lastInboxScanAt.value
           : this.lastInboxScanAt,
-      mascotEnabled: data.mascotEnabled.present
-          ? data.mascotEnabled.value
-          : this.mascotEnabled,
       themeMode: data.themeMode.present ? data.themeMode.value : this.themeMode,
       balanceBlur: data.balanceBlur.present
           ? data.balanceBlur.value
@@ -3567,7 +3527,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           ..write('onboardingDone: $onboardingDone, ')
           ..write('smsPermissionState: $smsPermissionState, ')
           ..write('lastInboxScanAt: $lastInboxScanAt, ')
-          ..write('mascotEnabled: $mascotEnabled, ')
           ..write('themeMode: $themeMode, ')
           ..write('balanceBlur: $balanceBlur, ')
           ..write('appLockEnabled: $appLockEnabled')
@@ -3581,7 +3540,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     onboardingDone,
     smsPermissionState,
     lastInboxScanAt,
-    mascotEnabled,
     themeMode,
     balanceBlur,
     appLockEnabled,
@@ -3594,7 +3552,6 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           other.onboardingDone == this.onboardingDone &&
           other.smsPermissionState == this.smsPermissionState &&
           other.lastInboxScanAt == this.lastInboxScanAt &&
-          other.mascotEnabled == this.mascotEnabled &&
           other.themeMode == this.themeMode &&
           other.balanceBlur == this.balanceBlur &&
           other.appLockEnabled == this.appLockEnabled);
@@ -3605,7 +3562,6 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
   final Value<bool> onboardingDone;
   final Value<SmsPermissionState> smsPermissionState;
   final Value<int?> lastInboxScanAt;
-  final Value<bool> mascotEnabled;
   final Value<String> themeMode;
   final Value<bool> balanceBlur;
   final Value<bool> appLockEnabled;
@@ -3614,7 +3570,6 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.onboardingDone = const Value.absent(),
     this.smsPermissionState = const Value.absent(),
     this.lastInboxScanAt = const Value.absent(),
-    this.mascotEnabled = const Value.absent(),
     this.themeMode = const Value.absent(),
     this.balanceBlur = const Value.absent(),
     this.appLockEnabled = const Value.absent(),
@@ -3624,7 +3579,6 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.onboardingDone = const Value.absent(),
     this.smsPermissionState = const Value.absent(),
     this.lastInboxScanAt = const Value.absent(),
-    this.mascotEnabled = const Value.absent(),
     this.themeMode = const Value.absent(),
     this.balanceBlur = const Value.absent(),
     this.appLockEnabled = const Value.absent(),
@@ -3634,7 +3588,6 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Expression<bool>? onboardingDone,
     Expression<String>? smsPermissionState,
     Expression<int>? lastInboxScanAt,
-    Expression<bool>? mascotEnabled,
     Expression<String>? themeMode,
     Expression<bool>? balanceBlur,
     Expression<bool>? appLockEnabled,
@@ -3645,7 +3598,6 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
       if (smsPermissionState != null)
         'sms_permission_state': smsPermissionState,
       if (lastInboxScanAt != null) 'last_inbox_scan_at': lastInboxScanAt,
-      if (mascotEnabled != null) 'mascot_enabled': mascotEnabled,
       if (themeMode != null) 'theme_mode': themeMode,
       if (balanceBlur != null) 'balance_blur': balanceBlur,
       if (appLockEnabled != null) 'app_lock_enabled': appLockEnabled,
@@ -3657,7 +3609,6 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Value<bool>? onboardingDone,
     Value<SmsPermissionState>? smsPermissionState,
     Value<int?>? lastInboxScanAt,
-    Value<bool>? mascotEnabled,
     Value<String>? themeMode,
     Value<bool>? balanceBlur,
     Value<bool>? appLockEnabled,
@@ -3667,7 +3618,6 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
       onboardingDone: onboardingDone ?? this.onboardingDone,
       smsPermissionState: smsPermissionState ?? this.smsPermissionState,
       lastInboxScanAt: lastInboxScanAt ?? this.lastInboxScanAt,
-      mascotEnabled: mascotEnabled ?? this.mascotEnabled,
       themeMode: themeMode ?? this.themeMode,
       balanceBlur: balanceBlur ?? this.balanceBlur,
       appLockEnabled: appLockEnabled ?? this.appLockEnabled,
@@ -3693,9 +3643,6 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     if (lastInboxScanAt.present) {
       map['last_inbox_scan_at'] = Variable<int>(lastInboxScanAt.value);
     }
-    if (mascotEnabled.present) {
-      map['mascot_enabled'] = Variable<bool>(mascotEnabled.value);
-    }
     if (themeMode.present) {
       map['theme_mode'] = Variable<String>(themeMode.value);
     }
@@ -3715,7 +3662,6 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
           ..write('onboardingDone: $onboardingDone, ')
           ..write('smsPermissionState: $smsPermissionState, ')
           ..write('lastInboxScanAt: $lastInboxScanAt, ')
-          ..write('mascotEnabled: $mascotEnabled, ')
           ..write('themeMode: $themeMode, ')
           ..write('balanceBlur: $balanceBlur, ')
           ..write('appLockEnabled: $appLockEnabled')
@@ -5337,7 +5283,6 @@ typedef $$AppStateTableCreateCompanionBuilder = AppStateCompanion Function({
   Value<bool> onboardingDone,
   Value<SmsPermissionState> smsPermissionState,
   Value<int?> lastInboxScanAt,
-  Value<bool> mascotEnabled,
   Value<String> themeMode,
   Value<bool> balanceBlur,
   Value<bool> appLockEnabled,
@@ -5347,7 +5292,6 @@ typedef $$AppStateTableUpdateCompanionBuilder = AppStateCompanion Function({
   Value<bool> onboardingDone,
   Value<SmsPermissionState> smsPermissionState,
   Value<int?> lastInboxScanAt,
-  Value<bool> mascotEnabled,
   Value<String> themeMode,
   Value<bool> balanceBlur,
   Value<bool> appLockEnabled,
@@ -5380,11 +5324,6 @@ class $$AppStateTableFilterComposer
 
   ColumnFilters<int> get lastInboxScanAt => $composableBuilder(
     column: $table.lastInboxScanAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get mascotEnabled => $composableBuilder(
-    column: $table.mascotEnabled,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5433,11 +5372,6 @@ class $$AppStateTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<bool> get mascotEnabled => $composableBuilder(
-    column: $table.mascotEnabled,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get themeMode => $composableBuilder(
     column: $table.themeMode,
     builder: (column) => ColumnOrderings(column),
@@ -5479,11 +5413,6 @@ class $$AppStateTableAnnotationComposer
 
   GeneratedColumn<int> get lastInboxScanAt => $composableBuilder(
     column: $table.lastInboxScanAt,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<bool> get mascotEnabled => $composableBuilder(
-    column: $table.mascotEnabled,
     builder: (column) => column,
   );
 
@@ -5537,7 +5466,6 @@ class $$AppStateTableTableManager
                 Value<SmsPermissionState> smsPermissionState =
                     const Value.absent(),
                 Value<int?> lastInboxScanAt = const Value.absent(),
-                Value<bool> mascotEnabled = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
                 Value<bool> balanceBlur = const Value.absent(),
                 Value<bool> appLockEnabled = const Value.absent(),
@@ -5546,7 +5474,6 @@ class $$AppStateTableTableManager
                 onboardingDone: onboardingDone,
                 smsPermissionState: smsPermissionState,
                 lastInboxScanAt: lastInboxScanAt,
-                mascotEnabled: mascotEnabled,
                 themeMode: themeMode,
                 balanceBlur: balanceBlur,
                 appLockEnabled: appLockEnabled,
@@ -5558,7 +5485,6 @@ class $$AppStateTableTableManager
                 Value<SmsPermissionState> smsPermissionState =
                     const Value.absent(),
                 Value<int?> lastInboxScanAt = const Value.absent(),
-                Value<bool> mascotEnabled = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
                 Value<bool> balanceBlur = const Value.absent(),
                 Value<bool> appLockEnabled = const Value.absent(),
@@ -5567,7 +5493,6 @@ class $$AppStateTableTableManager
                 onboardingDone: onboardingDone,
                 smsPermissionState: smsPermissionState,
                 lastInboxScanAt: lastInboxScanAt,
-                mascotEnabled: mascotEnabled,
                 themeMode: themeMode,
                 balanceBlur: balanceBlur,
                 appLockEnabled: appLockEnabled,

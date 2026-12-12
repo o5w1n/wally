@@ -66,10 +66,7 @@ void main() {
     });
 
     test('enforces 64-bit integer pesewa overflow boundary', () {
-      expect(
-        Money.parsePesewas('92233720368547758.07'),
-        9223372036854775807,
-      );
+      expect(Money.parsePesewas('92233720368547758.07'), 9223372036854775807);
       expect(
         Money.tryParsePesewas('92233720368547758.07'),
         9223372036854775807,
@@ -80,6 +77,22 @@ void main() {
         throwsFormatException,
       );
       expect(Money.tryParsePesewas('92233720368547758.08'), isNull);
+    });
+  });
+
+  group('Money.formatPlain', () {
+    test('formats exact pesewas without symbol or separators', () {
+      expect(Money.formatPlain(125050), '1250.50');
+      expect(Money.formatPlain(1005), '10.05');
+      expect(Money.formatPlain(7), '0.07');
+      expect(Money.formatPlain(0), '0.00');
+      expect(Money.formatPlain(-250), '-2.50');
+    });
+
+    test('round-trips through tryParsePesewas', () {
+      for (final pesewas in [0, 1, 99, 100, 1005, 125050, 999999999]) {
+        expect(Money.tryParsePesewas(Money.formatPlain(pesewas)), pesewas);
+      }
     });
   });
 

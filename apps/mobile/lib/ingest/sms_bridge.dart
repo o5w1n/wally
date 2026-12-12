@@ -87,6 +87,9 @@ abstract interface class SmsBridge {
   /// Prompts the user with the system biometric / device credential prompt.
   Future<bool> authenticateBiometric({required String reason});
 
+  /// Turns `FLAG_SECURE` on or off for the main window (app lock privacy).
+  Future<void> setScreenSecure({required bool secure});
+
   /// Signals completion of the headless live-drain Dart entrypoint to Kotlin.
   Future<void> completeLiveDrain({required bool success});
 }

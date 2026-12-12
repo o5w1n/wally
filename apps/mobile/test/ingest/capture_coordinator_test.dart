@@ -6,6 +6,7 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/capture_coordinator.dart';
 import 'package:wally_mobile/ingest/ingestion_pipeline.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
+import 'package:wally_parser/wally_parser.dart';
 
 class _FakeSmsBridge implements SmsBridge {
   bool permissionGranted = true;
@@ -119,6 +120,9 @@ class _FakeSmsBridge implements SmsBridge {
 
   @override
   Future<bool> authenticateBiometric({required String reason}) async => false;
+
+  @override
+  Future<void> setScreenSecure({required bool secure}) async {}
 
   @override
   Future<void> completeLiveDrain({required bool success}) async {}
@@ -625,7 +629,7 @@ void main() {
     );
 
     test(
-      'runCatchUp automatically upgrades v1 unrecognised rows to parsed when parser v2 matches',
+      'runCatchUp automatically upgrades v1 unrecognised rows to parsed when a newer parser matches',
       () async {
         await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
         const v2Sms =
@@ -661,7 +665,7 @@ void main() {
 
         final upgradedRaw = await db.rawMessageDao.findById('raw-v1-unrec');
         expect(upgradedRaw!.parseStatus, ParseStatus.parsed);
-        expect(upgradedRaw.parserVersion, 2);
+        expect(upgradedRaw.parserVersion, MtnMomoParser().version);
         expect(upgradedRaw.transactionId, isNotNull);
 
         final txns = await db.select(db.transactions).get();

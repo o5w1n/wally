@@ -48,11 +48,6 @@ class AppStateDao extends DatabaseAccessor<WallyDatabase>
     );
   }
 
-  Future<void> setMascotEnabled(bool enabled) {
-    return (update(appState)..where((s) => s.id.equals(1))).write(
-      AppStateCompanion(mascotEnabled: Value(enabled)),
-    );
-  }
 
   Future<void> setAppLockEnabled(bool enabled) {
     return (update(appState)..where((s) => s.id.equals(1))).write(
