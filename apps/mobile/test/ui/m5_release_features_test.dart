@@ -230,11 +230,15 @@ void main() {
       );
 
       await tester.tap(find.byKey(const ValueKey('confirm_delete_all_button')));
-      await pumpUntil(tester, () => bridge.clearQueueCalls == 1);
+      final exportsDir = Directory('${tempDir.path}/exports');
+      await pumpUntil(
+        tester,
+        () => bridge.clearQueueCalls == 1 && !exportsDir.existsSync(),
+      );
       await tester.pumpAndSettle();
 
       expect(bridge.clearQueueCalls, 1);
-      expect(Directory('${tempDir.path}/exports').existsSync(), isFalse);
+      expect(exportsDir.existsSync(), isFalse);
       expect(await db.select(db.transactions).get(), isEmpty);
       expect((await db.appStateDao.getState()).onboardingDone, isFalse);
       expect(find.text('Allow Wally to read MoMo messages'), findsOneWidget);
@@ -330,6 +334,10 @@ void main() {
         find.byKey(const ValueKey('settings_app_lock_switch')),
         200,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings_app_lock_switch')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_app_lock_switch')));
       await pumpUntil(tester, () => bridge.screenSecureCalls.contains(true));
       await tester.pumpAndSettle();

@@ -143,8 +143,6 @@ class AppState extends Table {
   TextColumn get smsPermissionState => textEnum<SmsPermissionState>()
       .withDefault(const Constant('notAsked'))();
   IntColumn get lastInboxScanAt => integer().nullable()();
-  BoolColumn get mascotEnabled =>
-      boolean().withDefault(const Constant(true))();
   TextColumn get themeMode =>
       text().withDefault(const Constant('system'))();
   BoolColumn get balanceBlur =>

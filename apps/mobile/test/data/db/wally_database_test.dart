@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
@@ -82,7 +82,6 @@ void main() {
       expect(appState.id, 1);
       expect(appState.onboardingDone, isFalse);
       expect(appState.smsPermissionState, SmsPermissionState.notAsked);
-      expect(appState.mascotEnabled, isTrue);
       expect(appState.themeMode, 'system');
       expect(appState.balanceBlur, isFalse);
       expect(appState.lastInboxScanAt, isNull);
@@ -438,5 +437,79 @@ void main() {
       expect(state.appLockEnabled, isFalse);
       expect(state.smsPermissionState, SmsPermissionState.notAsked);
     });
+  });
+
+  group('WallyDatabase upgrades', () {
+    setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+    tearDownAll(
+      () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false,
+    );
+
+    // app_state as shipped before schema v3; v2 added app_lock_enabled.
+    WallyDatabase openAt(int version) {
+      return WallyDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute('''
+              CREATE TABLE app_state (
+                id INTEGER NOT NULL,
+                onboarding_done INTEGER NOT NULL DEFAULT 0
+                  CHECK (onboarding_done IN (0, 1)),
+                sms_permission_state TEXT NOT NULL DEFAULT 'notAsked',
+                last_inbox_scan_at INTEGER NULL,
+                mascot_enabled INTEGER NOT NULL DEFAULT 1
+                  CHECK (mascot_enabled IN (0, 1)),
+                theme_mode TEXT NOT NULL DEFAULT 'system',
+                balance_blur INTEGER NOT NULL DEFAULT 0
+                  CHECK (balance_blur IN (0, 1)),
+                PRIMARY KEY (id)
+              )
+            ''');
+            if (version >= 2) {
+              raw.execute(
+                'ALTER TABLE app_state ADD COLUMN app_lock_enabled INTEGER '
+                'NOT NULL DEFAULT 0 CHECK (app_lock_enabled IN (0, 1))',
+              );
+            }
+            raw.execute(
+              "INSERT INTO app_state (id, onboarding_done, sms_permission_state, "
+              "last_inbox_scan_at, mascot_enabled, theme_mode, balance_blur) "
+              "VALUES (1, 1, 'granted', 1700000000000, 0, 'dark', 1)",
+            );
+            if (version >= 2) {
+              raw.execute('UPDATE app_state SET app_lock_enabled = 1');
+            }
+            raw.userVersion = version;
+          },
+        ),
+      );
+    }
+
+    for (final from in [1, 2]) {
+      test('v$from -> v3 drops mascot_enabled and keeps every other app_state value', () async {
+        final upgraded = openAt(from);
+        addTearDown(upgraded.close);
+
+        final state = await upgraded.appStateDao.getState();
+        expect(state.onboardingDone, isTrue);
+        expect(state.smsPermissionState, SmsPermissionState.granted);
+        expect(state.lastInboxScanAt, 1700000000000);
+        expect(state.themeMode, 'dark');
+        expect(state.balanceBlur, isTrue);
+        expect(state.appLockEnabled, from >= 2);
+
+        final columns = await upgraded
+            .customSelect('PRAGMA table_info(app_state)')
+            .map((row) => row.read<String>('name'))
+            .get();
+        expect(columns, isNot(contains('mascot_enabled')));
+        expect(columns, contains('app_lock_enabled'));
+        expect(
+          (await upgraded.customSelect('PRAGMA user_version').getSingle())
+              .read<int>('user_version'),
+          3,
+        );
+      });
+    }
   });
 }

@@ -118,7 +118,7 @@ void main() {
   }
 
   testWidgets(
-    'Settings updates theme, blur, mascot, custom categories, privacy page, and re-scan',
+    'Settings updates theme, blur, custom categories, privacy page, and re-scan',
     (tester) async {
       await pumpApp(tester);
 
@@ -131,10 +131,7 @@ void main() {
       await tester.pumpAndSettle();
       expect((await db.appStateDao.getState()).themeMode, 'dark');
 
-      // Mascot toggle -> persisted to app_state.
-      await tester.tap(find.byKey(const ValueKey('settings_mascot_switch')));
-      await tester.pumpAndSettle();
-      expect((await db.appStateDao.getState()).mascotEnabled, isFalse);
+      expect(find.byKey(const ValueKey('settings_mascot_switch')), findsNothing);
 
       // Categories: create a custom category.
       await tester.tap(find.byKey(const ValueKey('settings_categories_tile')));

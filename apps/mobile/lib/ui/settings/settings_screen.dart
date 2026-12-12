@@ -284,16 +284,6 @@ class SettingsScreen extends ConsumerWidget {
               ref.read(databaseProvider).appStateDao.setBalanceBlur(val);
             },
           ),
-          SwitchListTile.adaptive(
-            key: const ValueKey('settings_mascot_switch'),
-            secondary: const Icon(Icons.pets_outlined),
-            title: const Text('Show Wally mascot'),
-            subtitle: const Text('Optional character on Today'),
-            value: appState?.mascotEnabled ?? true,
-            onChanged: (val) {
-              ref.read(databaseProvider).appStateDao.setMascotEnabled(val);
-            },
-          ),
           const Divider(),
           _SectionHeader('SMS Capture'),
           ListTile(

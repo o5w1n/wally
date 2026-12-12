@@ -589,7 +589,6 @@ void main() {
             id: 1,
             onboardingDone: true,
             smsPermissionState: SmsPermissionState.notAsked,
-            mascotEnabled: true,
             themeMode: 'system',
             balanceBlur: false,
             appLockEnabled: false,

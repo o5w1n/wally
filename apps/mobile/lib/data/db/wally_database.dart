@@ -50,7 +50,7 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +61,10 @@ class WallyDatabase extends _$WallyDatabase {
         onUpgrade: (Migrator m, int from, int to) async {
           if (from < 2) {
             await m.addColumn(appState, appState.appLockEnabled);
+          }
+          if (from < 3) {
+            // Mascot dropped from V1: rebuilds app_state without mascot_enabled.
+            await m.alterTable(TableMigration(appState));
           }
         },
       );
@@ -90,7 +94,6 @@ class WallyDatabase extends _$WallyDatabase {
           onboardingDone: Value(false),
           smsPermissionState: Value(SmsPermissionState.notAsked),
           lastInboxScanAt: Value(null),
-          mascotEnabled: Value(true),
           themeMode: Value('system'),
           balanceBlur: Value(false),
           appLockEnabled: Value(false),
