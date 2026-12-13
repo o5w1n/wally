@@ -9,6 +9,7 @@ import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
+import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/onboarding/first_scan_screen.dart';
 import 'package:wally_mobile/ui/onboarding/restricted_settings_card.dart';
 import 'package:wally_mobile/ui/today/today_screen.dart';
@@ -56,14 +57,15 @@ class _FakeSmsBridge implements SmsBridge {
     int? sinceUtcMs,
   }) async {
     final allowed = senders.map((s) => s.trim().toLowerCase()).toSet();
-    _filtered = inboxRecords
-        .where(
-          (r) =>
-              allowed.contains(r.address.trim().toLowerCase()) &&
-              (sinceUtcMs == null || r.dateUtcMs > sinceUtcMs),
-        )
-        .toList()
-      ..sort((a, b) => a.dateUtcMs.compareTo(b.dateUtcMs));
+    _filtered =
+        inboxRecords
+            .where(
+              (r) =>
+                  allowed.contains(r.address.trim().toLowerCase()) &&
+                  (sinceUtcMs == null || r.dateUtcMs > sinceUtcMs),
+            )
+            .toList()
+          ..sort((a, b) => a.dateUtcMs.compareTo(b.dateUtcMs));
     _cursorOffset = 0;
     _pageCalls = 0;
     return _filtered.length;
@@ -270,14 +272,18 @@ void main() {
         expect(bridge.openAppSettingsCalls, 1);
 
         // Resume while still denied: must not re-loop openAppSettings.
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
         await tester.pumpAndSettle();
         expect(bridge.openAppSettingsCalls, 1);
         expect(find.byType(RestrictedSettingsCard), findsOneWidget);
 
         // User grants permission in system settings and resumes.
         bridge.permissionGranted = true;
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
         await tester.pumpAndSettle();
 
         state = await db.appStateDao.getState();
@@ -286,10 +292,7 @@ void main() {
           find.text('Found 1 transactions and 0 unrecognised messages'),
           findsOneWidget,
         );
-        expect(
-          find.widgetWithText(FilledButton, 'Continue'),
-          findsOneWidget,
-        );
+        expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
@@ -437,10 +440,7 @@ void main() {
 
         await pumpWallyApp(tester);
 
-        expect(
-          find.text('Allow Wally to read MoMo messages'),
-          findsOneWidget,
-        );
+        expect(find.text('Allow Wally to read MoMo messages'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -501,10 +501,7 @@ void main() {
               path: '/onboarding/scanning',
               builder: (_, _) => const FirstScanScreen(),
             ),
-            GoRoute(
-              path: '/today',
-              builder: (_, _) => const TodayScreen(),
-            ),
+            GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
           ],
         );
         addTearDown(router.dispose);
@@ -520,31 +517,101 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(
-          find.text('Reading your MoMo messages: 0 of 0'),
-          findsNothing,
-        );
-        expect(
-          find.text('Could not finish reading messages'),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('SMS permission is off'),
-          findsOneWidget,
-        );
+        expect(find.text('Reading your MoMo messages: 0 of 0'), findsNothing);
+        expect(find.text('Could not finish reading messages'), findsOneWidget);
+        expect(find.textContaining('SMS permission is off'), findsOneWidget);
         expect(
           find.widgetWithText(FilledButton, 'Try scan again'),
           findsOneWidget,
         );
 
-        final manualButton =
-            find.widgetWithText(TextButton, 'Use manual entry instead');
+        final manualButton = find.widgetWithText(
+          TextButton,
+          'Use manual entry instead',
+        );
         expect(manualButton, findsOneWidget);
         await tester.tap(manualButton);
         await tester.pumpAndSettle();
 
         final state = await db.appStateDao.getState();
         expect(state.onboardingDone, isTrue);
+        expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'FirstScanScreen shows real outflow payoff and single-question budget uses reference chip',
+      (tester) async {
+        final fixedNow = DateTime.utc(2026, 12, 22, 12, 0);
+        bridge.nextRequestOutcome = PermissionRequestOutcome.granted;
+        bridge.inboxRecords = [
+          InboxSmsRecord(
+            smsId: 1,
+            address: 'MobileMoney',
+            body: sampleSms1,
+            dateUtcMs: DateTime.utc(2026, 11, 20, 12).millisecondsSinceEpoch,
+          ),
+        ];
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              smsBridgeProvider.overrideWithValue(bridge),
+              clockProvider.overrideWithValue(() => fixedNow),
+            ],
+            child: const WallyApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Allow Wally to read MoMo messages'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('first_scan_payoff_block')),
+          findsOneWidget,
+        );
+        expect(find.text('Last month on MoMo'), findsOneWidget);
+        expect(find.text('GH₵40'), findsOneWidget);
+        expect(
+          find.text('Found 1 transactions and 0 unrecognised messages'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('onboarding_budget_screen')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('onboarding_cycle_day_field')),
+          findsNothing,
+        );
+        expect(
+          find.text("Last month's MoMo outflow: GH₵40.00"),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey('onboarding_use_reference_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Save GH₵40.00 budget'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey('onboarding_save_budget_button')),
+        );
+        await tester.pumpAndSettle();
+
+        final plan = await db.budgetPlanDao.getPlan();
+        expect(plan.budgetPesewas, 4000);
+        expect(plan.cycleStartDay, 1);
         expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());

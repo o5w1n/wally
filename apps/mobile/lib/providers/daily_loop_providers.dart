@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db/tables.dart';
@@ -192,3 +193,80 @@ final pendingNotificationSortTxnIdProvider =
     NotifierProvider<PendingNotificationSortNotifier, String?>(
       PendingNotificationSortNotifier.new,
     );
+
+/// Computed MoMo outflow reference used for First Scan payoff and Budget anchor (O2, O3).
+@immutable
+class OnboardingOutflowSnapshot {
+  const OnboardingOutflowSnapshot({
+    required this.outflowPesewas,
+    required this.periodLabel,
+    required this.anchorPrefix,
+  });
+
+  final int outflowPesewas;
+  final String periodLabel;
+  final String anchorPrefix;
+}
+
+/// Computes a real MoMo outflow payoff from scanned transactions (exact int pesewas).
+final onboardingReferenceOutflowProvider = Provider<OnboardingOutflowSnapshot?>(
+  (ref) {
+    final rows = ref.watch(transactionsStreamProvider).asData?.value;
+    if (rows == null || rows.isEmpty) return null;
+
+    final nowUtc = ref.watch(clockProvider)();
+    final prevCycle = AccraCycle.forOffset(nowUtc, 1, -1).range;
+    final prevRows = rows
+        .where(
+          (r) =>
+              r.transaction.occurredAt >= prevCycle.startUtcMs &&
+              r.transaction.occurredAt < prevCycle.endUtcMs,
+        )
+        .toList();
+    final prevOutflow = LedgerTotals.computeFromRows(
+      prevRows,
+      cashPoolRemaining: 0,
+    ).totalOutflow;
+    if (prevOutflow > 0) {
+      return OnboardingOutflowSnapshot(
+        outflowPesewas: prevOutflow,
+        periodLabel: 'Last month on MoMo',
+        anchorPrefix: "Last month's MoMo outflow",
+      );
+    }
+
+    final curCycle = AccraCycle.forOffset(nowUtc, 1, 0).range;
+    final curRows = rows
+        .where(
+          (r) =>
+              r.transaction.occurredAt >= curCycle.startUtcMs &&
+              r.transaction.occurredAt < curCycle.endUtcMs,
+        )
+        .toList();
+    final curOutflow = LedgerTotals.computeFromRows(
+      curRows,
+      cashPoolRemaining: 0,
+    ).totalOutflow;
+    if (curOutflow > 0) {
+      return OnboardingOutflowSnapshot(
+        outflowPesewas: curOutflow,
+        periodLabel: 'This month on MoMo',
+        anchorPrefix: "This month's MoMo outflow",
+      );
+    }
+
+    final totalOutflow = LedgerTotals.computeFromRows(
+      rows,
+      cashPoolRemaining: 0,
+    ).totalOutflow;
+    if (totalOutflow > 0) {
+      return OnboardingOutflowSnapshot(
+        outflowPesewas: totalOutflow,
+        periodLabel: 'MoMo outflow found',
+        anchorPrefix: 'Scanned MoMo outflow',
+      );
+    }
+
+    return null;
+  },
+);
