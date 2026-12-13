@@ -592,6 +592,7 @@ class _AllTransactionsTab extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
       builder: (_) => _ActivityFilterSheet(
         categories: categories,
         initialDirection: directionFilter,

@@ -125,15 +125,39 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nav_settings')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('settings_screen')), findsOneWidget);
+      expect(find.text('Budget & Ledger'), findsOneWidget);
+      expect(find.text('Capture & Display'), findsOneWidget);
 
-      // Theme change -> persisted to app_state.
-      await tester.tap(find.text('Dark'));
+      // Theme picker sheet -> persisted to app_state and reflected in subtitle.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_theme_tile')),
+        200,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings_theme_tile')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('settings_theme_option_dark')),
+      );
       await tester.pumpAndSettle();
       expect((await db.appStateDao.getState()).themeMode, 'dark');
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('settings_theme_tile')),
+          matching: find.text('Dark'),
+        ),
+        findsOneWidget,
+      );
 
-      expect(find.byKey(const ValueKey('settings_mascot_switch')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('settings_mascot_switch')),
+        findsNothing,
+      );
 
       // Categories: create a custom category.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_categories_tile')),
+        -200,
+      );
       await tester.tap(find.byKey(const ValueKey('settings_categories_tile')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('categories_screen')), findsOneWidget);
@@ -155,11 +179,14 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // Privacy screen.
+      // Privacy & Security + Your Data headers + Privacy screen.
+      await tester.scrollUntilVisible(find.text('Privacy & Security'), 200);
+      expect(find.text('Privacy & Security'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('settings_privacy_tile')),
         200,
       );
+      expect(find.text('How Wally protects your data'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('settings_privacy_tile')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('privacy_screen')), findsOneWidget);
@@ -167,6 +194,9 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('Your Data'), 200);
+      expect(find.text('Your Data'), findsOneWidget);
 
       // Re-scan inbox triggers full scan & shows outcome SnackBar.
       final callsBefore = bridge.openInboxCalls;

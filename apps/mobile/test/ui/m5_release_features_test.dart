@@ -182,9 +182,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('settings_export_csv_tile')),
+        find.byKey(const ValueKey('settings_export_tile')),
         200,
       );
+      await tester.tap(find.byKey(const ValueKey('settings_export_tile')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_export_csv_tile')));
       await pumpUntil(tester, () => bridge.sharedFiles.isNotEmpty);
       await tester.pumpAndSettle();
@@ -196,6 +198,8 @@ void main() {
         contains('GH₵25.00'),
       );
 
+      await tester.tap(find.byKey(const ValueKey('settings_export_tile')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_export_json_tile')));
       await pumpUntil(tester, () => bridge.sharedFiles.length >= 2);
       await tester.pumpAndSettle();
@@ -345,6 +349,66 @@ void main() {
       expect((await db.appStateDao.getState()).appLockEnabled, isTrue);
       expect(find.byKey(const ValueKey('app_lock_screen')), findsNothing);
       expect(find.byKey(const ValueKey('settings_screen')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Delete all data dialog offers Export ledger backup first without erasing data',
+    (tester) async {
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'm5-backup-1',
+          provider: 'MANUAL',
+          dedupKey: 'manual|m5-backup-1',
+          direction: Direction.outflow,
+          amountPesewas: 3500,
+          occurredAt: fixedNow.millisecondsSinceEpoch,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.manual,
+          createdAt: fixedNow.millisecondsSinceEpoch,
+          updatedAt: fixedNow.millisecondsSinceEpoch,
+        ),
+      );
+
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const ValueKey('nav_settings')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_delete_all_tile')),
+        200,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings_delete_all_tile')));
+      await pumpUntil(
+        tester,
+        () => find
+            .byKey(const ValueKey('delete_all_dialog'))
+            .evaluate()
+            .isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+
+      final backupBtn = find.byKey(
+        const ValueKey('delete_all_export_backup_button'),
+      );
+      expect(backupBtn, findsOneWidget);
+      expect(find.text('Export ledger backup first'), findsOneWidget);
+
+      await tester.tap(backupBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('delete_all_dialog')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('settings_export_sheet')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('settings_export_csv_tile')));
+      await pumpUntil(tester, () => bridge.sharedFiles.isNotEmpty);
+      await tester.pumpAndSettle();
+
+      expect(bridge.sharedFiles, hasLength(1));
+      expect(await db.select(db.transactions).get(), hasLength(1));
     },
   );
 }

@@ -468,11 +468,9 @@ class _TodayHeroCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               AnimatedSwitcher(
-                duration: reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 150),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeOutCubic,
+                duration: reduceMotion ? Duration.zero : WallyMotion.heroTick,
+                switchInCurve: WallyMotion.easeOut,
+                switchOutCurve: WallyMotion.easeOut,
                 child: Align(
                   key: ValueKey('${snapshot.safeTodayPesewas}_$blur'),
                   alignment: Alignment.centerLeft,

@@ -488,11 +488,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       await _tapKey(tester, 'nav_settings');
-      final tile = find.byKey(const ValueKey('settings_export_csv_tile'));
-      await tester.scrollUntilVisible(tile, 200);
-      await tester.ensureVisible(tile);
+      final exportTile = find.byKey(const ValueKey('settings_export_tile'));
+      await tester.scrollUntilVisible(exportTile, 200);
+      await tester.ensureVisible(exportTile);
       await tester.pumpAndSettle();
-      await tester.tap(tile);
+      await tester.tap(exportTile);
+      await tester.pumpAndSettle();
+      final csvTile = find.byKey(const ValueKey('settings_export_csv_tile'));
+      await tester.tap(csvTile);
       for (var i = 0; i < 60 && find.byType(SnackBar).evaluate().isEmpty; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),

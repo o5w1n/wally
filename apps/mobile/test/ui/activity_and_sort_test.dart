@@ -182,7 +182,12 @@ void main() {
       expect(find.textContaining('Updates 1 past send'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('sort_always_use_button')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.byKey(const ValueKey('wally_undo_countdown_bar')),
+        findsOneWidget,
+      );
 
       expect(
         find.text('Nothing to sort. Wally will ask when a new send arrives'),
@@ -264,7 +269,8 @@ void main() {
       );
       await tester.ensureVisible(dismissBtn);
       await tester.tap(dismissBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
       expect(
         (await db.rawMessageDao.findById('raw-unrec-1'))!.parseStatus,
@@ -342,7 +348,8 @@ void main() {
       final deleteBtn = find.byKey(const ValueKey('detail_delete_button'));
       await tester.ensureVisible(deleteBtn);
       await tester.tap(deleteBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect((await db.transactionDao.findById('t-a'))!.deletedAt, isNotNull);
 
       await tester.tap(find.text('Undo'));
@@ -435,7 +442,12 @@ void main() {
       );
       await tester.ensureVisible(transportPick);
       await tester.tap(transportPick);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.byKey(const ValueKey('wally_undo_countdown_bar')),
+        findsOneWidget,
+      );
 
       expect(find.text('Moved to Transport & Fuel'), findsOneWidget);
       expect(

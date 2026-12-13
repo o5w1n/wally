@@ -17,6 +17,7 @@ Future<void> showRedactedPreviewSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (sheetContext) =>
         _RedactedPreviewSheetBody(raw: raw, parentContext: context),
   );

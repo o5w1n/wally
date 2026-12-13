@@ -22,6 +22,7 @@ Future<void> showTransactionDetailSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (sheetContext) =>
         _TransactionDetailSheetBody(item: item, parentContext: context),
   );
@@ -171,6 +172,7 @@ class _TransactionDetailSheetBodyState
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
       builder: (_) => _QuickCategoryPickerSheet(
         categories: selectable,
         currentCategoryId: currentCat.id,

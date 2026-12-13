@@ -18,6 +18,7 @@ Future<void> showQuickLogSheet(BuildContext context) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (sheetContext) => _QuickLogSheetBody(parentContext: context),
   );
 }
@@ -132,6 +133,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
       builder: (_) => _QuickLogCategoryPickerSheet(
         categories: selectable,
         currentCategoryId: currentCategoryId,

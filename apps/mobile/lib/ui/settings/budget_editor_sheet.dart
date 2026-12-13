@@ -13,6 +13,7 @@ Future<void> showBudgetEditorSheet(BuildContext context) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (sheetContext) => _BudgetEditorSheetBody(parentContext: context),
   );
 }
@@ -42,8 +43,7 @@ class _BudgetEditorSheetBodyState
       _cycleStartDay = plan.cycleStartDay;
       if (plan.budgetPesewas != null) {
         _hadBudget = true;
-        _amountController.text =
-            Money.formatPlain(plan.budgetPesewas!);
+        _amountController.text = Money.formatPlain(plan.budgetPesewas!);
       }
     }
   }
@@ -60,10 +60,10 @@ class _BudgetEditorSheetBodyState
 
     setState(() => _saving = true);
     try {
-      await ref.read(databaseProvider).budgetPlanDao.updatePlan(
-            cycleStartDay: _cycleStartDay,
-            budgetPesewas: parsed,
-          );
+      await ref
+          .read(databaseProvider)
+          .budgetPlanDao
+          .updatePlan(cycleStartDay: _cycleStartDay, budgetPesewas: parsed);
       if (!mounted) return;
       Navigator.of(context).pop();
       if (widget.parentContext.mounted) {
@@ -82,10 +82,10 @@ class _BudgetEditorSheetBodyState
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await ref.read(databaseProvider).budgetPlanDao.updatePlan(
-            cycleStartDay: _cycleStartDay,
-            clearBudget: true,
-          );
+      await ref
+          .read(databaseProvider)
+          .budgetPlanDao
+          .updatePlan(cycleStartDay: _cycleStartDay, clearBudget: true);
       if (!mounted) return;
       Navigator.of(context).pop();
       if (widget.parentContext.mounted) {
@@ -121,9 +121,7 @@ class _BudgetEditorSheetBodyState
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: const Text('Cancel'),
                 ),
                 const Spacer(),
@@ -141,8 +139,9 @@ class _BudgetEditorSheetBodyState
             TextField(
               key: const ValueKey('budget_editor_amount_field'),
               controller: _amountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [AmountInputFormatter()],
               style: theme.textTheme.titleLarge?.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],

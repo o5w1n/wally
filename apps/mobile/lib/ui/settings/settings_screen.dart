@@ -16,10 +16,7 @@ import 'privacy_screen.dart';
 
 /// Settings screen: Budget & Cycle, Categories, Appearance, Capture, Privacy (§8.1 #5).
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({
-    super.key,
-    this.showDebugToolsOverride,
-  });
+  const SettingsScreen({super.key, this.showDebugToolsOverride});
 
   final bool? showDebugToolsOverride;
 
@@ -127,7 +124,9 @@ class SettingsScreen extends ConsumerWidget {
       final file = await ref
           .read(ledgerExportServiceProvider)
           .writeExportFile(format: format);
-      await ref.read(smsBridgeProvider).shareFile(
+      await ref
+          .read(smsBridgeProvider)
+          .shareFile(
             filePath: file.path,
             mimeType: format == 'csv' ? 'text/csv' : 'application/json',
             subject: 'Wally ledger export (${format.toUpperCase()})',
@@ -153,24 +152,46 @@ class SettingsScreen extends ConsumerWidget {
 
     final semantic = WallyTheme.semanticOf(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final confirmed = await showDialog<bool>(
+    final action = await showDialog<_DeleteDialogAction>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         key: const ValueKey('delete_all_dialog'),
         title: const Text('Delete all data?'),
-        content: Text(
-          'Permanently deletes $count ${count == 1 ? 'transaction' : 'transactions'} '
-          'and your categories from this phone. Your SMS messages are not touched.',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Permanently deletes $count ${count == 1 ? 'transaction' : 'transactions'} '
+              'and your categories from this phone. Your SMS messages are not touched.',
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              key: const ValueKey('delete_all_export_backup_button'),
+              onPressed: () =>
+                  Navigator.of(dialogContext)
+                      .pop(_DeleteDialogAction.exportBackup),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+              icon: const Icon(Icons.ios_share_outlined, size: 18),
+              label: const Text('Export ledger backup first'),
+            ),
+          ],
         ),
         actions: [
           FilledButton.tonal(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_DeleteDialogAction.cancel),
             style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             child: const Text('Cancel'),
           ),
           TextButton(
             key: const ValueKey('confirm_delete_all_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
+            onPressed: () =>
+                Navigator.of(dialogContext)
+                    .pop(_DeleteDialogAction.confirmDelete),
             style: TextButton.styleFrom(
               foregroundColor: semantic.negative,
               minimumSize: const Size(48, 48),
@@ -181,7 +202,13 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed != true) return;
+    if (action == _DeleteDialogAction.exportBackup) {
+      if (context.mounted) {
+        await _showExportSheet(context, ref);
+      }
+      return;
+    }
+    if (action != _DeleteDialogAction.confirmDelete) return;
     try {
       await db.deleteAllData();
       await ref.read(smsBridgeProvider).clearPendingSmsQueue();
@@ -201,12 +228,194 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  String _themeLabel(String mode) {
+    return switch (mode) {
+      'light' => 'Light',
+      'dark' => 'Dark',
+      _ => 'System',
+    };
+  }
+
+  Future<void> _showThemePickerSheet(
+    BuildContext context,
+    WidgetRef ref,
+    String currentMode,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final colors = theme.colorScheme;
+        final options = const <(String, String, IconData)>[
+          ('system', 'System', Icons.brightness_auto_outlined),
+          ('light', 'Light', Icons.light_mode_outlined),
+          ('dark', 'Dark', Icons.dark_mode_outlined),
+        ];
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 16,
+            bottom: 24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                    Text(
+                      'Theme',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                for (final (value, label, icon) in options)
+                  InkWell(
+                    key: ValueKey('settings_theme_option_$value'),
+                    onTap: () {
+                      ref
+                          .read(databaseProvider)
+                          .appStateDao
+                          .setThemeMode(value);
+                      Navigator.of(sheetContext).pop();
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 4,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(icon, color: colors.onSurfaceVariant),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                label,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontWeight: value == currentMode
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            if (value == currentMode)
+                              Icon(
+                                Icons.check,
+                                color: colors.primary,
+                                size: 20,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showExportSheet(BuildContext parentContext, WidgetRef ref) {
+    return showModalBottomSheet<void>(
+      context: parentContext,
+      isScrollControlled: true,
+      useSafeArea: true,
+      sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(parentContext),
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        return Padding(
+          key: const ValueKey('settings_export_sheet'),
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 16,
+            bottom: 24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                    Text(
+                      'Export ledger',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  key: const ValueKey('settings_export_csv_tile'),
+                  leading: const Icon(Icons.table_chart_outlined),
+                  title: const Text('Export ledger (CSV)'),
+                  subtitle: const Text(
+                    'Spreadsheet backup for Excel or Sheets',
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _onExport(parentContext, ref, 'csv');
+                  },
+                ),
+                ListTile(
+                  key: const ValueKey('settings_export_json_tile'),
+                  leading: const Icon(Icons.data_object),
+                  title: const Text('Export ledger (JSON)'),
+                  subtitle: const Text('Full structured ledger backup'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _onExport(parentContext, ref, 'json');
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appState = ref.watch(appStateStreamProvider).asData?.value;
     final budgetPlan = ref.watch(budgetPlanStreamProvider).asData?.value;
     final scanState = ref.watch(scanProgressProvider);
-    final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
 
     final permissionGranted =
@@ -221,7 +430,7 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
-          _SectionHeader('Budget & Ledger'),
+          const _SectionHeader('Budget & Ledger'),
           ListTile(
             key: const ValueKey('settings_budget_tile'),
             leading: const Icon(Icons.savings_outlined),
@@ -242,55 +451,11 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('Add, rename, or hide categories'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const CategoriesScreen(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()),
             ),
           ),
           const Divider(),
-          _SectionHeader('Appearance'),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Theme',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  key: const ValueKey('settings_theme_selector'),
-                  segments: const [
-                    ButtonSegment<String>(value: 'system', label: Text('System')),
-                    ButtonSegment<String>(value: 'light', label: Text('Light')),
-                    ButtonSegment<String>(value: 'dark', label: Text('Dark')),
-                  ],
-                  selected: {themeMode},
-                  onSelectionChanged: (selected) {
-                    ref
-                        .read(databaseProvider)
-                        .appStateDao
-                        .setThemeMode(selected.first);
-                  },
-                ),
-              ],
-            ),
-          ),
-          SwitchListTile.adaptive(
-            key: const ValueKey('settings_balance_blur_switch'),
-            secondary: const Icon(Icons.visibility_off_outlined),
-            title: const Text('Blur balances'),
-            subtitle: const Text('Hide GH₵ amounts on Today and Activity'),
-            value: appState?.balanceBlur ?? false,
-            onChanged: (val) {
-              ref.read(databaseProvider).appStateDao.setBalanceBlur(val);
-            },
-          ),
-          const Divider(),
-          _SectionHeader('SMS Capture'),
+          const _SectionHeader('Capture & Display'),
           ListTile(
             key: const ValueKey('settings_capture_status_tile'),
             leading: Icon(
@@ -330,8 +495,16 @@ class SettingsScreen extends ConsumerWidget {
             enabled: !scanState.isScanning,
             onTap: () => _onRescanInbox(context, ref),
           ),
+          ListTile(
+            key: const ValueKey('settings_theme_tile'),
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('Theme'),
+            subtitle: Text(_themeLabel(themeMode)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showThemePickerSheet(context, ref, themeMode),
+          ),
           const Divider(),
-          _SectionHeader('Privacy & Data'),
+          const _SectionHeader('Privacy & Security'),
           SwitchListTile.adaptive(
             key: const ValueKey('settings_app_lock_switch'),
             secondary: const Icon(Icons.fingerprint),
@@ -340,35 +513,45 @@ class SettingsScreen extends ConsumerWidget {
             value: appState?.appLockEnabled ?? false,
             onChanged: (val) => _onToggleAppLock(context, ref, val),
           ),
-          ListTile(
-            key: const ValueKey('settings_export_csv_tile'),
-            leading: const Icon(Icons.table_chart_outlined),
-            title: const Text('Export ledger (CSV)'),
-            subtitle: const Text('Share a spreadsheet backup of your ledger'),
-            onTap: () => _onExport(context, ref, 'csv'),
-          ),
-          ListTile(
-            key: const ValueKey('settings_export_json_tile'),
-            leading: const Icon(Icons.data_object),
-            title: const Text('Export ledger (JSON)'),
-            subtitle: const Text('Share full structured ledger backup'),
-            onTap: () => _onExport(context, ref, 'json'),
+          SwitchListTile.adaptive(
+            key: const ValueKey('settings_balance_blur_switch'),
+            secondary: const Icon(Icons.visibility_off_outlined),
+            title: const Text('Blur balances'),
+            subtitle: const Text('Hide GH₵ amounts on Today and Activity'),
+            value: appState?.balanceBlur ?? false,
+            onChanged: (val) {
+              ref.read(databaseProvider).appStateDao.setBalanceBlur(val);
+            },
           ),
           ListTile(
             key: const ValueKey('settings_privacy_tile'),
             leading: const Icon(Icons.lock_outline),
-            title: const Text('Privacy'),
+            title: const Text('How Wally protects your data'),
             subtitle: const Text('What Wally reads and stores on your phone'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const PrivacyScreen(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
             ),
           ),
+          const Divider(),
+          const _SectionHeader('Your Data'),
+          ListTile(
+            key: const ValueKey('settings_export_tile'),
+            leading: const Icon(Icons.ios_share_outlined),
+            title: const Text('Export ledger'),
+            subtitle: const Text('Share a CSV or JSON backup'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showExportSheet(context, ref),
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
           ListTile(
             key: const ValueKey('settings_delete_all_tile'),
-            leading: Icon(Icons.delete_forever_outlined, color: semantic.negative),
+            leading: Icon(
+              Icons.delete_forever_outlined,
+              color: semantic.negative,
+            ),
             title: Text(
               'Delete all data',
               style: TextStyle(color: semantic.negative),
@@ -378,7 +561,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           if (_showDebugTools) ...[
             const Divider(),
-            _SectionHeader('Developer'),
+            const _SectionHeader('Developer'),
             ListTile(
               key: const ValueKey('settings_debug_paste_tile'),
               leading: const Icon(Icons.bug_report_outlined),
@@ -392,6 +575,8 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 }
+
+enum _DeleteDialogAction { cancel, exportBackup, confirmDelete }
 
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader(this.title);
