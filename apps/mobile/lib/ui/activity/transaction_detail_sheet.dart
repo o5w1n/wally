@@ -19,6 +19,7 @@ Future<void> showTransactionDetailSheet(
   required TransactionWithCategory item,
 }) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -169,6 +170,7 @@ class _TransactionDetailSheetBodyState
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.maybeOf(widget.parentContext);
     final chosen = await showModalBottomSheet<Category>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

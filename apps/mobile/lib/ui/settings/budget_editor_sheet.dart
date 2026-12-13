@@ -10,6 +10,7 @@ import '../theme/wally_theme.dart';
 /// Opens the Budget & Cycle editor modal bottom sheet (FR-15, CUS-3).
 Future<void> showBudgetEditorSheet(BuildContext context) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

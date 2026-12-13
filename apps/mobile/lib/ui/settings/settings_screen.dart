@@ -242,6 +242,7 @@ class SettingsScreen extends ConsumerWidget {
     String currentMode,
   ) {
     return showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -340,6 +341,7 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _showExportSheet(BuildContext parentContext, WidgetRef ref) {
     return showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: parentContext,
       isScrollControlled: true,
       useSafeArea: true,

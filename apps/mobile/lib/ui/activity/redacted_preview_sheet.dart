@@ -14,6 +14,7 @@ Future<void> showRedactedPreviewSheet(
   required RawMessage raw,
 }) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

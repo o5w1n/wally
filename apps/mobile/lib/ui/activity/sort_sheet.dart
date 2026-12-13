@@ -26,6 +26,7 @@ Future<void> showSortSheet(
   var snackBarShown = false;
 
   await showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

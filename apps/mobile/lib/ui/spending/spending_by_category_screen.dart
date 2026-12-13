@@ -87,78 +87,94 @@ class _SpendingByCategoryScreenState
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Categorized spend',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: semantic.mutedText,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Categorised spending',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: semantic.mutedText,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        WallyMoneyText(
+                          summary.totalCategorizedSpendPesewas,
+                          blurred: blur,
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            fontSize: 34,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Cash Withdrawn, Fees and Transfers are not split by '
+                          'category, so this can be lower than Outflow on Today.',
+                          key: const ValueKey('spending_exclusions_note'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: semantic.mutedText,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  WallyMoneyText(
-                    summary.totalCategorizedSpendPesewas,
-                    blurred: blur,
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontSize: 34,
-                      height: 1.15,
-                      fontWeight: FontWeight.w700,
-                      color: colors.onSurface,
+                ),
+                const Divider(height: 1),
+                if (rowsAsync.hasError)
+                  _SpendingMessage(
+                    'Could not load spending for this cycle.',
+                    color: colors.onSurface,
+                  )
+                else if (summary.items.isEmpty)
+                  _SpendingMessage(
+                    'No categorised spending in this cycle yet. '
+                    'Sorted sends and quick-logged spending show up here.',
+                    color: semantic.mutedText,
+                  )
+                else
+                  for (final (index, item) in summary.items.indexed) ...[
+                    if (index > 0)
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                    _CategorySpendRow(
+                      item: item,
+                      totalPesewas: summary.totalCategorizedSpendPesewas,
+                      blur: blur,
+                      onTap: () => context.go(
+                        '/activity?tab=all&category=${Uri.encodeQueryComponent(item.category.id)}',
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+              ],
             ),
           ),
-          const Divider(height: 1),
-          Expanded(
-            child: rowsAsync.hasError
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'Could not load spending for this cycle.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                    ),
-                  )
-                : summary.items.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'No categorized spending in this cycle.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: semantic.mutedText,
-                        ),
-                      ),
-                    ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    itemCount: summary.items.length,
-                    separatorBuilder: (_, _) =>
-                        const Divider(height: 1, indent: 16, endIndent: 16),
-                    itemBuilder: (context, index) {
-                      final item = summary.items[index];
-                      return _CategorySpendRow(
-                        item: item,
-                        totalPesewas: summary.totalCategorizedSpendPesewas,
-                        blur: blur,
-                        onTap: () => context.go(
-                          '/activity?tab=all&category=${Uri.encodeQueryComponent(item.category.id)}',
-                        ),
-                      );
-                    },
-                  ),
-          ),
         ],
+      ),
+    );
+  }
+}
+
+class _SpendingMessage extends StatelessWidget {
+  const _SpendingMessage(this.text, {required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: color),
       ),
     );
   }

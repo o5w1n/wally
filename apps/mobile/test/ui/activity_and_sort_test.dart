@@ -168,6 +168,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('txn_row_u1')));
       await tester.pumpAndSettle();
 
+      // The sheet opens on the root navigator, above the bottom bar.
+      expect(find.byType(NavigationBar).hitTestable(), findsNothing);
+
       final sortCatFinder = find.byKey(
         const ValueKey('sort_category_food_market'),
       );

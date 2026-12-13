@@ -589,6 +589,7 @@ class _AllTransactionsTab extends ConsumerWidget {
 
   Future<void> _openFilterSheet(BuildContext context) async {
     final result = await showModalBottomSheet<(_DirectionFilter, String?)>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

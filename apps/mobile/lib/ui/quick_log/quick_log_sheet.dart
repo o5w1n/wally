@@ -15,6 +15,7 @@ import 'amount_input_formatter.dart';
 /// Opens the text-first Quick-log & Manual entry bottom sheet (FR-13, FR-14, ERR-1..5).
 Future<void> showQuickLogSheet(BuildContext context) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -130,6 +131,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
         .toList();
     if (selectable.isEmpty) return null;
     return showModalBottomSheet<Category>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

@@ -28,6 +28,7 @@ class CategoriesScreen extends ConsumerWidget {
     Category? existing,
   }) async {
     await showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

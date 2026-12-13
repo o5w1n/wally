@@ -230,7 +230,7 @@ final onboardingReferenceOutflowProvider = Provider<OnboardingOutflowSnapshot?>(
     if (prevOutflow > 0) {
       return OnboardingOutflowSnapshot(
         outflowPesewas: prevOutflow,
-        periodLabel: 'Last month on MoMo',
+        periodLabel: 'MoMo outflow last month',
         anchorPrefix: "Last month's MoMo outflow",
       );
     }
@@ -250,7 +250,7 @@ final onboardingReferenceOutflowProvider = Provider<OnboardingOutflowSnapshot?>(
     if (curOutflow > 0) {
       return OnboardingOutflowSnapshot(
         outflowPesewas: curOutflow,
-        periodLabel: 'This month on MoMo',
+        periodLabel: 'MoMo outflow this month',
         anchorPrefix: "This month's MoMo outflow",
       );
     }
@@ -262,7 +262,7 @@ final onboardingReferenceOutflowProvider = Provider<OnboardingOutflowSnapshot?>(
     if (totalOutflow > 0) {
       return OnboardingOutflowSnapshot(
         outflowPesewas: totalOutflow,
-        periodLabel: 'MoMo outflow found',
+        periodLabel: 'MoMo outflow so far',
         anchorPrefix: 'Scanned MoMo outflow',
       );
     }

@@ -575,7 +575,7 @@ void main() {
           find.byKey(const ValueKey('first_scan_payoff_block')),
           findsOneWidget,
         );
-        expect(find.text('Last month on MoMo'), findsOneWidget);
+        expect(find.text('MoMo outflow last month'), findsOneWidget);
         expect(find.text('GH₵40'), findsOneWidget);
         expect(
           find.text('Found 1 transactions and 0 unrecognised messages'),
