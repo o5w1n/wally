@@ -5,9 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/tables.dart';
 import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
+import '../theme/wally_theme.dart';
 import 'restricted_settings_card.dart';
 
-/// Full-screen prominent disclosure shown immediately before requesting SMS access (ONB-1, FR-01).
+/// Full-screen prominent disclosure shown immediately before requesting SMS access (ONB-1, O1, O4).
 class DisclosureScreen extends ConsumerStatefulWidget {
   const DisclosureScreen({super.key});
 
@@ -76,65 +77,86 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
     final isDenied = appState?.smsPermissionState == SmsPermissionState.denied;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final semantic = WallyTheme.semanticOf(context);
+
+    if (isRestricted) {
+      return Scaffold(
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: const RestrictedSettingsCard(),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: isRestricted
-                  ? const RestrictedSettingsCard()
-                  : Column(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: CircleAvatar(
-                            radius: 24,
-                            backgroundColor: colors.primaryContainer,
-                            child: Icon(
-                              Icons.sms_outlined,
-                              color: colors.onPrimaryContainer,
-                              size: 24,
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 18,
+                              backgroundColor: colors.primaryContainer,
+                              child: Icon(
+                                Icons.sms_outlined,
+                                color: colors.onPrimaryContainer,
+                                size: 18,
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Wally',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 20),
                         Text(
                           'Let Wally read your MTN MoMo messages',
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Wally builds your spending history directly from your MoMo alerts.',
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                        const SizedBox(height: 24),
+                        _DisclosurePoint(
+                          icon: Icons.check_circle_outline,
+                          iconColor: semantic.positive,
+                          text: 'Reads only MTN MoMo alerts (MobileMoney)',
                         ),
-                        const SizedBox(height: 18),
-                        const _DisclosurePoint(
-                          icon: Icons.filter_alt_outlined,
-                          text:
-                              'Wally reads only MoMo messages from MTN\'s MoMo sender (MobileMoney).',
-                        ),
-                        const SizedBox(height: 12),
-                        const _DisclosurePoint(
+                        const SizedBox(height: 16),
+                        _DisclosurePoint(
                           icon: Icons.visibility_off_outlined,
-                          text:
-                              'Wally never reads personal messages, chats, or OTP codes.',
+                          iconColor: semantic.mutedText,
+                          text: 'Wally never reads personal messages or OTP codes',
                         ),
-                        const SizedBox(height: 12),
-                        const _DisclosurePoint(
+                        const SizedBox(height: 16),
+                        _DisclosurePoint(
                           icon: Icons.phonelink_lock_outlined,
-                          text:
-                              'Nothing ever leaves your phone. Everything stays offline on your device.',
+                          iconColor: colors.primary,
+                          text: 'Nothing leaves your phone — 100% offline',
                         ),
                         if (isDenied) ...[
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 20),
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
@@ -147,26 +169,34 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 24),
-                        FilledButton(
-                          onPressed: _submitting ? null : _onAllowPressed,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
-                          ),
-                          child: const Text(
-                            'Allow Wally to read MoMo messages',
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: _submitting ? null : _onNotNowPressed,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
-                          ),
-                          child: const Text('Not now'),
-                        ),
                       ],
                     ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FilledButton(
+                        onPressed: _submitting ? null : _onAllowPressed,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        child: const Text('Allow Wally to read MoMo messages'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _submitting ? null : _onNotNowPressed,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        child: const Text('Not now'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -178,10 +208,12 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
 class _DisclosurePoint extends StatelessWidget {
   const _DisclosurePoint({
     required this.icon,
+    required this.iconColor,
     required this.text,
   });
 
   final IconData icon;
+  final Color iconColor;
   final String text;
 
   @override
@@ -192,15 +224,10 @@ class _DisclosurePoint extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, color: theme.colorScheme.primary, size: 22),
+          child: Icon(icon, color: iconColor, size: 22),
         ),
         const SizedBox(width: 14),
-        Expanded(
-          child: Text(
-            text,
-            style: theme.textTheme.bodyLarge,
-          ),
-        ),
+        Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
       ],
     );
   }

@@ -28,9 +28,11 @@ class CategoriesScreen extends ConsumerWidget {
     Category? existing,
   }) async {
     await showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
       builder: (_) => _CategoryEditorSheet(
         existing: existing,
         isSystemProtected:
@@ -43,7 +45,7 @@ class CategoriesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final categories =
         ref.watch(activeCategoriesStreamProvider).asData?.value ??
-            const <Category>[];
+        const <Category>[];
     final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
 
@@ -79,7 +81,9 @@ class CategoriesScreen extends ConsumerWidget {
             ),
             title: Text(cat.name),
             subtitle: Text(
-              cat.excludeFromTotals ? 'Excluded from totals' : 'Counted in totals',
+              cat.excludeFromTotals
+                  ? 'Excluded from totals'
+                  : 'Counted in totals',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: semantic.mutedText,
               ),
@@ -94,10 +98,7 @@ class CategoriesScreen extends ConsumerWidget {
 }
 
 class _CategoryEditorSheet extends ConsumerStatefulWidget {
-  const _CategoryEditorSheet({
-    this.existing,
-    required this.isSystemProtected,
-  });
+  const _CategoryEditorSheet({this.existing, required this.isSystemProtected});
 
   final Category? existing;
   final bool isSystemProtected;
@@ -162,7 +163,9 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
-    return cleaned.isEmpty ? 'custom_${DateTime.now().millisecondsSinceEpoch}' : cleaned;
+    return cleaned.isEmpty
+        ? 'custom_${DateTime.now().millisecondsSinceEpoch}'
+        : cleaned;
   }
 
   Future<void> _save() async {
@@ -210,10 +213,10 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
     setState(() => _saving = true);
     try {
       final now = ref.read(clockProvider)().millisecondsSinceEpoch;
-      await ref.read(databaseProvider).categoryDao.softDeleteCategory(
-            existing.id,
-            now,
-          );
+      await ref
+          .read(databaseProvider)
+          .categoryDao
+          .softDeleteCategory(existing.id, now);
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -243,9 +246,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: const Text('Cancel'),
                 ),
                 const Spacer(),

@@ -17,26 +17,27 @@ Future<void> showSortSheet(
   required Transaction txn,
 }) async {
   final parentMessenger = ScaffoldMessenger.maybeOf(context);
-  final sortService =
-      ProviderScope.containerOf(context, listen: false).read(sortServiceProvider);
+  final sortService = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(sortServiceProvider);
   SortUndoToken? pendingSingleSortToken;
   String? pendingCategoryName;
   var snackBarShown = false;
 
   await showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (sheetContext) => _SortSheetBody(
       txn: txn,
       onSingleSorted: (token, categoryName) {
         pendingSingleSortToken = token;
         pendingCategoryName = categoryName;
       },
-      onComplete: ({
-        required SortUndoToken token,
-        required String message,
-      }) {
+      onComplete: ({required SortUndoToken token, required String message}) {
         snackBarShown = true;
         Navigator.of(sheetContext).pop();
         showWallyUndoSnackBarWithMessenger(
@@ -71,7 +72,7 @@ class _SortSheetBody extends ConsumerStatefulWidget {
   final Transaction txn;
   final void Function(SortUndoToken token, String categoryName) onSingleSorted;
   final void Function({required SortUndoToken token, required String message})
-      onComplete;
+  onComplete;
 
   @override
   ConsumerState<_SortSheetBody> createState() => _SortSheetBodyState();
@@ -123,10 +124,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
       if (!mounted) return;
 
       if (!_hasCounterparty) {
-        widget.onComplete(
-          token: token,
-          message: 'Sorted as ${cat.name}',
-        );
+        widget.onComplete(token: token, message: 'Sorted as ${cat.name}');
         return;
       }
 
@@ -157,12 +155,13 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
     });
     try {
       HapticFeedback.selectionClick();
-      final combinedToken =
-          await ref.read(sortServiceProvider).saveRuleAfterSort(
-                baseToken: token,
-                txnId: widget.txn.id,
-                categoryId: cat.id,
-              );
+      final combinedToken = await ref
+          .read(sortServiceProvider)
+          .saveRuleAfterSort(
+            baseToken: token,
+            txnId: widget.txn.id,
+            categoryId: cat.id,
+          );
       if (!mounted) return;
       final totalChanged = combinedToken.snapshots.length;
       final batchCount = totalChanged - 1;
@@ -183,10 +182,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
     final token = _initialToken;
     final cat = _chosenCategory;
     if (token == null || cat == null) return;
-    widget.onComplete(
-      token: token,
-      message: 'Sorted as ${cat.name}',
-    );
+    widget.onComplete(token: token, message: 'Sorted as ${cat.name}');
   }
 
   @override
@@ -229,9 +225,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: const Text('Cancel'),
                 ),
                 Expanded(
@@ -265,8 +259,8 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                           widget.txn.counterpartyName?.trim().isNotEmpty == true
                               ? widget.txn.counterpartyName!
                               : (widget.txn.reference?.trim().isNotEmpty == true
-                                  ? widget.txn.reference!
-                                  : 'MoMo send'),
+                                    ? widget.txn.reference!
+                                    : 'MoMo send'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -371,8 +365,8 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                   key: ValueKey('sort_category_${cat.slug}'),
                   minVerticalPadding: 10,
                   leading: CircleAvatar(
-                    backgroundColor:
-                        parseHexColor(cat.colorHex).withValues(alpha: 0.14),
+                    backgroundColor: parseHexColor(cat.colorHex)
+                        .withValues(alpha: 0.14),
                     child: Icon(
                       categoryIconData(cat.icon),
                       color: categoryIconColor(

@@ -14,13 +14,17 @@ import 'package:wally_parser/wally_parser.dart';
 class _FakeSmsBridge implements SmsBridge {
   bool permissionGranted = true;
   String? initialSortTxnId;
+  int requestPermissionCalls = 0;
 
   @override
   Future<bool> checkPermission() async => permissionGranted;
 
   @override
-  Future<PermissionRequestOutcome> requestPermission() async =>
-      PermissionRequestOutcome.granted;
+  Future<PermissionRequestOutcome> requestPermission() async {
+    requestPermissionCalls++;
+    permissionGranted = true;
+    return PermissionRequestOutcome.granted;
+  }
 
   @override
   Future<bool> openAppSettings() async => true;
@@ -29,8 +33,7 @@ class _FakeSmsBridge implements SmsBridge {
   Future<int> openInboxCursor({
     required List<String> senders,
     int? sinceUtcMs,
-  }) async =>
-      0;
+  }) async => 0;
 
   @override
   Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
@@ -151,6 +154,13 @@ void main() {
         find.byKey(const ValueKey('today_summary_hero_card')),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('today_momo_balance_card')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('today_cycle_strip')), findsOneWidget);
+      expect(find.byKey(const ValueKey('today_cash_pool_row')), findsNothing);
+      expect(find.text('Fees'), findsOneWidget);
       expect(find.byKey(const ValueKey('today_to_sort_badge')), findsNothing);
       expect(
         find.byKey(const ValueKey('today_unrecognised_badge')),
@@ -175,8 +185,11 @@ void main() {
         find.byKey(const ValueKey('today_safe_to_spend_card')),
         findsOneWidget,
       );
+      expect(find.byKey(const ValueKey('today_cycle_strip')), findsOneWidget);
       expect(find.text('GH₵100'), findsOneWidget);
       expect(find.text('10 days left'), findsOneWidget);
+      expect(find.text('GH₵2,500.00'), findsOneWidget);
+      expect(find.textContaining('as of today at 09:00'), findsOneWidget);
 
       // Toggle balance blur -> masks amounts.
       await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
@@ -221,8 +234,10 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Over budget by GH₵30.75 · GH₵0.75 in fees this cycle'),
-          findsOneWidget);
+      expect(
+        find.text('Over budget by GH₵30.75 · GH₵0.75 in fees this cycle'),
+        findsOneWidget,
+      );
       expect(find.text('1 To Sort'), findsOneWidget);
 
       // Tapping "+" opens Quick-log without switching active tab.
@@ -235,6 +250,56 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Today shows Cash on hand row when cash pool > 0 and compact capture-off bar when denied',
+    (tester) async {
+      bridge.permissionGranted = false;
+      await db.appStateDao.setSmsPermissionState(SmsPermissionState.denied);
+      await db.budgetPlanDao.updatePlan(budgetPesewas: 150000);
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-cash-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|cash1',
+          type: const Value(TransactionType.cashOut),
+          direction: Direction.outflow,
+          amountPesewas: 20000,
+          feePesewas: const Value(200),
+          balanceAfterPesewas: const Value(85000),
+          counterpartyName: const Value('AGENT KOJO'),
+          occurredAt: DateTime.utc(2026, 12, 22, 8, 0).millisecondsSinceEpoch,
+          categoryId: DefaultCategoryIds.cash,
+          source: TxnSource.smsBackfill,
+          createdAt: DateTime.utc(2026, 12, 22, 8, 0).millisecondsSinceEpoch,
+          updatedAt: DateTime.utc(2026, 12, 22, 8, 0).millisecondsSinceEpoch,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      expect(
+        find.byKey(const ValueKey('today_permission_banner')),
+        findsOneWidget,
+      );
+      expect(find.text('MoMo capture is off · Turn on'), findsOneWidget);
+      expect(find.byKey(const ValueKey('today_cash_pool_row')), findsOneWidget);
+      expect(find.text('Cash on hand'), findsOneWidget);
+      expect(find.text('GH₵200.00'), findsWidgets);
+
+      await tester.tap(find.byKey(const ValueKey('today_permission_banner')));
+      await tester.pumpAndSettle();
+
+      expect(bridge.requestPermissionCalls, 1);
+      expect(
+        find.byKey(const ValueKey('today_permission_banner')),
+        findsNothing,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

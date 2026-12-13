@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db/tables.dart';
@@ -70,16 +71,30 @@ final currentCycleRangeProvider = Provider<AccraCycleRange>((ref) {
 /// Active transactions within the current budget cycle.
 final currentCycleTransactionsProvider =
     StreamProvider<List<TransactionWithCategory>>((ref) {
-  final cycle = ref.watch(currentCycleRangeProvider);
-  return ref
-      .watch(databaseProvider)
-      .transactionDao
-      .watchActiveInRange(cycle.range.startUtcMs, cycle.range.endUtcMs);
-});
+      final cycle = ref.watch(currentCycleRangeProvider);
+      return ref
+          .watch(databaseProvider)
+          .transactionDao
+          .watchActiveInRange(cycle.range.startUtcMs, cycle.range.endUtcMs);
+    });
+
+/// Active transactions for a cycle offset (`0` = current, `-1` = previous).
+final cycleTransactionsByOffsetProvider =
+    StreamProvider.family<List<TransactionWithCategory>, int>((ref, offset) {
+      final plan = ref.watch(budgetPlanStreamProvider).asData?.value;
+      final startDay = plan?.cycleStartDay ?? 1;
+      final nowUtc = ref.watch(clockProvider)();
+      final cycle = AccraCycle.forOffset(nowUtc, startDay, offset);
+      return ref
+          .watch(databaseProvider)
+          .transactionDao
+          .watchActiveInRange(cycle.range.startUtcMs, cycle.range.endUtcMs);
+    });
 
 /// Exact integer-pesewa totals for the current budget cycle.
 final currentCycleTotalsProvider = Provider<PeriodTotals>((ref) {
-  final rows = ref.watch(currentCycleTransactionsProvider).asData?.value ??
+  final rows =
+      ref.watch(currentCycleTransactionsProvider).asData?.value ??
       const <TransactionWithCategory>[];
   final cashPool = ref.watch(cashPoolRemainingProvider).asData?.value ?? 0;
   return LedgerTotals.computeFromRows(rows, cashPoolRemaining: cashPool);
@@ -108,7 +123,10 @@ final safeToSpendProvider = Provider<AsyncValue<SafeToSpendSnapshot>>((ref) {
     return const AsyncValue.loading();
   }
 
-  final totals = LedgerTotals.computeFromRows(rows, cashPoolRemaining: cashPool);
+  final totals = LedgerTotals.computeFromRows(
+    rows,
+    cashPoolRemaining: cashPool,
+  );
   final nowUtc = ref.watch(clockProvider)();
   return AsyncValue.data(
     SafeToSpend.compute(plan: plan, nowUtc: nowUtc, totals: totals),
@@ -122,13 +140,14 @@ final sortServiceProvider = Provider<SortService>((ref) {
   );
 });
 
-final transactionMutationServiceProvider =
-    Provider<TransactionMutationService>((ref) {
-  return TransactionMutationService(
-    ref.watch(databaseProvider),
-    nowUtcMs: () => ref.read(clockProvider)().millisecondsSinceEpoch,
-  );
-});
+final transactionMutationServiceProvider = Provider<TransactionMutationService>(
+  (ref) {
+    return TransactionMutationService(
+      ref.watch(databaseProvider),
+      nowUtcMs: () => ref.read(clockProvider)().millisecondsSinceEpoch,
+    );
+  },
+);
 
 final ledgerExportServiceProvider = Provider<LedgerExportService>((ref) {
   return LedgerExportService(
@@ -153,8 +172,8 @@ class QuickLogDraftSessionNotifier extends Notifier<String> {
 
 final quickLogDraftSessionProvider =
     NotifierProvider<QuickLogDraftSessionNotifier, String>(
-  QuickLogDraftSessionNotifier.new,
-);
+      QuickLogDraftSessionNotifier.new,
+    );
 
 /// Holds a transaction ID received from tapping a To Sort notification until handled.
 class PendingNotificationSortNotifier extends Notifier<String?> {
@@ -172,5 +191,82 @@ class PendingNotificationSortNotifier extends Notifier<String?> {
 
 final pendingNotificationSortTxnIdProvider =
     NotifierProvider<PendingNotificationSortNotifier, String?>(
-  PendingNotificationSortNotifier.new,
+      PendingNotificationSortNotifier.new,
+    );
+
+/// Computed MoMo outflow reference used for First Scan payoff and Budget anchor (O2, O3).
+@immutable
+class OnboardingOutflowSnapshot {
+  const OnboardingOutflowSnapshot({
+    required this.outflowPesewas,
+    required this.periodLabel,
+    required this.anchorPrefix,
+  });
+
+  final int outflowPesewas;
+  final String periodLabel;
+  final String anchorPrefix;
+}
+
+/// Computes a real MoMo outflow payoff from scanned transactions (exact int pesewas).
+final onboardingReferenceOutflowProvider = Provider<OnboardingOutflowSnapshot?>(
+  (ref) {
+    final rows = ref.watch(transactionsStreamProvider).asData?.value;
+    if (rows == null || rows.isEmpty) return null;
+
+    final nowUtc = ref.watch(clockProvider)();
+    final prevCycle = AccraCycle.forOffset(nowUtc, 1, -1).range;
+    final prevRows = rows
+        .where(
+          (r) =>
+              r.transaction.occurredAt >= prevCycle.startUtcMs &&
+              r.transaction.occurredAt < prevCycle.endUtcMs,
+        )
+        .toList();
+    final prevOutflow = LedgerTotals.computeFromRows(
+      prevRows,
+      cashPoolRemaining: 0,
+    ).totalOutflow;
+    if (prevOutflow > 0) {
+      return OnboardingOutflowSnapshot(
+        outflowPesewas: prevOutflow,
+        periodLabel: 'MoMo outflow last month',
+        anchorPrefix: "Last month's MoMo outflow",
+      );
+    }
+
+    final curCycle = AccraCycle.forOffset(nowUtc, 1, 0).range;
+    final curRows = rows
+        .where(
+          (r) =>
+              r.transaction.occurredAt >= curCycle.startUtcMs &&
+              r.transaction.occurredAt < curCycle.endUtcMs,
+        )
+        .toList();
+    final curOutflow = LedgerTotals.computeFromRows(
+      curRows,
+      cashPoolRemaining: 0,
+    ).totalOutflow;
+    if (curOutflow > 0) {
+      return OnboardingOutflowSnapshot(
+        outflowPesewas: curOutflow,
+        periodLabel: 'MoMo outflow this month',
+        anchorPrefix: "This month's MoMo outflow",
+      );
+    }
+
+    final totalOutflow = LedgerTotals.computeFromRows(
+      rows,
+      cashPoolRemaining: 0,
+    ).totalOutflow;
+    if (totalOutflow > 0) {
+      return OnboardingOutflowSnapshot(
+        outflowPesewas: totalOutflow,
+        periodLabel: 'MoMo outflow so far',
+        anchorPrefix: 'Scanned MoMo outflow',
+      );
+    }
+
+    return null;
+  },
 );

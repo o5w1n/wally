@@ -91,20 +91,38 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
     if (other is! WallySemanticColors) return this;
     return WallySemanticColors(
       positive: Color.lerp(positive, other.positive, t)!,
-      positiveContainer:
-          Color.lerp(positiveContainer, other.positiveContainer, t)!,
-      onPositiveContainer:
-          Color.lerp(onPositiveContainer, other.onPositiveContainer, t)!,
+      positiveContainer: Color.lerp(
+        positiveContainer,
+        other.positiveContainer,
+        t,
+      )!,
+      onPositiveContainer: Color.lerp(
+        onPositiveContainer,
+        other.onPositiveContainer,
+        t,
+      )!,
       negative: Color.lerp(negative, other.negative, t)!,
-      negativeContainer:
-          Color.lerp(negativeContainer, other.negativeContainer, t)!,
-      onNegativeContainer:
-          Color.lerp(onNegativeContainer, other.onNegativeContainer, t)!,
+      negativeContainer: Color.lerp(
+        negativeContainer,
+        other.negativeContainer,
+        t,
+      )!,
+      onNegativeContainer: Color.lerp(
+        onNegativeContainer,
+        other.onNegativeContainer,
+        t,
+      )!,
       warning: Color.lerp(warning, other.warning, t)!,
-      warningContainer:
-          Color.lerp(warningContainer, other.warningContainer, t)!,
-      onWarningContainer:
-          Color.lerp(onWarningContainer, other.onWarningContainer, t)!,
+      warningContainer: Color.lerp(
+        warningContainer,
+        other.warningContainer,
+        t,
+      )!,
+      onWarningContainer: Color.lerp(
+        onWarningContainer,
+        other.onWarningContainer,
+        t,
+      )!,
       mutedText: Color.lerp(mutedText, other.mutedText, t)!,
     );
   }
@@ -240,6 +258,27 @@ class WallyMoneyText extends StatelessWidget {
   }
 }
 
+/// Measured motion constants from the UX design brief (§5, A11Y-4).
+abstract final class WallyMotion {
+  static const Duration heroTick = Duration(milliseconds: 150);
+  static const Duration sheetTransition = Duration(milliseconds: 220);
+  static const Duration sheetReverseTransition = Duration(milliseconds: 180);
+  static const Duration undoWindow = Duration(seconds: 5);
+  static const Curve easeOut = Curves.easeOutCubic;
+
+  static AnimationStyle sheetAnimationStyleOf(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return AnimationStyle.noAnimation;
+    }
+    return const AnimationStyle(
+      duration: sheetTransition,
+      reverseDuration: sheetReverseTransition,
+      curve: easeOut,
+      reverseCurve: easeOut,
+    );
+  }
+}
+
 /// Displays a 5-second Undo SnackBar and surfaces stale-undo notice if changed (REV-1, REV-2).
 void showWallyUndoSnackBar(
   BuildContext context, {
@@ -263,8 +302,11 @@ void showWallyUndoSnackBarWithMessenger(
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
-      duration: const Duration(seconds: 5),
-      content: Text(message),
+      duration: WallyMotion.undoWindow,
+      content: _WallyUndoSnackBarContent(
+        message: message,
+        duration: WallyMotion.undoWindow,
+      ),
       action: SnackBarAction(
         label: 'Undo',
         onPressed: () async {
@@ -281,6 +323,86 @@ void showWallyUndoSnackBarWithMessenger(
       ),
     ),
   );
+}
+
+class _WallyUndoSnackBarContent extends StatefulWidget {
+  const _WallyUndoSnackBarContent({
+    required this.message,
+    required this.duration,
+  });
+
+  final String message;
+  final Duration duration;
+
+  @override
+  State<_WallyUndoSnackBarContent> createState() =>
+      _WallyUndoSnackBarContentState();
+}
+
+class _WallyUndoSnackBarContentState extends State<_WallyUndoSnackBarContent>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion) {
+      _controller.stop();
+      _controller.value = 1.0;
+    } else if (!_started) {
+      _started = true;
+      _controller.reverse(from: 1.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(widget.message),
+        const SizedBox(height: 8),
+        ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: SizedBox(
+              key: const ValueKey('wally_undo_countdown_bar'),
+              height: 3,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (_, _) => LinearProgressIndicator(
+                  value: reduceMotion ? 1.0 : _controller.value,
+                  backgroundColor: colors.onInverseSurface.withValues(
+                    alpha: 0.2,
+                  ),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    colors.inversePrimary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 Color parseHexColor(String hex, {Color fallback = const Color(0xFF64748B)}) {

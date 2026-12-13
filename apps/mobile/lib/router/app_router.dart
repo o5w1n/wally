@@ -13,6 +13,7 @@ import '../ui/onboarding/first_scan_screen.dart';
 import '../ui/onboarding/onboarding_budget_screen.dart';
 import '../ui/settings/settings_screen.dart';
 import '../ui/shell/wally_shell_scaffold.dart';
+import '../ui/spending/spending_by_category_screen.dart';
 import '../ui/today/today_screen.dart';
 
 /// Builder signature for the `/ledger` destination when overridden in legacy M2 tests.
@@ -89,15 +90,9 @@ GoRouter createWallyRouter({
         builder: (context, state) => const OnboardingBudgetScreen(),
       ),
       if (ledgerBuilder != null)
-        GoRoute(
-          path: '/ledger',
-          builder: ledgerBuilder,
-        )
+        GoRoute(path: '/ledger', builder: ledgerBuilder)
       else
-        GoRoute(
-          path: '/ledger',
-          redirect: (_, _) => '/today',
-        ),
+        GoRoute(path: '/ledger', redirect: (_, _) => '/today'),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return WallyShellScaffold(navigationShell: navigationShell);
@@ -117,7 +112,11 @@ GoRouter createWallyRouter({
                 path: '/activity',
                 builder: (context, state) {
                   final tab = state.uri.queryParameters['tab'] ?? 'all';
-                  return ActivityScreen(initialTab: tab);
+                  final categoryId = state.uri.queryParameters['category'];
+                  return ActivityScreen(
+                    initialTab: tab,
+                    initialCategoryId: categoryId,
+                  );
                 },
               ),
             ],
@@ -126,13 +125,16 @@ GoRouter createWallyRouter({
             routes: [
               GoRoute(
                 path: '/settings',
-                builder: (context, state) => SettingsScreen(
-                  showDebugToolsOverride: enableDebugRoutes,
-                ),
+                builder: (context, state) =>
+                    SettingsScreen(showDebugToolsOverride: enableDebugRoutes),
               ),
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/spending',
+        builder: (context, state) => const SpendingByCategoryScreen(),
       ),
       if (debugRoutesEnabled)
         GoRoute(

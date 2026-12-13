@@ -8,7 +8,7 @@ import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
 import '../theme/wally_theme.dart';
 
-/// Optional monthly budget setup at the end of onboarding (ONB-5).
+/// Optional single-question monthly budget setup at the end of onboarding (ONB-5, O3).
 class OnboardingBudgetScreen extends ConsumerStatefulWidget {
   const OnboardingBudgetScreen({super.key});
 
@@ -31,8 +31,7 @@ class _OnboardingBudgetScreenState
     if (existing != null) {
       _cycleStartDay = existing.cycleStartDay;
       if (existing.budgetPesewas != null) {
-        _amountController.text =
-            Money.formatPlain(existing.budgetPesewas!);
+        _amountController.text = Money.formatPlain(existing.budgetPesewas!);
       }
     }
   }
@@ -98,6 +97,7 @@ class _OnboardingBudgetScreenState
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = WallyTheme.semanticOf(context);
+    final refOutflow = ref.watch(onboardingReferenceOutflowProvider);
     final raw = _amountController.text.trim();
     final parsed = Money.tryParsePesewas(raw);
     final canSave = parsed != null && parsed > 0;
@@ -105,130 +105,172 @@ class _OnboardingBudgetScreenState
     return Scaffold(
       key: const ValueKey('onboarding_budget_screen'),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: CircleAvatar(
-                      radius: 28,
-                      backgroundColor: colors.primaryContainer,
-                      child: Icon(
-                        Icons.savings_outlined,
-                        color: colors.onPrimaryContainer,
-                        size: 28,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Set a monthly budget',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Wally uses one monthly budget to show your daily Safe-to-Spend. You can change or skip this anytime.',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: semantic.mutedText,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  TextField(
-                    key: const ValueKey('onboarding_budget_amount_field'),
-                    controller: _amountController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [AmountInputFormatter()],
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Monthly budget (GH₵)',
-                      prefixText: 'GH₵ ',
-                      hintText: '1500.00',
-                      border: const OutlineInputBorder(),
-                      errorText: _errorText,
-                    ),
-                    onChanged: (_) {
-                      setState(() {
-                        _errorText = null;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  DropdownButtonFormField<int>(
-                    key: const ValueKey('onboarding_cycle_day_field'),
-                    // Lets long labels ellipsize instead of overflowing (A11Y-5).
-                    isExpanded: true,
-                    initialValue: _cycleStartDay,
-                    decoration: const InputDecoration(
-                      labelText: 'Cycle start day',
-                      helperText: 'Day of month your budget resets (1–28)',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: List.generate(28, (i) => i + 1)
-                        .map(
-                          (day) => DropdownMenuItem<int>(
-                            value: day,
-                            child: Text(
-                              day == 1
-                                  ? '1st of every month'
-                                  : 'Day $day of every month',
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: CircleAvatar(
+                            radius: 28,
+                            backgroundColor: colors.primaryContainer,
+                            child: Icon(
+                              Icons.savings_outlined,
+                              color: colors.onPrimaryContainer,
+                              size: 28,
                             ),
                           ),
-                        )
-                        .toList(),
-                    onChanged: _saving
-                        ? null
-                        : (val) {
-                            if (val != null) {
-                              setState(() {
-                                _cycleStartDay = val;
-                              });
-                            }
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Set a monthly budget',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Wally uses one monthly budget to show your daily Safe-to-Spend. You can change or skip this anytime.',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: semantic.mutedText,
+                          ),
+                        ),
+                        if (refOutflow != null) ...[
+                          const SizedBox(height: 20),
+                          Text(
+                            '${refOutflow.anchorPrefix}: ${Money.formatGhs(refOutflow.outflowPesewas)}',
+                            semanticsLabel:
+                                '${refOutflow.anchorPrefix}: ${spokenCedis(refOutflow.outflowPesewas)}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: semantic.mutedText,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton(
+                              key: const ValueKey(
+                                'onboarding_use_reference_button',
+                              ),
+                              onPressed: _saving
+                                  ? null
+                                  : () {
+                                      setState(() {
+                                        _amountController.text =
+                                            Money.formatPlain(
+                                              refOutflow.outflowPesewas,
+                                            );
+                                        _errorText = null;
+                                      });
+                                    },
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                              ),
+                              child: Text(
+                                'Use ${Money.formatGhs(refOutflow.outflowPesewas, trimZeroDecimals: true)}',
+                                semanticsLabel:
+                                    'Use ${spokenCedis(refOutflow.outflowPesewas)}',
+                                style: const TextStyle(
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        TextField(
+                          key: const ValueKey('onboarding_budget_amount_field'),
+                          controller: _amountController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [AmountInputFormatter()],
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'Monthly budget (GH₵)',
+                            prefixText: 'GH₵ ',
+                            hintText: '1500.00',
+                            border: const OutlineInputBorder(),
+                            errorText: _errorText,
+                          ),
+                          onChanged: (_) {
+                            setState(() {
+                              _errorText = null;
+                            });
                           },
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Resets on the 1st of each month. You can change to a payday cycle in Settings.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: semantic.mutedText,
+                          ),
+                        ),
+                        if (!canSave && raw.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Enter an amount above GH₵0.00',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: semantic.mutedText,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                  if (!canSave && raw.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Enter an amount above GH₵0.00',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: semantic.mutedText,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FilledButton(
+                        key: const ValueKey('onboarding_save_budget_button'),
+                        onPressed: _saving || !canSave ? null : _saveAndFinish,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        child: Text(
+                          canSave
+                              ? 'Save ${Money.formatGhs(parsed)} budget'
+                              : 'Save budget',
+                          semanticsLabel: canSave
+                              ? 'Save ${spokenCedis(parsed)} budget'
+                              : null,
+                          style: const TextStyle(
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: 28),
-                  FilledButton(
-                    key: const ValueKey('onboarding_save_budget_button'),
-                    onPressed: _saving || !canSave ? null : _saveAndFinish,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                    child: Text(
-                      canSave
-                          ? 'Save ${Money.formatGhs(parsed)} budget'
-                          : 'Save budget',
-                    ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        key: const ValueKey('onboarding_skip_budget_button'),
+                        onPressed: _saving ? null : _skipAndFinish,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        child: const Text('Skip for now'),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    key: const ValueKey('onboarding_skip_budget_button'),
-                    onPressed: _saving ? null : _skipAndFinish,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                    child: const Text('Skip for now'),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

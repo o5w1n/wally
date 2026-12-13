@@ -29,8 +29,7 @@ class _FakeSmsBridge implements SmsBridge {
   Future<int> openInboxCursor({
     required List<String> senders,
     int? sinceUtcMs,
-  }) async =>
-      0;
+  }) async => 0;
 
   @override
   Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
@@ -169,8 +168,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('txn_row_u1')));
       await tester.pumpAndSettle();
 
-      final sortCatFinder =
-          find.byKey(const ValueKey('sort_category_food_market'));
+      // The sheet opens on the root navigator, above the bottom bar.
+      expect(find.byType(NavigationBar).hitTestable(), findsNothing);
+
+      final sortCatFinder = find.byKey(
+        const ValueKey('sort_category_food_market'),
+      );
       await tester.ensureVisible(sortCatFinder);
       await tester.tap(sortCatFinder);
       await tester.pumpAndSettle();
@@ -182,25 +185,38 @@ void main() {
       expect(find.textContaining('Updates 1 past send'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('sort_always_use_button')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.byKey(const ValueKey('wally_undo_countdown_bar')),
+        findsOneWidget,
+      );
 
       expect(
         find.text('Nothing to sort. Wally will ask when a new send arrives'),
         findsOneWidget,
       );
-      expect((await db.transactionDao.findById('u1'))!.categoryId,
-          DefaultCategoryIds.foodMarket);
-      expect((await db.transactionDao.findById('u2'))!.categoryId,
-          DefaultCategoryIds.foodMarket);
+      expect(
+        (await db.transactionDao.findById('u1'))!.categoryId,
+        DefaultCategoryIds.foodMarket,
+      );
+      expect(
+        (await db.transactionDao.findById('u2'))!.categoryId,
+        DefaultCategoryIds.foodMarket,
+      );
 
       // Undo reverts both transactions and removes the rule.
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
 
-      expect((await db.transactionDao.findById('u1'))!.categoryId,
-          DefaultCategoryIds.notSortedYet);
-      expect((await db.transactionDao.findById('u2'))!.categoryId,
-          DefaultCategoryIds.notSortedYet);
+      expect(
+        (await db.transactionDao.findById('u1'))!.categoryId,
+        DefaultCategoryIds.notSortedYet,
+      );
+      expect(
+        (await db.transactionDao.findById('u2'))!.categoryId,
+        DefaultCategoryIds.notSortedYet,
+      );
       expect(await db.categoryDao.listActiveRules(), isEmpty);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -228,9 +244,16 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('today_unrecognised_badge')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('unrecognised_row_raw-unrec-1')));
+      await tester.tap(
+        find.byKey(const ValueKey('unrecognised_row_raw-unrec-1')),
+      );
       await tester.pumpAndSettle();
 
+      expect(
+        find.byKey(const ValueKey('redacted_legend_badge')),
+        findsOneWidget,
+      );
+      expect(find.text('Hidden before sharing'), findsOneWidget);
       expect(
         find.textContaining('Only what you share leaves this phone'),
         findsOneWidget,
@@ -244,11 +267,13 @@ void main() {
       expect(bridge.sharedText, isNot(contains('Kwame')));
       expect(bridge.sharedText, isNot(contains('0244123456')));
 
-      final dismissBtn =
-          find.byKey(const ValueKey('dismiss_unrecognised_button'));
+      final dismissBtn = find.byKey(
+        const ValueKey('dismiss_unrecognised_button'),
+      );
       await tester.ensureVisible(dismissBtn);
       await tester.tap(dismissBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
       expect(
         (await db.rawMessageDao.findById('raw-unrec-1'))!.parseStatus,
@@ -307,6 +332,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nav_activity')));
       await tester.pumpAndSettle();
 
+      // Day header shows net across Today (+200.00 - 35.00 = +165.00).
+      expect(find.text('Today'), findsWidgets);
+      expect(find.text('+GH₵165.00'), findsOneWidget);
+
       await tester.enterText(
         find.byKey(const ValueKey('activity_search_field')),
         'Waakye',
@@ -314,6 +343,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('txn_row_t-a')), findsOneWidget);
       expect(find.byKey(const ValueKey('txn_row_t-b')), findsNothing);
+      expect(find.text('-GH₵35.00'), findsWidgets);
 
       await tester.tap(find.byKey(const ValueKey('txn_row_t-a')));
       await tester.pumpAndSettle();
@@ -321,12 +351,210 @@ void main() {
       final deleteBtn = find.byKey(const ValueKey('detail_delete_button'));
       await tester.ensureVisible(deleteBtn);
       await tester.tap(deleteBtn);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect((await db.transactionDao.findById('t-a'))!.deletedAt, isNotNull);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect((await db.transactionDao.findById('t-a'))!.deletedAt, isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Activity Filter sheet applies direction + category, clears filters, and Detail supports 1-tap recategorise with Undo',
+    (tester) async {
+      final ts = fixedNow.millisecondsSinceEpoch;
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-food',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-food',
+          direction: Direction.outflow,
+          amountPesewas: 3500,
+          note: const Value('Waakye'),
+          occurredAt: ts,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.quickLog,
+          createdAt: ts,
+          updatedAt: ts,
+        ),
+      );
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-in',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-in',
+          direction: Direction.inflow,
+          amountPesewas: 20000,
+          note: const Value('Allowance'),
+          occurredAt: ts - 1000,
+          categoryId: DefaultCategoryIds.income,
+          source: TxnSource.manual,
+          createdAt: ts - 1000,
+          updatedAt: ts - 1000,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_activity')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('activity_filter_button')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('filter_direction_outflow')));
+      await tester.pumpAndSettle();
+      final foodFilter = find.byKey(
+        const ValueKey('filter_category_food_market'),
+      );
+      await tester.ensureVisible(foodFilter);
+      await tester.tap(foodFilter);
+      await tester.pumpAndSettle();
+
+      final applyBtn = find.byKey(
+        const ValueKey('activity_filter_apply_button'),
+      );
+      await tester.ensureVisible(applyBtn);
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Filter · 2'), findsOneWidget);
+      expect(find.byKey(const ValueKey('txn_row_t-food')), findsOneWidget);
+      expect(find.byKey(const ValueKey('txn_row_t-in')), findsNothing);
+
+      // Clear active filters from the inline bar.
+      await tester.tap(
+        find.byKey(const ValueKey('activity_active_clear_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('txn_row_t-in')), findsOneWidget);
+
+      // 1-tap recategorise from TransactionDetailSheet + Undo.
+      await tester.tap(find.byKey(const ValueKey('txn_row_t-food')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('detail_category_row')));
+      await tester.pumpAndSettle();
+
+      final transportPick = find.byKey(
+        const ValueKey('detail_pick_category_transport_fuel'),
+      );
+      await tester.ensureVisible(transportPick);
+      await tester.tap(transportPick);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.byKey(const ValueKey('wally_undo_countdown_bar')),
+        findsOneWidget,
+      );
+
+      expect(find.text('Moved to Transport & Fuel'), findsOneWidget);
+      expect(
+        (await db.transactionDao.findById('t-food'))!.categoryId,
+        DefaultCategoryIds.transportFuel,
+      );
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(
+        (await db.transactionDao.findById('t-food'))!.categoryId,
+        DefaultCategoryIds.foodMarket,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Today cycle strip opens Spending by category with cycle switching and drill-down to filtered Activity',
+    (tester) async {
+      final decTs = DateTime.utc(2026, 12, 22, 10).millisecondsSinceEpoch;
+      final novTs = DateTime.utc(2026, 11, 15, 10).millisecondsSinceEpoch;
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-dec-food',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-dec-food',
+          direction: Direction.outflow,
+          amountPesewas: 7500,
+          note: const Value('Lunch'),
+          occurredAt: decTs,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.manual,
+          createdAt: decTs,
+          updatedAt: decTs,
+        ),
+      );
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-dec-transport',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-dec-transport',
+          direction: Direction.outflow,
+          amountPesewas: 2500,
+          note: const Value('Trotro'),
+          occurredAt: decTs - 1000,
+          categoryId: DefaultCategoryIds.transportFuel,
+          source: TxnSource.manual,
+          createdAt: decTs - 1000,
+          updatedAt: decTs - 1000,
+        ),
+      );
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-nov-bills',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-nov-bills',
+          direction: Direction.outflow,
+          amountPesewas: 5000,
+          note: const Value('ECG'),
+          occurredAt: novTs,
+          categoryId: DefaultCategoryIds.utilitiesBills,
+          source: TxnSource.manual,
+          createdAt: novTs,
+          updatedAt: novTs,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('today_cycle_strip')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('spending_by_category_screen')),
+        findsOneWidget,
+      );
+      expect(find.text('Dec 2026'), findsOneWidget);
+      expect(find.text('GH₵100.00'), findsOneWidget);
+      expect(find.text('75%'), findsOneWidget);
+      expect(find.text('25%'), findsOneWidget);
+
+      // Switch to previous cycle (Nov 2026).
+      await tester.tap(find.byKey(const ValueKey('spending_prev_cycle')));
+      await tester.pumpAndSettle();
+      expect(find.text('Nov 2026'), findsOneWidget);
+      expect(find.text('GH₵50.00'), findsWidgets);
+      expect(find.text('100%'), findsOneWidget);
+
+      // Switch back to Dec 2026 and drill down into Food & Market.
+      await tester.tap(find.byKey(const ValueKey('spending_next_cycle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('spending_cat_food_market')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('activity_screen')), findsOneWidget);
+      expect(find.text('Filter · 1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('txn_row_t-dec-food')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('txn_row_t-dec-transport')),
+        findsNothing,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
