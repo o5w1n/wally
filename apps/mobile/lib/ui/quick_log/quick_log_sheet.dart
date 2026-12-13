@@ -51,8 +51,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
     super.initState();
     final savedDraft = ref.read(quickLogDraftSessionProvider);
     _quickTextController = TextEditingController(text: savedDraft);
-    _manualOccurredAtUtcMs =
-        ref.read(clockProvider)().millisecondsSinceEpoch;
+    _manualOccurredAtUtcMs = ref.read(clockProvider)().millisecondsSinceEpoch;
   }
 
   @override
@@ -79,10 +78,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
     return result;
   }
 
-  String _resolveCategoryId(
-    QuickLogDraft draft,
-    List<Category> categories,
-  ) {
+  String _resolveCategoryId(QuickLogDraft draft, List<Category> categories) {
     if (_overrideCategoryId != null &&
         categories.any((c) => c.id == _overrideCategoryId)) {
       return _overrideCategoryId!;
@@ -111,8 +107,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       if (_manualAmountController.text.trim().isEmpty &&
           draft.amountPesewas != null &&
           draft.amountPesewas! > 0) {
-        _manualAmountController.text =
-            Money.formatPlain(draft.amountPesewas!);
+        _manualAmountController.text = Money.formatPlain(draft.amountPesewas!);
       }
       _manualDirection = draft.direction;
       _manualCategoryId = _resolveCategoryId(draft, categories);
@@ -123,6 +118,45 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       _manualMode = true;
       _errorText = null;
     });
+  }
+
+  Future<Category?> _pickCategory(
+    List<Category> categories,
+    String currentCategoryId,
+  ) async {
+    final selectable = categories
+        .where((c) => c.id != DefaultCategoryIds.notSortedYet)
+        .toList();
+    if (selectable.isEmpty) return null;
+    return showModalBottomSheet<Category>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _QuickLogCategoryPickerSheet(
+        categories: selectable,
+        currentCategoryId: currentCategoryId,
+      ),
+    );
+  }
+
+  List<Category> _quickManualCategories(List<Category> selectable) {
+    final ordered = <Category>[
+      if (_manualDirection == Direction.inflow) ...[
+        ...selectable.where((c) => c.id == DefaultCategoryIds.income),
+        ...selectable.where((c) => c.id != DefaultCategoryIds.income),
+      ] else ...[
+        ...selectable.where((c) => c.id != DefaultCategoryIds.income),
+        ...selectable.where((c) => c.id == DefaultCategoryIds.income),
+      ],
+    ];
+    final quick = ordered.take(5).toList();
+    final active = selectable
+        .where((c) => c.id == _manualCategoryId)
+        .firstOrNull;
+    if (active != null && !quick.any((c) => c.id == active.id)) {
+      return [active, ...quick.take(4)];
+    }
+    return quick;
   }
 
   Future<void> _pickManualDate() async {
@@ -176,7 +210,9 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
     });
     try {
       HapticFeedback.selectionClick();
-      await ref.read(transactionMutationServiceProvider).createManualOrQuickLog(
+      await ref
+          .read(transactionMutationServiceProvider)
+          .createManualOrQuickLog(
             amountPesewas: amountPesewas,
             direction: direction,
             categoryId: categoryId,
@@ -190,13 +226,10 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       if (!mounted) return;
       Navigator.of(context).pop();
       if (widget.parentContext.mounted) {
-        final kindWord =
-            direction == Direction.outflow ? 'expense' : 'income';
+        final kindWord = direction == Direction.outflow ? 'expense' : 'income';
         ScaffoldMessenger.maybeOf(widget.parentContext)?.showSnackBar(
           SnackBar(
-            content: Text(
-              'Saved ${Money.formatGhs(amountPesewas)} $kindWord',
-            ),
+            content: Text('Saved ${Money.formatGhs(amountPesewas)} $kindWord'),
           ),
         );
       }
@@ -219,10 +252,10 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
     final semantic = WallyTheme.semanticOf(context);
     final categories =
         ref.watch(activeCategoriesStreamProvider).asData?.value ??
-            const <Category>[];
+        const <Category>[];
     final rules =
         ref.watch(activeRulesStreamProvider).asData?.value ??
-            const <CategoryRule>[];
+        const <CategoryRule>[];
     final cashPoolRemaining =
         ref.watch(cashPoolRemainingProvider).asData?.value ?? 0;
 
@@ -232,29 +265,46 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       hasCashPool: cashPoolRemaining > 0,
       counterpartyRules: _ruleSlugMap(categories, rules),
     );
-    final isHighConfidence = draft.confidence >= 0.75 &&
+    final isHighConfidence =
+        draft.confidence >= 0.75 &&
         draft.amountPesewas != null &&
         draft.amountPesewas! > 0;
     final quickCategoryId = _resolveCategoryId(draft, categories);
     final quickCategory = categories
         .where((c) => c.id == quickCategoryId)
         .firstOrNull;
-    final quickDrawFromCash = draft.direction == Direction.outflow &&
+    final quickDrawFromCash =
+        draft.direction == Direction.outflow &&
         cashPoolRemaining > 0 &&
         (_overrideDrawFromCashPool ?? draft.drawFromCashPool);
-    final quickExceedsPool = quickDrawFromCash &&
+    final quickExceedsPool =
+        quickDrawFromCash &&
         draft.amountPesewas != null &&
         draft.amountPesewas! > cashPoolRemaining;
 
-    final manualParsedAmount =
-        Money.tryParsePesewas(_manualAmountController.text.trim());
+    final manualParsedAmount = Money.tryParsePesewas(
+      _manualAmountController.text.trim(),
+    );
     final manualAmountValid =
         manualParsedAmount != null && manualParsedAmount > 0;
-    final manualExceedsPool = _manualDrawFromCashPool &&
+    final manualExceedsPool =
+        _manualDrawFromCashPool &&
         _manualDirection == Direction.outflow &&
         manualParsedAmount != null &&
         manualParsedAmount > cashPoolRemaining;
     final manualCanSave = manualAmountValid && !manualExceedsPool;
+    final selectableCategories = categories
+        .where((c) => c.id != DefaultCategoryIds.notSortedYet)
+        .toList();
+    final quickManualCategories = _quickManualCategories(selectableCategories);
+    final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final amountFontSize = largeText ? 28.0 : 36.0;
+    final prefixFontSize = largeText ? 18.0 : 22.0;
+    final nowUtc = ref.read(clockProvider)();
+    final manualDateLabel = AccraTime.formatDayHeader(
+      _manualOccurredAtUtcMs,
+      nowUtc: nowUtc,
+    );
 
     return Padding(
       padding: EdgeInsets.only(
@@ -275,9 +325,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: const Text('Cancel'),
                 ),
                 Text(
@@ -298,9 +346,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                       _switchToManual(draft: draft, categories: categories);
                     }
                   },
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: Text(_manualMode ? 'Quick text' : 'Manual form'),
                 ),
               ],
@@ -330,94 +376,150 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
               ),
               const SizedBox(height: 16),
               if (isHighConfidence) ...[
-                Card(
-                  color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              draft.direction == Direction.outflow
-                                  ? 'Expense'
-                                  : 'Income',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: draft.direction == Direction.outflow
-                                    ? semantic.negative
-                                    : semantic.positive,
-                                fontWeight: FontWeight.w700,
-                              ),
+                Column(
+                  key: const ValueKey('quick_log_parse_strip'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  draft.direction == Direction.outflow
+                                      ? 'Expense'
+                                      : 'Income',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: draft.direction == Direction.outflow
+                                        ? semantic.negative
+                                        : semantic.positive,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                WallyMoneyText(
+                                  draft.amountPesewas!,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ),
-                            WallyMoneyText(
-                              draft.amountPesewas!,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
+                          ),
+                          if (quickCategory != null) ...[
+                            const SizedBox(height: 8),
+                            MergeSemantics(
+                              child: Semantics(
+                                hint: 'Tap to change category',
+                                child: InkWell(
+                                  key: const ValueKey(
+                                    'quick_log_category_pill',
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                  onTap: () async {
+                                    final chosen = await _pickCategory(
+                                      categories,
+                                      quickCategory.id,
+                                    );
+                                    if (chosen != null && mounted) {
+                                      setState(
+                                        () => _overrideCategoryId = chosen.id,
+                                      );
+                                    }
+                                  },
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 48,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 16,
+                                          backgroundColor: parseHexColor(
+                                            quickCategory.colorHex,
+                                          ).withValues(alpha: 0.14),
+                                          child: Icon(
+                                            categoryIconData(
+                                              quickCategory.icon,
+                                            ),
+                                            size: 16,
+                                            color: legibleIconColor(
+                                              parseHexColor(
+                                                quickCategory.colorHex,
+                                              ),
+                                              colors.surface,
+                                              theme.brightness,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            quickCategory.name,
+                                            style: theme.textTheme.bodyLarge
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                        Icon(
+                                          Icons.chevron_right,
+                                          size: 20,
+                                          color: semantic.mutedText,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 10),
-                        if (categories.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            key: const ValueKey('quick_log_category_dropdown'),
-                            // Lets long labels ellipsize instead of overflowing (A11Y-5).
-                            isExpanded: true,
-                            initialValue: quickCategory?.id ??
-                                categories.first.id,
-                            decoration: const InputDecoration(
-                              labelText: 'Category',
-                              border: OutlineInputBorder(),
-                              isDense: true,
+                          if (draft.note.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Note: ${draft.note}',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: semantic.mutedText,
+                              ),
                             ),
-                            items: categories
-                                .where((c) =>
-                                    c.id != DefaultCategoryIds.notSortedYet)
-                                .map(
-                                  (c) => DropdownMenuItem<String>(
-                                    value: c.id,
-                                    child: Text(c.name),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() => _overrideCategoryId = val);
-                              }
-                            },
-                          ),
-                        if (draft.note.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            'Note: ${draft.note}',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: semantic.mutedText,
+                          ],
+                          if (draft.direction == Direction.outflow &&
+                              cashPoolRemaining > 0) ...[
+                            const SizedBox(height: 6),
+                            SwitchListTile.adaptive(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Paid from cash I withdrew'),
+                              subtitle: Text(
+                                'Cash pool available: ${Money.formatGhs(cashPoolRemaining)}',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: semantic.mutedText,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              value: quickDrawFromCash,
+                              onChanged: (val) {
+                                setState(() {
+                                  _overrideDrawFromCashPool = val;
+                                  _errorText = null;
+                                });
+                              },
                             ),
-                          ),
+                          ],
                         ],
-                        if (draft.direction == Direction.outflow &&
-                            cashPoolRemaining > 0) ...[
-                          const SizedBox(height: 6),
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Paid from cash I withdrew'),
-                            subtitle: Text(
-                              'Cash pool available: ${Money.formatGhs(cashPoolRemaining)}',
-                            ),
-                            value: quickDrawFromCash,
-                            onChanged: (val) {
-                              setState(() {
-                                _overrideDrawFromCashPool = val;
-                                _errorText = null;
-                              });
-                            },
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
+                    const Divider(height: 1),
+                  ],
                 ),
                 if (quickExceedsPool) ...[
                   const SizedBox(height: 8),
@@ -425,6 +527,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                     'Amount exceeds Cash pool (${Money.formatGhs(cashPoolRemaining)})',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: semantic.negative,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ] else if (_errorText != null) ...[
@@ -433,6 +536,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                     _errorText!,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: semantic.negative,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -442,25 +546,28 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   onPressed: _busy || quickExceedsPool
                       ? null
                       : () => _saveTransaction(
-                            amountPesewas: draft.amountPesewas!,
-                            direction: draft.direction,
-                            categoryId: quickCategoryId,
-                            occurredAtUtcMs: ref
-                                .read(clockProvider)()
-                                .millisecondsSinceEpoch,
-                            note: draft.note.isEmpty
-                                ? quickText.trim()
-                                : draft.note,
-                            drawFromCashPool: quickDrawFromCash,
-                            source: TxnSource.quickLog,
-                            cashPoolRemaining: cashPoolRemaining,
-                          ),
+                          amountPesewas: draft.amountPesewas!,
+                          direction: draft.direction,
+                          categoryId: quickCategoryId,
+                          occurredAtUtcMs: ref
+                              .read(clockProvider)()
+                              .millisecondsSinceEpoch,
+                          note: draft.note.isEmpty
+                              ? quickText.trim()
+                              : draft.note,
+                          drawFromCashPool: quickDrawFromCash,
+                          source: TxnSource.quickLog,
+                          cashPoolRemaining: cashPoolRemaining,
+                        ),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                   ),
                   child: Text(
                     'Save ${Money.formatGhs(draft.amountPesewas!)} '
                     '${draft.direction == Direction.outflow ? 'expense' : 'income'}',
+                    style: const TextStyle(
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ] else ...[
@@ -509,8 +616,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                     if (_manualDirection == Direction.inflow) {
                       _manualDrawFromCashPool = false;
                       _manualCategoryId = DefaultCategoryIds.income;
-                    } else if (_manualCategoryId ==
-                        DefaultCategoryIds.income) {
+                    } else if (_manualCategoryId == DefaultCategoryIds.income) {
                       _manualCategoryId = DefaultCategoryIds.foodMarket;
                     }
                     _errorText = null;
@@ -521,59 +627,122 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
               TextField(
                 key: const ValueKey('manual_amount_field'),
                 controller: _manualAmountController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [AmountInputFormatter()],
-                style: theme.textTheme.titleLarge?.copyWith(
+                style: theme.textTheme.displaySmall?.copyWith(
+                  fontSize: amountFontSize,
+                  fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Amount (GH₵)',
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  labelStyle: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.mutedText,
+                  ),
+                  floatingLabelStyle: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.mutedText,
+                  ),
                   prefixText: 'GH₵ ',
+                  prefixStyle: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: prefixFontSize,
+                    fontWeight: FontWeight.w600,
+                    color: semantic.mutedText,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                   hintText: '0.00',
-                  border: OutlineInputBorder(),
+                  hintStyle: theme.textTheme.displaySmall?.copyWith(
+                    fontSize: amountFontSize,
+                    fontWeight: FontWeight.w600,
+                    color: semantic.mutedText,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                  border: const UnderlineInputBorder(),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
                 ),
                 onChanged: (_) => setState(() => _errorText = null),
               ),
               const SizedBox(height: 14),
-              if (categories.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  key: const ValueKey('manual_category_dropdown'),
-                  // Lets long labels ellipsize instead of overflowing (A11Y-5).
-                  isExpanded: true,
-                  initialValue:
-                      categories.any((c) => c.id == _manualCategoryId)
-                          ? _manualCategoryId
-                          : categories.first.id,
-                  decoration: const InputDecoration(
-                    labelText: 'Category',
-                    border: OutlineInputBorder(),
+              if (selectableCategories.isNotEmpty) ...[
+                Text(
+                  'Category',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.mutedText,
+                    fontWeight: FontWeight.w600,
                   ),
-                  items: categories
-                      .where((c) => c.id != DefaultCategoryIds.notSortedYet)
-                      .map(
-                        (c) => DropdownMenuItem<String>(
-                          value: c.id,
-                          child: Text(c.name),
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  key: const ValueKey('manual_category_strip'),
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final c in quickManualCategories) ...[
+                        ChoiceChip(
+                          key: ValueKey('manual_cat_chip_${c.slug}'),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          avatar: Icon(
+                            categoryIconData(c.icon),
+                            size: 18,
+                            color: c.id == _manualCategoryId
+                                ? colors.onSecondaryContainer
+                                : legibleIconColor(
+                                    parseHexColor(c.colorHex),
+                                    colors.surface,
+                                    theme.brightness,
+                                  ),
+                          ),
+                          label: Text(c.name),
+                          selected: c.id == _manualCategoryId,
+                          onSelected: (_) =>
+                              setState(() => _manualCategoryId = c.id),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() => _manualCategoryId = val);
-                    }
-                  },
+                        const SizedBox(width: 8),
+                      ],
+                      ActionChip(
+                        key: const ValueKey('manual_cat_all_button'),
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        avatar: Icon(
+                          Icons.grid_view_outlined,
+                          size: 18,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        label: const Text('All'),
+                        onPressed: () async {
+                          final chosen = await _pickCategory(
+                            categories,
+                            _manualCategoryId,
+                          );
+                          if (chosen != null && mounted) {
+                            setState(() => _manualCategoryId = chosen.id);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(
-                onPressed: _pickManualDate,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  alignment: Alignment.centerLeft,
-                ),
-                icon: const Icon(Icons.calendar_today_outlined),
-                label: Text(
-                  'Date: ${AccraTime.formatShortDate(_manualOccurredAtUtcMs)}',
+              ],
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Semantics(
+                  hint: 'Change date',
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('manual_date_pill'),
+                    onPressed: _pickManualDate,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                    label: Text(manualDateLabel),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -594,6 +763,10 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   title: const Text('Paid from cash I withdrew'),
                   subtitle: Text(
                     'Cash pool available: ${Money.formatGhs(cashPoolRemaining)}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: semantic.mutedText,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                   value: _manualDrawFromCashPool,
                   onChanged: (val) {
@@ -619,6 +792,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   'Amount exceeds Cash pool (${Money.formatGhs(cashPoolRemaining)})',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: semantic.negative,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ] else if (_errorText != null) ...[
@@ -627,6 +801,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   _errorText!,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: semantic.negative,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -636,26 +811,125 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                 onPressed: _busy || !manualCanSave
                     ? null
                     : () => _saveTransaction(
-                          amountPesewas: manualParsedAmount,
-                          direction: _manualDirection,
-                          categoryId: _manualCategoryId,
-                          occurredAtUtcMs: _manualOccurredAtUtcMs,
-                          note: _manualNoteController.text,
-                          drawFromCashPool: _manualDrawFromCashPool,
-                          source: TxnSource.manual,
-                          cashPoolRemaining: cashPoolRemaining,
-                        ),
+                        amountPesewas: manualParsedAmount,
+                        direction: _manualDirection,
+                        categoryId: _manualCategoryId,
+                        occurredAtUtcMs: _manualOccurredAtUtcMs,
+                        note: _manualNoteController.text,
+                        drawFromCashPool: _manualDrawFromCashPool,
+                        source: TxnSource.manual,
+                        cashPoolRemaining: cashPoolRemaining,
+                      ),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
                 child: Text(
                   manualCanSave
                       ? 'Save ${Money.formatGhs(manualParsedAmount)} '
-                          '${_manualDirection == Direction.outflow ? 'expense' : 'income'}'
+                            '${_manualDirection == Direction.outflow ? 'expense' : 'income'}'
                       : 'Save ${_manualDirection == Direction.outflow ? 'expense' : 'income'}',
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickLogCategoryPickerSheet extends StatelessWidget {
+  const _QuickLogCategoryPickerSheet({
+    required this.categories,
+    required this.currentCategoryId,
+  });
+
+  final List<Category> categories;
+  final String currentCategoryId;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 16,
+        bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  child: const Text('Cancel'),
+                ),
+                const Spacer(),
+                Text(
+                  'Choose category',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                const SizedBox(width: 64),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final c in categories)
+              InkWell(
+                key: ValueKey('quick_log_pick_category_${c.slug}'),
+                onTap: () => Navigator.of(context).pop(c),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: parseHexColor(c.colorHex)
+                              .withValues(alpha: 0.14),
+                          child: Icon(
+                            categoryIconData(c.icon),
+                            size: 18,
+                            color: legibleIconColor(
+                              parseHexColor(c.colorHex),
+                              colors.surface,
+                              theme.brightness,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            c.name,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: c.id == currentCategoryId
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        if (c.id == currentCategoryId)
+                          Icon(Icons.check, color: colors.primary, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

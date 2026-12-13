@@ -26,8 +26,7 @@ class _FakeSmsBridge implements SmsBridge {
   Future<int> openInboxCursor({
     required List<String> senders,
     int? sinceUtcMs,
-  }) async =>
-      0;
+  }) async => 0;
 
   @override
   Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
@@ -149,17 +148,13 @@ void main() {
       expect(find.text('Save GH₵35.00 expense'), findsOneWidget);
       expect(find.text('Paid from cash I withdrew'), findsOneWidget);
 
-      final confirmBtn =
-          find.byKey(const ValueKey('quick_log_confirm_button'));
+      final confirmBtn = find.byKey(const ValueKey('quick_log_confirm_button'));
       await tester.ensureVisible(confirmBtn);
       await tester.tap(confirmBtn);
       await tester.pumpAndSettle();
 
       expect(find.text('Saved GH₵35.00 expense'), findsOneWidget);
-      expect(
-        await db.transactionDao.computeLifetimeCashPoolRemaining(),
-        6500,
-      );
+      expect(await db.transactionDao.computeLifetimeCashPoolRemaining(), 6500);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -222,6 +217,157 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Saved GH₵18.50 expense'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Bottom navigation highlights Log action with distinct pill affordance',
+    (tester) async {
+      await pumpApp(tester);
+
+      final navLog = find.byKey(const ValueKey('nav_quick_log'));
+      final navPill = find.byKey(const ValueKey('nav_quick_log_pill'));
+      expect(navLog, findsOneWidget);
+      expect(find.descendant(of: navLog, matching: navPill), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Quick-log uses frameless parse strip and category picker without nested Card',
+    (tester) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_log_text_field')),
+        '35 waakye cash',
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('quick_log_parse_strip')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Card),
+        ),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('quick_log_category_pill')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('quick_log_pick_category_transport_fuel')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Transport & Fuel'), findsOneWidget);
+
+      final confirmBtn = find.byKey(const ValueKey('quick_log_confirm_button'));
+      await tester.ensureVisible(confirmBtn);
+      await tester.tap(confirmBtn);
+      await tester.pumpAndSettle();
+
+      final saved = await db.transactionDao.listActiveInRange(
+        0,
+        fixedNow.millisecondsSinceEpoch + 100000,
+      );
+      expect(saved, hasLength(1));
+      expect(
+        saved.single.transaction.categoryId,
+        DefaultCategoryIds.transportFuel,
+      );
+      expect(saved.single.transaction.amountPesewas, 3500);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Manual entry uses native decimal keyboard, Today date pill, and category strip with All picker',
+    (tester) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('quick_log_mode_toggle')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('manual_date_pill')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('manual_date_pill')),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
+      );
+
+      final amountField = tester.widget<TextField>(
+        find.byKey(const ValueKey('manual_amount_field')),
+      );
+      expect(
+        amountField.keyboardType,
+        const TextInputType.numberWithOptions(decimal: true),
+      );
+      expect(
+        find.byKey(const ValueKey('manual_category_strip')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('manual_cat_all_button')),
+        findsOneWidget,
+      );
+
+      final allCategoriesBtn = find.byKey(
+        const ValueKey('manual_cat_all_button'),
+      );
+      await tester.ensureVisible(allCategoriesBtn);
+      await tester.tap(allCategoriesBtn);
+      await tester.pumpAndSettle();
+
+      final healthOption = find.byKey(
+        const ValueKey('quick_log_pick_category_health_pharmacy'),
+      );
+      await tester.ensureVisible(healthOption);
+      await tester.tap(healthOption);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Health & Pharmacy'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('manual_amount_field')),
+        '42.00',
+      );
+      await tester.pumpAndSettle();
+
+      final manualSaveBtn = find.byKey(const ValueKey('manual_save_button'));
+      await tester.ensureVisible(manualSaveBtn);
+      await tester.tap(manualSaveBtn);
+      await tester.pumpAndSettle();
+
+      final saved = await db.transactionDao.listActiveInRange(
+        0,
+        fixedNow.millisecondsSinceEpoch + 100000,
+      );
+      expect(saved, hasLength(1));
+      expect(
+        saved.single.transaction.categoryId,
+        DefaultCategoryIds.healthPharmacy,
+      );
+      expect(saved.single.transaction.amountPesewas, 4200);
+      expect(saved.single.transaction.source, TxnSource.manual);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

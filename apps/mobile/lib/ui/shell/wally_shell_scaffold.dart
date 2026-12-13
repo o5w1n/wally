@@ -9,16 +9,12 @@ import '../quick_log/quick_log_sheet.dart';
 
 /// Root bottom-navigation shell in CON-5 order: Today · Activity · `+` · Settings.
 class WallyShellScaffold extends ConsumerStatefulWidget {
-  const WallyShellScaffold({
-    super.key,
-    required this.navigationShell,
-  });
+  const WallyShellScaffold({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  ConsumerState<WallyShellScaffold> createState() =>
-      _WallyShellScaffoldState();
+  ConsumerState<WallyShellScaffold> createState() => _WallyShellScaffoldState();
 }
 
 class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
@@ -37,7 +33,10 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
     _openingSortSheet = true;
     ref.read(pendingNotificationSortTxnIdProvider.notifier).clear();
     try {
-      final txn = await ref.read(databaseProvider).transactionDao.findById(txnId);
+      final txn = await ref
+          .read(databaseProvider)
+          .transactionDao
+          .findById(txnId);
       if (!mounted || txn == null || txn.deletedAt != null) return;
       await showSortSheet(context, txn: txn);
     } finally {
@@ -78,7 +77,19 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
       (_, next) => _maybeOpenPendingSort(next),
     );
 
+    final colors = Theme.of(context).colorScheme;
     final toSortCount = ref.watch(toSortCountProvider).asData?.value ?? 0;
+    final logPill = Container(
+      key: const ValueKey('nav_quick_log_pill'),
+      width: 48,
+      height: 32,
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      alignment: Alignment.center,
+      child: Icon(Icons.add, size: 20, color: colors.onPrimaryContainer),
+    );
 
     return Scaffold(
       body: widget.navigationShell,
@@ -108,10 +119,10 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
                 : const Icon(Icons.receipt_long),
             label: 'Activity',
           ),
-          const NavigationDestination(
-            key: ValueKey('nav_quick_log'),
-            icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle),
+          NavigationDestination(
+            key: const ValueKey('nav_quick_log'),
+            icon: logPill,
+            selectedIcon: logPill,
             label: 'Log',
           ),
           const NavigationDestination(
