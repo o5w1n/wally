@@ -70,16 +70,30 @@ final currentCycleRangeProvider = Provider<AccraCycleRange>((ref) {
 /// Active transactions within the current budget cycle.
 final currentCycleTransactionsProvider =
     StreamProvider<List<TransactionWithCategory>>((ref) {
-  final cycle = ref.watch(currentCycleRangeProvider);
-  return ref
-      .watch(databaseProvider)
-      .transactionDao
-      .watchActiveInRange(cycle.range.startUtcMs, cycle.range.endUtcMs);
-});
+      final cycle = ref.watch(currentCycleRangeProvider);
+      return ref
+          .watch(databaseProvider)
+          .transactionDao
+          .watchActiveInRange(cycle.range.startUtcMs, cycle.range.endUtcMs);
+    });
+
+/// Active transactions for a cycle offset (`0` = current, `-1` = previous).
+final cycleTransactionsByOffsetProvider =
+    StreamProvider.family<List<TransactionWithCategory>, int>((ref, offset) {
+      final plan = ref.watch(budgetPlanStreamProvider).asData?.value;
+      final startDay = plan?.cycleStartDay ?? 1;
+      final nowUtc = ref.watch(clockProvider)();
+      final cycle = AccraCycle.forOffset(nowUtc, startDay, offset);
+      return ref
+          .watch(databaseProvider)
+          .transactionDao
+          .watchActiveInRange(cycle.range.startUtcMs, cycle.range.endUtcMs);
+    });
 
 /// Exact integer-pesewa totals for the current budget cycle.
 final currentCycleTotalsProvider = Provider<PeriodTotals>((ref) {
-  final rows = ref.watch(currentCycleTransactionsProvider).asData?.value ??
+  final rows =
+      ref.watch(currentCycleTransactionsProvider).asData?.value ??
       const <TransactionWithCategory>[];
   final cashPool = ref.watch(cashPoolRemainingProvider).asData?.value ?? 0;
   return LedgerTotals.computeFromRows(rows, cashPoolRemaining: cashPool);
@@ -108,7 +122,10 @@ final safeToSpendProvider = Provider<AsyncValue<SafeToSpendSnapshot>>((ref) {
     return const AsyncValue.loading();
   }
 
-  final totals = LedgerTotals.computeFromRows(rows, cashPoolRemaining: cashPool);
+  final totals = LedgerTotals.computeFromRows(
+    rows,
+    cashPoolRemaining: cashPool,
+  );
   final nowUtc = ref.watch(clockProvider)();
   return AsyncValue.data(
     SafeToSpend.compute(plan: plan, nowUtc: nowUtc, totals: totals),
@@ -122,13 +139,14 @@ final sortServiceProvider = Provider<SortService>((ref) {
   );
 });
 
-final transactionMutationServiceProvider =
-    Provider<TransactionMutationService>((ref) {
-  return TransactionMutationService(
-    ref.watch(databaseProvider),
-    nowUtcMs: () => ref.read(clockProvider)().millisecondsSinceEpoch,
-  );
-});
+final transactionMutationServiceProvider = Provider<TransactionMutationService>(
+  (ref) {
+    return TransactionMutationService(
+      ref.watch(databaseProvider),
+      nowUtcMs: () => ref.read(clockProvider)().millisecondsSinceEpoch,
+    );
+  },
+);
 
 final ledgerExportServiceProvider = Provider<LedgerExportService>((ref) {
   return LedgerExportService(
@@ -153,8 +171,8 @@ class QuickLogDraftSessionNotifier extends Notifier<String> {
 
 final quickLogDraftSessionProvider =
     NotifierProvider<QuickLogDraftSessionNotifier, String>(
-  QuickLogDraftSessionNotifier.new,
-);
+      QuickLogDraftSessionNotifier.new,
+    );
 
 /// Holds a transaction ID received from tapping a To Sort notification until handled.
 class PendingNotificationSortNotifier extends Notifier<String?> {
@@ -172,5 +190,5 @@ class PendingNotificationSortNotifier extends Notifier<String?> {
 
 final pendingNotificationSortTxnIdProvider =
     NotifierProvider<PendingNotificationSortNotifier, String?>(
-  PendingNotificationSortNotifier.new,
-);
+      PendingNotificationSortNotifier.new,
+    );

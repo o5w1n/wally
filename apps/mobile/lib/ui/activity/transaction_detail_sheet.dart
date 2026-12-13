@@ -22,10 +22,8 @@ Future<void> showTransactionDetailSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheetContext) => _TransactionDetailSheetBody(
-      item: item,
-      parentContext: context,
-    ),
+    builder: (sheetContext) =>
+        _TransactionDetailSheetBody(item: item, parentContext: context),
   );
 }
 
@@ -77,8 +75,10 @@ class _TransactionDetailSheetBodyState
   }
 
   Future<void> _pickDate() async {
-    final current =
-        DateTime.fromMillisecondsSinceEpoch(_occurredAtUtcMs, isUtc: true);
+    final current = DateTime.fromMillisecondsSinceEpoch(
+      _occurredAtUtcMs,
+      isUtc: true,
+    );
     final picked = await showDatePicker(
       context: context,
       initialDate: current,
@@ -123,7 +123,9 @@ class _TransactionDetailSheetBodyState
     });
     try {
       HapticFeedback.selectionClick();
-      await ref.read(transactionMutationServiceProvider).updateTransaction(
+      await ref
+          .read(transactionMutationServiceProvider)
+          .updateTransaction(
             id: widget.item.transaction.id,
             amountPesewas: amountPesewas,
             direction: _direction,
@@ -136,9 +138,8 @@ class _TransactionDetailSheetBodyState
       if (!mounted) return;
       Navigator.of(context).pop();
       if (widget.parentContext.mounted) {
-        ScaffoldMessenger.maybeOf(widget.parentContext)?.showSnackBar(
-          const SnackBar(content: Text('Saved changes')),
-        );
+        ScaffoldMessenger.maybeOf(widget.parentContext)
+            ?.showSnackBar(const SnackBar(content: Text('Saved changes')));
       }
     } on InsufficientCashPoolException catch (e) {
       if (mounted) {
@@ -147,6 +148,48 @@ class _TransactionDetailSheetBodyState
               'Amount exceeds Cash pool (${Money.formatGhs(e.availablePesewas)})';
         });
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pickCategoryInViewMode(
+    BuildContext context,
+    Transaction txn,
+    Category currentCat,
+    List<Category> categories,
+  ) async {
+    if (_busy) return;
+    final selectable = categories
+        .where((c) => c.id != DefaultCategoryIds.notSortedYet)
+        .toList();
+    if (selectable.isEmpty) return;
+
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(widget.parentContext);
+    final chosen = await showModalBottomSheet<Category>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _QuickCategoryPickerSheet(
+        categories: selectable,
+        currentCategoryId: currentCat.id,
+      ),
+    );
+    if (chosen == null || chosen.id == currentCat.id || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      HapticFeedback.selectionClick();
+      final sortService = ref.read(sortServiceProvider);
+      final token = await sortService.sort(txn.id, chosen.id);
+      if (!mounted) return;
+      navigator.pop();
+      showWallyUndoSnackBarWithMessenger(
+        messenger,
+        message: 'Moved to ${chosen.name}',
+        onUndo: () => sortService.undo(token),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -190,17 +233,19 @@ class _TransactionDetailSheetBodyState
     final cat = widget.item.category;
     final categories =
         ref.watch(activeCategoriesStreamProvider).asData?.value ??
-            const <Category>[];
+        const <Category>[];
     final poolRemaining =
         ref.watch(cashPoolRemainingProvider).asData?.value ?? 0;
-    final effectiveCashPool =
-        txn.drawFromCashPool ? poolRemaining + txn.amountPesewas : poolRemaining;
+    final effectiveCashPool = txn.drawFromCashPool
+        ? poolRemaining + txn.amountPesewas
+        : poolRemaining;
     final blur =
         ref.watch(appStateStreamProvider).asData?.value.balanceBlur ?? false;
 
     final parsedAmount = Money.tryParsePesewas(_amountController.text.trim());
     final amountValid = parsedAmount != null && parsedAmount > 0;
-    final exceedsCashPool = _drawFromCashPool &&
+    final exceedsCashPool =
+        _drawFromCashPool &&
         _direction == Direction.outflow &&
         parsedAmount != null &&
         parsedAmount > effectiveCashPool;
@@ -222,9 +267,7 @@ class _TransactionDetailSheetBodyState
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: const Text('Close'),
                 ),
                 const Spacer(),
@@ -245,104 +288,139 @@ class _TransactionDetailSheetBodyState
                             _errorText = null;
                           });
                         },
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: Text(_editing ? 'Done' : 'Edit'),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             if (!_editing) ...[
-              Card(
-                color: colors.surfaceContainerHighest.withValues(alpha: 0.35),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: parseHexColor(cat.colorHex)
-                                .withValues(alpha: 0.16),
-                            child: Icon(
-                              categoryIconData(cat.icon),
-                              color: categoryIconColor(
-                                context,
-                                parseHexColor(cat.colorHex),
+                      CircleAvatar(
+                        backgroundColor: parseHexColor(cat.colorHex)
+                            .withValues(alpha: 0.16),
+                        child: Icon(
+                          categoryIconData(cat.icon),
+                          color: legibleIconColor(
+                            parseHexColor(cat.colorHex),
+                            colors.surface,
+                            theme.brightness,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              txn.counterpartyName?.trim().isNotEmpty == true
+                                  ? txn.counterpartyName!
+                                  : (txn.note?.trim().isNotEmpty == true
+                                        ? txn.note!
+                                        : cat.name),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  txn.counterpartyName?.trim().isNotEmpty ==
-                                          true
-                                      ? txn.counterpartyName!
-                                      : (txn.note?.trim().isNotEmpty == true
-                                          ? txn.note!
-                                          : cat.name),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  cat.name,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: semantic.mutedText,
-                                  ),
-                                ),
-                              ],
+                            Text(
+                              cat.name,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: semantic.mutedText,
+                              ),
                             ),
-                          ),
-                          WallyMoneyText(
-                            txn.direction == Direction.inflow
-                                ? txn.amountPesewas
-                                : -txn.amountPesewas,
-                            blurred: blur,
-                            showSign: true,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: txn.direction == Direction.inflow
-                                  ? semantic.positive
-                                  : colors.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      _DetailRow(
-                        label: 'Time (Accra)',
-                        value: AccraTime.formatDateTime(txn.occurredAt),
-                      ),
-                      if (txn.feePesewas + txn.taxPesewas > 0)
-                        _DetailRow(
-                          label: 'Fees & tax',
-                          value: blur
-                              ? 'GH₵ ••••'
-                              : Money.formatGhs(
-                                  txn.feePesewas + txn.taxPesewas),
+                          ],
                         ),
-                      if (txn.reference?.trim().isNotEmpty == true)
-                        _DetailRow(label: 'Reference', value: txn.reference!),
-                      if (txn.note?.trim().isNotEmpty == true)
-                        _DetailRow(label: 'Note', value: txn.note!),
-                      if (txn.drawFromCashPool)
-                        const _DetailRow(
-                          label: 'Funding',
-                          value: 'Paid from cash you withdrew',
+                      ),
+                      const SizedBox(width: 8),
+                      WallyMoneyText(
+                        txn.direction == Direction.inflow
+                            ? txn.amountPesewas
+                            : -txn.amountPesewas,
+                        blurred: blur,
+                        showSign: true,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: txn.direction == Direction.inflow
+                              ? semantic.positive
+                              : colors.onSurface,
                         ),
-                      _DetailRow(
-                        label: 'Source',
-                        value: _sourceLabel(txn.source),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  const Divider(height: 1),
+                  InkWell(
+                    key: const ValueKey('detail_category_row'),
+                    onTap: _busy
+                        ? null
+                        : () => _pickCategoryInViewMode(
+                            context,
+                            txn,
+                            cat,
+                            categories,
+                          ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 112,
+                              child: Text(
+                                'Category',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: semantic.mutedText,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                cat.name,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: semantic.mutedText,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  const SizedBox(height: 4),
+                  _DetailRow(
+                    label: 'Time (Accra)',
+                    value: AccraTime.formatDateTime(txn.occurredAt),
+                  ),
+                  if (txn.feePesewas + txn.taxPesewas > 0)
+                    _DetailRow(
+                      label: 'Fees & tax',
+                      value: blur
+                          ? 'GH₵ ••••'
+                          : Money.formatGhs(txn.feePesewas + txn.taxPesewas),
+                    ),
+                  if (txn.reference?.trim().isNotEmpty == true)
+                    _DetailRow(label: 'Reference', value: txn.reference!),
+                  if (txn.note?.trim().isNotEmpty == true)
+                    _DetailRow(label: 'Note', value: txn.note!),
+                  if (txn.drawFromCashPool)
+                    const _DetailRow(
+                      label: 'Funding',
+                      value: 'Paid from cash you withdrew',
+                    ),
+                  _DetailRow(label: 'Source', value: _sourceLabel(txn.source)),
+                ],
               ),
             ] else ...[
               SegmentedButton<Direction>(
@@ -370,8 +448,9 @@ class _TransactionDetailSheetBodyState
               TextField(
                 key: const ValueKey('detail_amount_field'),
                 controller: _amountController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [AmountInputFormatter()],
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -477,8 +556,9 @@ class _TransactionDetailSheetBodyState
               const SizedBox(height: 16),
               FilledButton(
                 key: const ValueKey('detail_save_button'),
-                onPressed:
-                    _busy || !canSave ? null : () => _saveEdits(effectiveCashPool),
+                onPressed: _busy || !canSave
+                    ? null
+                    : () => _saveEdits(effectiveCashPool),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
@@ -539,6 +619,102 @@ class _DetailRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _QuickCategoryPickerSheet extends StatelessWidget {
+  const _QuickCategoryPickerSheet({
+    required this.categories,
+    required this.currentCategoryId,
+  });
+
+  final List<Category> categories;
+  final String currentCategoryId;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 16,
+        bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  child: const Text('Cancel'),
+                ),
+                const Spacer(),
+                Text(
+                  'Move category',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                const SizedBox(width: 64),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final c in categories)
+              InkWell(
+                key: ValueKey('detail_pick_category_${c.slug}'),
+                onTap: () => Navigator.of(context).pop(c),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: parseHexColor(c.colorHex)
+                              .withValues(alpha: 0.14),
+                          child: Icon(
+                            categoryIconData(c.icon),
+                            size: 18,
+                            color: legibleIconColor(
+                              parseHexColor(c.colorHex),
+                              colors.surface,
+                              theme.brightness,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            c.name,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: c.id == currentCategoryId
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        if (c.id == currentCategoryId)
+                          Icon(Icons.check, color: colors.primary, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

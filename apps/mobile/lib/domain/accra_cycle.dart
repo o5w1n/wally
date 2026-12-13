@@ -34,10 +34,7 @@ class AccraCycleRange {
   final DateRangeUtc range;
   final int daysLeft;
 
-  const AccraCycleRange({
-    required this.range,
-    required this.daysLeft,
-  });
+  const AccraCycleRange({required this.range, required this.daysLeft});
 
   @override
   bool operator ==(Object other) {
@@ -53,8 +50,32 @@ class AccraCycleRange {
 
 /// Computes `Africa/Accra` (UTC+0, no DST) budget cycle boundaries.
 abstract final class AccraCycle {
+  static const List<String> _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
   /// Computes the active cycle containing [nowUtc] for [cycleStartDay] (`1..28`).
   static AccraCycleRange forInstant(DateTime nowUtc, int cycleStartDay) {
+    return forOffset(nowUtc, cycleStartDay, 0);
+  }
+
+  /// Computes the cycle at [cycleOffset] relative to the active cycle (`0` = current, `-1` = previous).
+  static AccraCycleRange forOffset(
+    DateTime nowUtc,
+    int cycleStartDay,
+    int cycleOffset,
+  ) {
     if (cycleStartDay < 1 || cycleStartDay > 28) {
       throw RangeError.range(cycleStartDay, 1, 28, 'cycleStartDay');
     }
@@ -66,17 +87,24 @@ abstract final class AccraCycle {
       accraNow.day,
     );
 
-    late final DateTime start;
-    late final DateTime end;
-    if (accraNow.day >= cycleStartDay) {
-      start = DateTime.utc(accraNow.year, accraNow.month, cycleStartDay);
-      end = DateTime.utc(accraNow.year, accraNow.month + 1, cycleStartDay);
-    } else {
-      start = DateTime.utc(accraNow.year, accraNow.month - 1, cycleStartDay);
-      end = DateTime.utc(accraNow.year, accraNow.month, cycleStartDay);
-    }
+    final baseMonth = accraNow.day >= cycleStartDay
+        ? accraNow.month
+        : accraNow.month - 1;
+    final start = DateTime.utc(
+      accraNow.year,
+      baseMonth + cycleOffset,
+      cycleStartDay,
+    );
+    final end = DateTime.utc(
+      accraNow.year,
+      baseMonth + cycleOffset + 1,
+      cycleStartDay,
+    );
 
-    final daysLeft = math.max(1, end.difference(todayMidnight).inDays);
+    final rawDaysLeft = end.difference(todayMidnight).inDays;
+    final daysLeft = cycleOffset == 0
+        ? math.max(1, rawDaysLeft)
+        : math.max(0, rawDaysLeft);
     return AccraCycleRange(
       range: DateRangeUtc(
         start.millisecondsSinceEpoch,
@@ -84,5 +112,23 @@ abstract final class AccraCycle {
       ),
       daysLeft: daysLeft,
     );
+  }
+
+  /// Formats [cycle] as `Dec 2026` (calendar month) or `15 Nov – 14 Dec 2026`.
+  static String formatCycleLabel(AccraCycleRange cycle, int cycleStartDay) {
+    final start = DateTime.fromMillisecondsSinceEpoch(
+      cycle.range.startUtcMs,
+      isUtc: true,
+    );
+    if (cycleStartDay == 1) {
+      return '${_months[start.month - 1]} ${start.year}';
+    }
+    final endInclusive = DateTime.fromMillisecondsSinceEpoch(
+      cycle.range.endUtcMs,
+      isUtc: true,
+    ).subtract(const Duration(days: 1));
+    return '${start.day} ${_months[start.month - 1]} – '
+        '${endInclusive.day} ${_months[endInclusive.month - 1]} '
+        '${endInclusive.year}';
   }
 }

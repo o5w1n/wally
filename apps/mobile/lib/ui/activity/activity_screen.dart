@@ -18,14 +18,19 @@ import 'transaction_detail_sheet.dart';
 
 enum _DirectionFilter { all, outflow, inflow }
 
+/// Text scale at which search and filter button stack vertically (A11Y-5).
+const double _stackedFilterScale = 1.5;
+
 /// Activity ledger screen with All, To Sort, and Unrecognised tabs (VIS-2, FR-09, FR-11).
 class ActivityScreen extends ConsumerStatefulWidget {
   const ActivityScreen({
     super.key,
     this.initialTab = 'all',
+    this.initialCategoryId,
   });
 
   final String initialTab;
+  final String? initialCategoryId;
 
   @override
   ConsumerState<ActivityScreen> createState() => _ActivityScreenState();
@@ -47,6 +52,12 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
   }
 
   bool? _reduceMotion;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCategoryId = widget.initialCategoryId;
+  }
 
   @override
   void didChangeDependencies() {
@@ -75,6 +86,9 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
         _tabController.animateTo(target);
       }
     }
+    if (oldWidget.initialCategoryId != widget.initialCategoryId) {
+      _selectedCategoryId = widget.initialCategoryId;
+    }
   }
 
   @override
@@ -92,7 +106,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
     final unrecognisedAsync = ref.watch(unrecognisedListProvider);
     final categories =
         ref.watch(activeCategoriesStreamProvider).asData?.value ??
-            const <Category>[];
+        const <Category>[];
     final toSortCount = ref.watch(toSortCountProvider).asData?.value ?? 0;
     final unrecognised =
         unrecognisedAsync.asData?.value ?? const <RawMessage>[];
@@ -119,7 +133,9 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                 tabs: [
                   const Tab(text: 'All'),
                   Tab(
-                    text: toSortCount > 0 ? 'To Sort ($toSortCount)' : 'To Sort',
+                    text: toSortCount > 0
+                        ? 'To Sort ($toSortCount)'
+                        : 'To Sort',
                   ),
                   Tab(
                     text: unrecognisedCount > 0
@@ -235,9 +251,7 @@ class _ActivityCaptureBar extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Text(
         'Up to date',
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: semantic.mutedText,
-        ),
+        style: theme.textTheme.bodyMedium?.copyWith(color: semantic.mutedText),
       ),
     );
   }
@@ -318,23 +332,89 @@ class _AllTransactionsTab extends ConsumerWidget {
       return true;
     }).toList();
 
-    final entries = <_ActivityEntry>[];
-    String? lastDayKey;
+    final dayGroups = <String, List<TransactionWithCategory>>{};
     for (final item in filtered) {
       final key = AccraTime.accraDayKey(item.transaction.occurredAt);
-      if (key != lastDayKey) {
-        lastDayKey = key;
-        entries.add(
-          _ActivityDayHeader(
-            AccraTime.formatDayHeader(
-              item.transaction.occurredAt,
-              nowUtc: nowUtc,
-            ),
-          ),
-        );
-      }
-      entries.add(_ActivityTxnEntry(item));
+      (dayGroups[key] ??= []).add(item);
     }
+
+    final entries = <_ActivityEntry>[];
+    for (final group in dayGroups.values) {
+      var dayNet = 0;
+      for (final item in group) {
+        final txn = item.transaction;
+        if (txn.direction == Direction.inflow) {
+          dayNet += txn.amountPesewas;
+        } else {
+          dayNet -= txn.amountPesewas + txn.feePesewas + txn.taxPesewas;
+        }
+      }
+      entries.add(
+        _ActivityDayHeader(
+          AccraTime.formatDayHeader(
+            group.first.transaction.occurredAt,
+            nowUtc: nowUtc,
+          ),
+          dayNet,
+        ),
+      );
+      for (final item in group) {
+        entries.add(_ActivityTxnEntry(item));
+      }
+    }
+
+    final activeFilterCount =
+        (directionFilter != _DirectionFilter.all ? 1 : 0) +
+        (selectedCategoryId != null ? 1 : 0);
+    final selectedCategory = selectedCategoryId == null
+        ? null
+        : categories.where((c) => c.id == selectedCategoryId).firstOrNull;
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) >= _stackedFilterScale;
+
+    final searchField = TextField(
+      key: const ValueKey('activity_search_field'),
+      controller: searchController,
+      onChanged: (_) => onSearchChanged(),
+      decoration: InputDecoration(
+        hintText: 'Search name, note, or reference',
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: query.isNotEmpty
+            ? IconButton(
+                tooltip: 'Clear search',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: () {
+                  searchController.clear();
+                  onSearchChanged();
+                },
+                icon: const Icon(Icons.close),
+              )
+            : null,
+        border: const OutlineInputBorder(),
+        isDense: true,
+      ),
+    );
+
+    final filterButton = activeFilterCount > 0
+        ? FilledButton.tonalIcon(
+            key: const ValueKey('activity_filter_button'),
+            onPressed: () => _openFilterSheet(context),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            icon: const Icon(Icons.tune, size: 18),
+            label: Text(
+              'Filter · $activeFilterCount',
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          )
+        : OutlinedButton.icon(
+            key: const ValueKey('activity_filter_button'),
+            onPressed: () => _openFilterSheet(context),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+            icon: const Icon(Icons.tune, size: 18),
+            label: const Text('Filter'),
+          );
 
     return Column(
       children: [
@@ -343,72 +423,62 @@ class _AllTransactionsTab extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
-                key: const ValueKey('activity_search_field'),
-                controller: searchController,
-                onChanged: (_) => onSearchChanged(),
-                decoration: InputDecoration(
-                  hintText: 'Search name, note, or reference',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: query.isNotEmpty
-                      ? IconButton(
-                          onPressed: () {
-                            searchController.clear();
-                            onSearchChanged();
-                          },
-                          icon: const Icon(Icons.close),
-                        )
-                      : null,
-                  border: const OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+              if (stacked) ...[
+                searchField,
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [filterButton]),
+              ] else
+                Row(
                   children: [
-                    ChoiceChip(
-                      label: const Text('All'),
-                      selected: directionFilter == _DirectionFilter.all &&
-                          selectedCategoryId == null,
-                      onSelected: (_) {
+                    Expanded(child: searchField),
+                    const SizedBox(width: 8),
+                    filterButton,
+                  ],
+                ),
+              if (activeFilterCount > 0) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (directionFilter != _DirectionFilter.all)
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            onDirectionChanged(_DirectionFilter.all),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        icon: const Icon(Icons.close, size: 16),
+                        label: Text(
+                          directionFilter == _DirectionFilter.outflow
+                              ? 'Money Out'
+                              : 'Money In',
+                        ),
+                      ),
+                    if (selectedCategory != null)
+                      OutlinedButton.icon(
+                        onPressed: () => onCategoryChanged(null),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        icon: const Icon(Icons.close, size: 16),
+                        label: Text(selectedCategory.name),
+                      ),
+                    TextButton(
+                      key: const ValueKey('activity_active_clear_button'),
+                      onPressed: () {
                         onDirectionChanged(_DirectionFilter.all);
                         onCategoryChanged(null);
                       },
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('Money Out'),
-                      selected: directionFilter == _DirectionFilter.outflow,
-                      onSelected: (_) => onDirectionChanged(
-                        directionFilter == _DirectionFilter.outflow
-                            ? _DirectionFilter.all
-                            : _DirectionFilter.outflow,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
                       ),
+                      child: const Text('Clear'),
                     ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: const Text('Money In'),
-                      selected: directionFilter == _DirectionFilter.inflow,
-                      onSelected: (_) => onDirectionChanged(
-                        directionFilter == _DirectionFilter.inflow
-                            ? _DirectionFilter.all
-                            : _DirectionFilter.inflow,
-                      ),
-                    ),
-                    for (final cat in categories) ...[
-                      const SizedBox(width: 8),
-                      FilterChip(
-                        label: Text(cat.name),
-                        selected: selectedCategoryId == cat.id,
-                        onSelected: (selected) =>
-                            onCategoryChanged(selected ? cat.id : null),
-                      ),
-                    ],
                   ],
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -465,27 +535,50 @@ class _AllTransactionsTab extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final entry = entries[index];
                     return switch (entry) {
-                      _ActivityDayHeader(:final title) => Padding(
+                      _ActivityDayHeader(:final title, :final netPesewas) =>
+                        Padding(
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-                          child: Text(
-                            title,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: semantic.mutedText,
-                              fontWeight: FontWeight.w700,
+                          child: MergeSemantics(
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 2,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: semantic.mutedText,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (netPesewas != 0)
+                                    WallyMoneyText(
+                                      netPesewas,
+                                      blurred: blur,
+                                      showSign: true,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                            color: semantic.mutedText,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       _ActivityTxnEntry(:final item) => TransactionRow(
-                          key: ValueKey('txn_row_${item.transaction.id}'),
-                          showFee: true,
-                          item: item,
-                          blur: blur,
-                          nowUtc: nowUtc,
-                          onTap: () => showTransactionDetailSheet(
-                            context,
-                            item: item,
-                          ),
-                        ),
+                        key: ValueKey('txn_row_${item.transaction.id}'),
+                        showFee: true,
+                        item: item,
+                        blur: blur,
+                        nowUtc: nowUtc,
+                        onTap: () =>
+                            showTransactionDetailSheet(context, item: item),
+                      ),
                     };
                   },
                 ),
@@ -493,13 +586,26 @@ class _AllTransactionsTab extends ConsumerWidget {
       ],
     );
   }
+
+  Future<void> _openFilterSheet(BuildContext context) async {
+    final result = await showModalBottomSheet<(_DirectionFilter, String?)>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _ActivityFilterSheet(
+        categories: categories,
+        initialDirection: directionFilter,
+        initialCategoryId: selectedCategoryId,
+      ),
+    );
+    if (result == null) return;
+    onDirectionChanged(result.$1);
+    onCategoryChanged(result.$2);
+  }
 }
 
 class _ToSortTab extends ConsumerWidget {
-  const _ToSortTab({
-    required this.transactionsAsync,
-    required this.blur,
-  });
+  const _ToSortTab({required this.transactionsAsync, required this.blur});
 
   final AsyncValue<List<TransactionWithCategory>> transactionsAsync;
   final bool blur;
@@ -532,7 +638,8 @@ class _ToSortTab extends ConsumerWidget {
 
     return ListView.separated(
       itemCount: toSort.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
+      separatorBuilder: (_, _) =>
+          const Divider(height: 1, indent: 16, endIndent: 16),
       itemBuilder: (context, index) {
         final item = toSort[index];
         return TransactionRow(
@@ -585,10 +692,7 @@ class _UnrecognisedTab extends ConsumerWidget {
           minVerticalPadding: 12,
           leading: CircleAvatar(
             backgroundColor: semantic.warningContainer,
-            child: Icon(
-              Icons.help_outline,
-              color: semantic.onWarningContainer,
-            ),
+            child: Icon(Icons.help_outline, color: semantic.onWarningContainer),
           ),
           title: Text(
             '${raw.sender} · ${AccraTime.formatDateTime(raw.receivedAt)}',
@@ -615,10 +719,220 @@ sealed class _ActivityEntry {
 
 class _ActivityDayHeader extends _ActivityEntry {
   final String title;
-  const _ActivityDayHeader(this.title);
+  final int netPesewas;
+  const _ActivityDayHeader(this.title, this.netPesewas);
 }
 
 class _ActivityTxnEntry extends _ActivityEntry {
   final TransactionWithCategory item;
   const _ActivityTxnEntry(this.item);
+}
+
+class _ActivityFilterSheet extends StatefulWidget {
+  const _ActivityFilterSheet({
+    required this.categories,
+    required this.initialDirection,
+    required this.initialCategoryId,
+  });
+
+  final List<Category> categories;
+  final _DirectionFilter initialDirection;
+  final String? initialCategoryId;
+
+  @override
+  State<_ActivityFilterSheet> createState() => _ActivityFilterSheetState();
+}
+
+class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
+  late _DirectionFilter _direction;
+  String? _categoryId;
+
+  @override
+  void initState() {
+    super.initState();
+    _direction = widget.initialDirection;
+    _categoryId = widget.initialCategoryId;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final semantic = WallyTheme.semanticOf(context);
+
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 16,
+        bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _direction = _DirectionFilter.all;
+                      _categoryId = null;
+                    });
+                  },
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  child: const Text('Reset'),
+                ),
+                const Spacer(),
+                Text(
+                  'Filter',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Direction',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: semantic.mutedText,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const ValueKey('filter_direction_all'),
+                  label: const Text('All'),
+                  selected: _direction == _DirectionFilter.all,
+                  onSelected: (_) =>
+                      setState(() => _direction = _DirectionFilter.all),
+                ),
+                ChoiceChip(
+                  key: const ValueKey('filter_direction_outflow'),
+                  label: const Text('Money Out'),
+                  selected: _direction == _DirectionFilter.outflow,
+                  onSelected: (_) =>
+                      setState(() => _direction = _DirectionFilter.outflow),
+                ),
+                ChoiceChip(
+                  key: const ValueKey('filter_direction_inflow'),
+                  label: const Text('Money In'),
+                  selected: _direction == _DirectionFilter.inflow,
+                  onSelected: (_) =>
+                      setState(() => _direction = _DirectionFilter.inflow),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Category',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: semantic.mutedText,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _FilterCategoryRow(
+              key: const ValueKey('filter_category_all'),
+              label: 'All categories',
+              icon: Icons.apps_outlined,
+              iconColor: semantic.mutedText,
+              tintColor: colors.surfaceContainerHighest,
+              selected: _categoryId == null,
+              onTap: () => setState(() => _categoryId = null),
+            ),
+            for (final cat in widget.categories)
+              _FilterCategoryRow(
+                key: ValueKey('filter_category_${cat.slug}'),
+                label: cat.name,
+                icon: categoryIconData(cat.icon),
+                iconColor: legibleIconColor(
+                  parseHexColor(cat.colorHex),
+                  colors.surface,
+                  theme.brightness,
+                ),
+                tintColor: parseHexColor(cat.colorHex).withValues(alpha: 0.14),
+                selected: _categoryId == cat.id,
+                onTap: () => setState(
+                  () => _categoryId = _categoryId == cat.id ? null : cat.id,
+                ),
+              ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const ValueKey('activity_filter_apply_button'),
+              onPressed: () =>
+                  Navigator.of(context).pop((_direction, _categoryId)),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text('Apply filters'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterCategoryRow extends StatelessWidget {
+  const _FilterCategoryRow({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.iconColor,
+    required this.tintColor,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color iconColor;
+  final Color tintColor;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: tintColor,
+                child: Icon(icon, size: 18, color: iconColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (selected)
+                Icon(Icons.check, color: theme.colorScheme.primary, size: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -62,23 +62,20 @@ enum _Onboarding { notStarted, permissionGranted, done }
 
 final _screens = <_Screen>[
   _Screen('Onboarding', (_) async {}, onboarding: _Onboarding.notStarted),
-  _Screen(
-    'Onboarding budget',
-    (t) async {
-      // The first scan runs on real async IO before Continue appears.
-      final next = find.text('Continue');
-      for (var i = 0; i < 100 && next.evaluate().isEmpty; i++) {
-        await t.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
-        await t.pump();
-      }
-      await t.tap(next);
-      await t.pumpAndSettle();
-    },
-    onboarding: _Onboarding.permissionGranted,
-  ),
+  _Screen('Onboarding budget', (t) async {
+    // The first scan runs on real async IO before Continue appears.
+    final next = find.text('Continue');
+    for (var i = 0; i < 100 && next.evaluate().isEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await t.pump();
+    }
+    await t.tap(next);
+    await t.pumpAndSettle();
+  }, onboarding: _Onboarding.permissionGranted),
   _Screen('Today', (_) async {}),
+  _Screen('Spending by category', (t) => _tapKey(t, 'today_cycle_strip')),
   _Screen('Activity', (t) => _tapKey(t, 'nav_activity')),
   _Screen('Activity / To Sort', (t) => _tapKey(t, 'today_to_sort_badge')),
   _Screen(
@@ -90,22 +87,14 @@ final _screens = <_Screen>[
     (t) => _tapKey(t, 'nav_quick_log'),
     sheet: () => find.byType(BottomSheet),
   ),
-  _Screen(
-    'Quick-log manual entry',
-    (t) async {
-      await _tapKey(t, 'nav_quick_log');
-      await _tapKey(t, 'quick_log_mode_toggle');
-    },
-    sheet: () => find.byType(BottomSheet),
-  ),
-  _Screen(
-    'Sort sheet',
-    (t) async {
-      await _tapKey(t, 'today_to_sort_badge');
-      await _tapKey(t, 'txn_row_sort-1');
-    },
-    sheet: () => find.byType(BottomSheet),
-  ),
+  _Screen('Quick-log manual entry', (t) async {
+    await _tapKey(t, 'nav_quick_log');
+    await _tapKey(t, 'quick_log_mode_toggle');
+  }, sheet: () => find.byType(BottomSheet)),
+  _Screen('Sort sheet', (t) async {
+    await _tapKey(t, 'today_to_sort_badge');
+    await _tapKey(t, 'txn_row_sort-1');
+  }, sheet: () => find.byType(BottomSheet)),
   _Screen('Settings', (t) => _tapKey(t, 'nav_settings')),
 ];
 
@@ -260,41 +249,41 @@ void main() {
       );
     }
 
+    testWidgets('${screen.name}: A11Y-1 type floors and CON-1 tabular money', (
+      tester,
+    ) async {
+      await pumpScreen(tester, screen);
+      final problems = <String>{};
+      await _atEveryScrollStep(tester, screen, () async {
+        for (final paragraph in _visibleParagraphs(tester)) {
+          _checkSpans(paragraph.text, null, problems);
+        }
+        for (final field in tester.widgetList<EditableText>(
+          find.byType(EditableText),
+        )) {
+          final size = field.style.fontSize ?? 14;
+          if (size < 16) problems.add('input text ${size}sp < 16sp');
+          final isAmount = field.keyboardType.decimal ?? false;
+          final tabular =
+              field.style.fontFeatures?.any((f) => f.feature == 'tnum') ??
+              false;
+          if (isAmount && !tabular) {
+            problems.add('amount input without tabular figures');
+          }
+        }
+      });
+      expect(problems, isEmpty);
+    });
+
     testWidgets(
-      '${screen.name}: A11Y-1 type floors and CON-1 tabular money',
+      '${screen.name}: A11Y-5 renders at 200% text without overflow',
       (tester) async {
-        await pumpScreen(tester, screen);
-        final problems = <String>{};
+        await pumpScreen(tester, screen, textScale: 2.0);
         await _atEveryScrollStep(tester, screen, () async {
-          for (final paragraph in _visibleParagraphs(tester)) {
-            _checkSpans(paragraph.text, null, problems);
-          }
-          for (final field in tester.widgetList<EditableText>(
-            find.byType(EditableText),
-          )) {
-            final size = field.style.fontSize ?? 14;
-            if (size < 16) problems.add('input text ${size}sp < 16sp');
-            final isAmount = field.keyboardType.decimal ?? false;
-            final tabular = field.style.fontFeatures?.any(
-                  (f) => f.feature == 'tnum',
-                ) ??
-                false;
-            if (isAmount && !tabular) {
-              problems.add('amount input without tabular figures');
-            }
-          }
+          expect(tester.takeException(), isNull);
         });
-        expect(problems, isEmpty);
       },
     );
-
-    testWidgets('${screen.name}: A11Y-5 renders at 200% text without overflow',
-        (tester) async {
-      await pumpScreen(tester, screen, textScale: 2.0);
-      await _atEveryScrollStep(tester, screen, () async {
-        expect(tester.takeException(), isNull);
-      });
-    });
 
     testWidgets('${screen.name}: CON-3 one primary action', (tester) async {
       await pumpScreen(tester, screen);
@@ -370,8 +359,9 @@ void main() {
     }
   });
 
-  testWidgets('A11Y-7 Today hero card reads as one phrase in cedis',
-      (tester) async {
+  testWidgets('A11Y-7 Today hero card reads as one phrase in cedis', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
     await pumpScreen(tester, const _Screen('Today', _noop));
     expect(
@@ -401,35 +391,33 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('today_unrecognised_badge')));
       await tester.pump();
       await tester.pump();
-      final controller = DefaultTabController.maybeOf(
-            tester.element(find.byType(TabBar)),
-          ) ??
+      final controller =
+          DefaultTabController.maybeOf(tester.element(find.byType(TabBar))) ??
           tester.widget<TabBar>(find.byType(TabBar)).controller!;
       expect(controller.indexIsChanging, isFalse);
       expect(controller.index, 2);
     },
   );
 
-  testWidgets(
-    'A11Y-7 transaction rows read as one phrase',
-    (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpScreen(tester, const _Screen('Activity', _openActivity));
-      expect(
-        find.bySemanticsLabel(
-          RegExp(r'^Sent to AMA MENSAH, 45 cedis, fee 50 pesewas, Not Sorted Yet, '),
+  testWidgets('A11Y-7 transaction rows read as one phrase', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpScreen(tester, const _Screen('Activity', _openActivity));
+    expect(
+      find.bySemanticsLabel(
+        RegExp(
+          r'^Sent to AMA MENSAH, 45 cedis, fee 50 pesewas, Not Sorted Yet, ',
         ),
-        findsWidgets,
-      );
-      expect(
-        find.bySemanticsLabel(
-          RegExp(r'^Received from KOFI BOATENG, 1,250 cedis 50 pesewas, '),
-        ),
-        findsWidgets,
-      );
-      handle.dispose();
-    },
-  );
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^Received from KOFI BOATENG, 1,250 cedis 50 pesewas, '),
+      ),
+      findsWidgets,
+    );
+    handle.dispose();
+  });
 
   testWidgets(
     'FB-4 a filter with no matches offers one action that clears it',
@@ -448,27 +436,29 @@ void main() {
     },
   );
 
-  test('ERR-1 amount fields accept digits and one "." with at most 2 decimals',
-      () {
-    final formatter = AmountInputFormatter();
-    String type(String text) => formatter
-        .formatEditUpdate(
-          TextEditingValue.empty,
-          TextEditingValue(
-            text: text,
-            selection: TextSelection.collapsed(offset: text.length),
-          ),
-        )
-        .text;
+  test(
+    'ERR-1 amount fields accept digits and one "." with at most 2 decimals',
+    () {
+      final formatter = AmountInputFormatter();
+      String type(String text) => formatter
+          .formatEditUpdate(
+            TextEditingValue.empty,
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            ),
+          )
+          .text;
 
-    expect(type('12'), '12');
-    expect(type('12.5'), '12.5');
-    expect(type('12.50'), '12.50');
-    expect(type('12.505'), '');
-    expect(type('1.2.3'), '');
-    expect(type('12a'), '');
-    expect(type('-5'), '');
-  });
+      expect(type('12'), '12');
+      expect(type('12.5'), '12.5');
+      expect(type('12.50'), '12.50');
+      expect(type('12.505'), '');
+      expect(type('1.2.3'), '');
+      expect(type('12a'), '');
+      expect(type('-5'), '');
+    },
+  );
 
   testWidgets(
     'ERR-3 export failure shows a plain message, not platform error text',
@@ -503,9 +493,7 @@ void main() {
       await tester.ensureVisible(tile);
       await tester.pumpAndSettle();
       await tester.tap(tile);
-      for (var i = 0;
-          i < 60 && find.byType(SnackBar).evaluate().isEmpty;
-          i++) {
+      for (var i = 0; i < 60 && find.byType(SnackBar).evaluate().isEmpty; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );
@@ -555,10 +543,8 @@ void _checkSpans(InlineSpan span, TextStyle? inherited, Set<String> out) {
       final floor = _twelveSpAllowed.hasMatch(text) ? 12 : 14;
       if (size < floor) out.add('"$text" ${size}sp < ${floor}sp');
     }
-    final hasTabular = style?.fontFeatures?.any(
-          (f) => f.feature == 'tnum',
-        ) ??
-        false;
+    final hasTabular =
+        style?.fontFeatures?.any((f) => f.feature == 'tnum') ?? false;
     if (RegExp(r'GH₵\s?[\d•]').hasMatch(text) && !hasTabular) {
       out.add('"$text" money without tabular figures');
     }
@@ -621,9 +607,10 @@ Iterable<Element> _primaryButtons(WidgetTester tester, _Screen screen) sync* {
     final primary = Theme.of(element).colorScheme.primary;
     final background =
         button.style?.backgroundColor?.resolve(const <WidgetState>{}) ??
-        button.defaultStyleOf(element).backgroundColor?.resolve(
-              const <WidgetState>{},
-            );
+        button
+            .defaultStyleOf(element)
+            .backgroundColor
+            ?.resolve(const <WidgetState>{});
     if (background == primary) yield element;
   }
 }

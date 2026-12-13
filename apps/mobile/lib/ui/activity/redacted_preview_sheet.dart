@@ -17,10 +17,8 @@ Future<void> showRedactedPreviewSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheetContext) => _RedactedPreviewSheetBody(
-      raw: raw,
-      parentContext: context,
-    ),
+    builder: (sheetContext) =>
+        _RedactedPreviewSheetBody(raw: raw, parentContext: context),
   );
 }
 
@@ -81,10 +79,9 @@ class _RedactedPreviewSheetBodyState
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await ref.read(smsBridgeProvider).shareText(
-            text: redactedText,
-            subject: 'Wally redacted MoMo sample',
-          );
+      await ref
+          .read(smsBridgeProvider)
+          .shareText(text: redactedText, subject: 'Wally redacted MoMo sample');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -132,9 +129,7 @@ class _RedactedPreviewSheetBodyState
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: const Text('Cancel'),
                 ),
                 const Spacer(),
@@ -172,6 +167,25 @@ class _RedactedPreviewSheetBodyState
               ),
             ),
             const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                key: const ValueKey('redacted_legend_badge'),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: semantic.warningContainer,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'Hidden before sharing',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.onWarningContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             Text(
               'Highlighted parts have been hidden. Only what you share leaves this phone.',
               style: theme.textTheme.bodyMedium?.copyWith(

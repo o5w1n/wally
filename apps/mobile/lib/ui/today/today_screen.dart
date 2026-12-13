@@ -143,6 +143,7 @@ class TodayScreen extends ConsumerWidget {
                 key: const ValueKey('today_cycle_strip'),
                 totals: safeSnapshot.totals,
                 blur: blur,
+                onTap: () => context.push('/spending'),
               ),
             ),
             if (safeSnapshot.totals.cashPoolRemaining > 0) ...[
@@ -621,10 +622,12 @@ class _CycleMetricsStrip extends StatelessWidget {
     super.key,
     required this.totals,
     required this.blur,
+    required this.onTap,
   });
 
   final PeriodTotals totals;
   final bool blur;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -634,63 +637,77 @@ class _CycleMetricsStrip extends StatelessWidget {
     final stacked =
         MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
 
-    if (stacked) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _StackedMetricRow(
-            label: 'Money in',
-            pesewas: totals.moneyIn,
-            blur: blur,
-            color: semantic.positive,
-          ),
-          const SizedBox(height: 8),
-          _StackedMetricRow(
-            label: 'Outflow',
-            pesewas: totals.totalOutflow,
-            blur: blur,
-            color: colors.onSurface,
-          ),
-          const SizedBox(height: 8),
-          _StackedMetricRow(
-            label: 'Fees',
-            pesewas: totals.fees,
-            blur: blur,
-            color: semantic.warning,
-          ),
-        ],
-      );
-    }
+    final content = stacked
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _StackedMetricRow(
+                label: 'Money in',
+                pesewas: totals.moneyIn,
+                blur: blur,
+                color: semantic.positive,
+              ),
+              const SizedBox(height: 8),
+              _StackedMetricRow(
+                label: 'Outflow',
+                pesewas: totals.totalOutflow,
+                blur: blur,
+                color: colors.onSurface,
+              ),
+              const SizedBox(height: 8),
+              _StackedMetricRow(
+                label: 'Fees',
+                pesewas: totals.fees,
+                blur: blur,
+                color: semantic.warning,
+              ),
+            ],
+          )
+        : Row(
+            children: [
+              Expanded(
+                child: _MetricColumn(
+                  label: 'Money in',
+                  pesewas: totals.moneyIn,
+                  blur: blur,
+                  color: semantic.positive,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MetricColumn(
+                  label: 'Outflow',
+                  pesewas: totals.totalOutflow,
+                  blur: blur,
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MetricColumn(
+                  label: 'Fees',
+                  pesewas: totals.fees,
+                  blur: blur,
+                  color: semantic.warning,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right, size: 20, color: semantic.mutedText),
+            ],
+          );
 
-    return Row(
-      children: [
-        Expanded(
-          child: _MetricColumn(
-            label: 'Money in',
-            pesewas: totals.moneyIn,
-            blur: blur,
-            color: semantic.positive,
+    return MergeSemantics(
+      child: Semantics(
+        hint: 'View spending by category',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: content,
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _MetricColumn(
-            label: 'Outflow',
-            pesewas: totals.totalOutflow,
-            blur: blur,
-            color: colors.onSurface,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _MetricColumn(
-            label: 'Fees',
-            pesewas: totals.fees,
-            blur: blur,
-            color: semantic.warning,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
