@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -93,9 +94,131 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
 
     // Screen 08 (Payoff) always sits on Deep Green (#044035) in light and dark mode.
     if (isReady) {
-      return Scaffold(
-        key: const ValueKey('onboarding_payoff_screen'),
-        backgroundColor: brand.deepGreen,
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light.copyWith(
+          statusBarColor: Colors.transparent,
+        ),
+        child: Scaffold(
+          key: const ValueKey('onboarding_payoff_screen'),
+          backgroundColor: brand.deepGreen,
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 48, 24, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const PayoffCheckIllustration(size: 72),
+                            const SizedBox(height: 24),
+                            Text(
+                              'All done',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                fontSize: 28,
+                                height: 1.2,
+                                fontWeight: FontWeight.w800,
+                                color: brand.onGreenInk,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Your MoMo history is ready.',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontSize: 16,
+                                color: brand.onGreenMuted,
+                              ),
+                            ),
+                            if (payoff != null) ...[
+                              const SizedBox(height: 36),
+                              MergeSemantics(
+                                child: Column(
+                                  key: const ValueKey(
+                                    'first_scan_payoff_block',
+                                  ),
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    _PayoffCountUpAmount(
+                                      targetPesewas: payoff.outflowPesewas,
+                                      color: brand.butter,
+                                      style: theme.textTheme.displaySmall,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      payoff.periodLabel,
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: brand.onGreenInk,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 18),
+                            Text(
+                              'Found ${summary.newTransactions} transactions and ${summary.unrecognised} unrecognised messages',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 14,
+                                height: 1.4,
+                                color: brand.onGreenMuted,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                      child: FilledButton(
+                        onPressed: _finishing ? null : _continueToBudgetSetup,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                          shape: const StadiumBorder(),
+                          backgroundColor: brand.butter,
+                          foregroundColor: brand.charcoal,
+                          textStyle: const TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: const Text('Continue'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final surfaceOverlay =
+        (theme.brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: surfaceOverlay,
+      child: Scaffold(
+        key: const ValueKey('onboarding_first_scan_screen'),
+        backgroundColor: brand.surface,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -105,245 +228,146 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                 children: [
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 48, 24, 16),
+                      padding: const EdgeInsets.fromLTRB(24, 56, 24, 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          const PayoffCheckIllustration(size: 72),
-                          const SizedBox(height: 24),
-                          Text(
-                            'All done',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              fontSize: 28,
-                              height: 1.2,
-                              fontWeight: FontWeight.w800,
-                              color: brand.onGreenInk,
+                          if (hasError) ...[
+                            Container(
+                              width: 72,
+                              height: 72,
+                              decoration: BoxDecoration(
+                                color: semantic.warningContainer,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.error_outline,
+                                color: semantic.onWarningContainer,
+                                size: 36,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Your MoMo history is ready.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 16,
-                              color: brand.onGreenMuted,
+                            const SizedBox(height: 24),
+                            Text(
+                              'Could not finish reading messages',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: brand.ink,
+                              ),
                             ),
-                          ),
-                          if (payoff != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              effectiveError,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontSize: 16,
+                                color: brand.mutedInk,
+                              ),
+                            ),
+                          ] else ...[
+                            const WallyMascotMark(
+                              size: 100,
+                              card3Variant: WallyCard3Variant.deepGreen,
+                            ),
                             const SizedBox(height: 36),
-                            MergeSemantics(
-                              child: Column(
-                                key: const ValueKey('first_scan_payoff_block'),
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  _PayoffCountUpAmount(
-                                    targetPesewas: payoff.outflowPesewas,
-                                    color: brand.butter,
-                                    style: theme.textTheme.displaySmall,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    payoff.periodLabel,
-                                    textAlign: TextAlign.center,
-                                    style: theme.textTheme.bodyLarge?.copyWith(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: brand.onGreenInk,
-                                    ),
-                                  ),
+                            Text(
+                              'Setting up your MoMo ledger',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontSize: 24,
+                                height: 1.25,
+                                fontWeight: FontWeight.w800,
+                                color: brand.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                value: scanState.total > 0
+                                    ? progressValue
+                                    : (MediaQuery.disableAnimationsOf(context)
+                                          ? 0.0
+                                          : null),
+                                minHeight: 8,
+                                backgroundColor: brand.subtleTrack,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  brand.primaryFill,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              scanState.total > 0
+                                  ? 'Reading your MoMo messages: ${scanState.done} of ${scanState.total}'
+                                  : 'Checking your MoMo messages...',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: brand.ink,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
                                 ],
                               ),
                             ),
-                          ],
-                          const SizedBox(height: 18),
-                          Text(
-                            'Found ${summary.newTransactions} transactions and ${summary.unrecognised} unrecognised messages',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              height: 1.4,
-                              color: brand.onGreenMuted,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                    child: FilledButton(
-                      onPressed: _finishing ? null : _continueToBudgetSetup,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        shape: const StadiumBorder(),
-                        backgroundColor: brand.butter,
-                        foregroundColor: brand.charcoal,
-                        textStyle: const TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      child: const Text('Continue'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Scaffold(
-      key: const ValueKey('onboarding_first_scan_screen'),
-      backgroundColor: brand.surface,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 56, 24, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        if (hasError) ...[
-                          Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              color: semantic.warningContainer,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.error_outline,
-                              color: semantic.onWarningContainer,
-                              size: 36,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          Text(
-                            'Could not finish reading messages',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: brand.ink,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            effectiveError,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 16,
-                              color: brand.mutedInk,
-                            ),
-                          ),
-                        ] else ...[
-                          const WallyMascotMark(
-                            size: 100,
-                            card3Variant: WallyCard3Variant.deepGreen,
-                          ),
-                          const SizedBox(height: 36),
-                          Text(
-                            'Setting up your MoMo ledger',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontSize: 24,
-                              height: 1.25,
-                              fontWeight: FontWeight.w800,
-                              color: brand.ink,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: LinearProgressIndicator(
-                              value: progressValue,
-                              minHeight: 8,
-                              backgroundColor: brand.subtleTrack,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                brand.primaryFill,
+                            const SizedBox(height: 10),
+                            Text(
+                              'Everything stays on your phone.',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 14,
+                                color: brand.mutedInk,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 18),
-                          Text(
-                            'Reading your MoMo messages: ${scanState.done} of ${scanState.total}',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: brand.ink,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (hasError)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FilledButton(
+                            onPressed: _finishing ? null : _retryFirstScan,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              shape: const StadiumBorder(),
+                              backgroundColor: brand.primaryFill,
+                              foregroundColor: brand.onPrimaryFill,
+                              textStyle: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
+                            child: const Text('Try scan again'),
                           ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Everything stays on your phone.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              color: brand.mutedInk,
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _finishing
+                                ? null
+                                : _completeManualOnboarding,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              foregroundColor: brand.ink,
+                              textStyle: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
+                            child: const Text('Use manual entry instead'),
                           ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-                if (hasError)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        FilledButton(
-                          onPressed: _finishing ? null : _retryFirstScan,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.primaryFill,
-                            foregroundColor: brand.onPrimaryFill,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          child: const Text('Try scan again'),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: _finishing
-                              ? null
-                              : _completeManualOnboarding,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
-                            foregroundColor: brand.ink,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          child: const Text('Use manual entry instead'),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

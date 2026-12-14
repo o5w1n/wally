@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/onboarding/first_scan_screen.dart';
 import 'package:wally_mobile/ui/onboarding/restricted_settings_screen.dart';
+import 'package:wally_mobile/ui/onboarding/wally_mascot_mark.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_mobile/ui/today/today_screen.dart';
 
@@ -20,6 +22,7 @@ class _FakeSmsBridge implements SmsBridge {
   PermissionRequestOutcome nextRequestOutcome = PermissionRequestOutcome.denied;
   List<InboxSmsRecord> inboxRecords = [];
   List<PendingSmsRecord> pendingQueue = [];
+  Completer<void>? openCursorGate;
   Completer<void>? secondPageGate;
 
   int requestPermissionCalls = 0;
@@ -57,6 +60,9 @@ class _FakeSmsBridge implements SmsBridge {
     required List<String> senders,
     int? sinceUtcMs,
   }) async {
+    if (openCursorGate != null) {
+      await openCursorGate!.future;
+    }
     final allowed = senders.map((s) => s.trim().toLowerCase()).toSet();
     _filtered =
         inboxRecords
@@ -732,6 +738,117 @@ void main() {
         expect(plan.budgetPesewas, 4000);
         expect(plan.cycleStartDay, 1);
         expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'splash drops overlay and switches Card 3 to paper after 2550ms with light status bar icons',
+      (tester) async {
+        await pumpWallyApp(tester, settle: false);
+
+        // Before green reveal: dark status bar icons, Deep Green Card 3
+        var region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('onboarding_splash_screen')),
+            matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+          ),
+        );
+        expect(region.value.statusBarIconBrightness, Brightness.dark);
+
+        // Advance past 2550ms (to ~2650ms)
+        await tester.pump(const Duration(milliseconds: 2600));
+        expect(find.byType(WallyCard3Overlay), findsNothing);
+        final mark = tester.widget<WallyMascotMark>(
+          find.byType(WallyMascotMark),
+        );
+        expect(mark.card3Variant, WallyCard3Variant.paper);
+
+        region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('onboarding_splash_screen')),
+            matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+          ),
+        );
+        expect(region.value.statusBarIconBrightness, Brightness.light);
+
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'welcome carousel switches status bar icons to light on deep green Slide 04',
+      (tester) async {
+        await pumpWallyApp(tester);
+
+        Brightness statusIconBrightness() {
+          final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+            find.ancestor(
+              of: find.byKey(const ValueKey('onboarding_welcome_screen')),
+              matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+            ),
+          );
+          return region.value.statusBarIconBrightness!;
+        }
+
+        expect(statusIconBrightness(), Brightness.dark);
+        await tester.drag(find.byType(PageView), const Offset(-400, 0));
+        await tester.pumpAndSettle();
+        expect(statusIconBrightness(), Brightness.dark);
+        await tester.drag(find.byType(PageView), const Offset(-400, 0));
+        await tester.pumpAndSettle();
+        expect(statusIconBrightness(), Brightness.dark);
+        await tester.drag(find.byType(PageView), const Offset(-400, 0));
+        await tester.pumpAndSettle();
+        expect(statusIconBrightness(), Brightness.light);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'FirstScanScreen shows Checking copy instead of 0 of 0 and uses light status bar on payoff',
+      (tester) async {
+        bridge.nextRequestOutcome = PermissionRequestOutcome.granted;
+        final cursorGate = Completer<void>();
+        bridge.openCursorGate = cursorGate;
+        bridge.inboxRecords = const [
+          InboxSmsRecord(
+            smsId: 1,
+            address: 'MobileMoney',
+            body: sampleSms1,
+            dateUtcMs: 1790000000000,
+          ),
+        ];
+
+        await openDisclosure(tester);
+        await tester.tap(find.text('Allow Wally to read MoMo messages'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 20));
+
+        expect(find.text('Checking your MoMo messages...'), findsOneWidget);
+        expect(find.textContaining('0 of 0'), findsNothing);
+
+        cursorGate.complete();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('onboarding_payoff_screen')),
+          findsOneWidget,
+        );
+        final payoffRegion = tester
+            .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+              find.ancestor(
+                of: find.byKey(const ValueKey('onboarding_payoff_screen')),
+                matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+              ),
+            );
+        expect(payoffRegion.value.statusBarIconBrightness, Brightness.light);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();

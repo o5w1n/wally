@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -92,130 +93,139 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      key: const ValueKey('onboarding_disclosure_screen'),
-      backgroundColor: brand.surface,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      onPressed: _submitting ? null : _onBackPressed,
-                      tooltip: 'Back',
-                      icon: Icon(Icons.arrow_back, color: brand.ink),
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(48, 48),
+    final overlayStyle =
+        (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        key: const ValueKey('onboarding_disclosure_screen'),
+        backgroundColor: brand.surface,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        onPressed: _submitting ? null : _onBackPressed,
+                        tooltip: 'Back',
+                        icon: Icon(Icons.arrow_back, color: brand.ink),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Center(
+                            child: DisclosurePadlockIllustration(size: 76),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            'Let Wally read your MoMo messages',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontSize: 28,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              color: brand.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          _DisclosurePoint(
+                            icon: Icons.check_circle_outline,
+                            iconColor: isDark ? brand.butter : brand.deepGreen,
+                            textColor: brand.ink,
+                            text: 'Reads only MTN MoMo alerts (MobileMoney)',
+                          ),
+                          const SizedBox(height: 16),
+                          _DisclosurePoint(
+                            icon: Icons.visibility_off_outlined,
+                            iconColor: brand.mutedInk,
+                            textColor: brand.ink,
+                            text: 'Wally never reads personal messages or OTP codes',
+                          ),
+                          const SizedBox(height: 16),
+                          _DisclosurePoint(
+                            icon: Icons.phonelink_lock_outlined,
+                            iconColor: isDark ? brand.butter : brand.deepGreen,
+                            textColor: brand.ink,
+                            text: 'Nothing leaves your phone. Everything stays offline.',
+                          ),
+                          if (isDenied) ...[
+                            const SizedBox(height: 22),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: brand.stepBadgeBg,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(
+                                'SMS permission was not granted. You can allow it now or choose Not now to enter transactions manually.',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontSize: 14,
+                                  height: 1.4,
+                                  color: brand.ink,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Center(
-                          child: DisclosurePadlockIllustration(size: 76),
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          'Let Wally read your MoMo messages',
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontSize: 28,
-                            height: 1.2,
-                            fontWeight: FontWeight.w800,
-                            color: brand.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        _DisclosurePoint(
-                          icon: Icons.check_circle_outline,
-                          iconColor: isDark ? brand.butter : brand.deepGreen,
-                          textColor: brand.ink,
-                          text: 'Reads only MTN MoMo alerts (MobileMoney)',
-                        ),
-                        const SizedBox(height: 16),
-                        _DisclosurePoint(
-                          icon: Icons.visibility_off_outlined,
-                          iconColor: brand.mutedInk,
-                          textColor: brand.ink,
-                          text: 'Wally never reads personal messages or OTP codes',
-                        ),
-                        const SizedBox(height: 16),
-                        _DisclosurePoint(
-                          icon: Icons.phonelink_lock_outlined,
-                          iconColor: isDark ? brand.butter : brand.deepGreen,
-                          textColor: brand.ink,
-                          text: 'Nothing leaves your phone. Everything stays offline.',
-                        ),
-                        if (isDenied) ...[
-                          const SizedBox(height: 22),
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: brand.stepBadgeBg,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Text(
-                              'SMS permission was not granted. You can allow it now or choose Not now to enter transactions manually.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontSize: 14,
-                                height: 1.4,
-                                color: brand.ink,
-                              ),
+                        FilledButton(
+                          onPressed: _submitting ? null : _onAllowPressed,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                            shape: const StadiumBorder(),
+                            backgroundColor: brand.primaryFill,
+                            foregroundColor: brand.onPrimaryFill,
+                            textStyle: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ],
+                          child: const Text(
+                            'Allow Wally to read MoMo messages',
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _submitting ? null : _onNotNowPressed,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            foregroundColor: brand.ink,
+                            textStyle: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          child: const Text('Not now'),
+                        ),
                       ],
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FilledButton(
-                        onPressed: _submitting ? null : _onAllowPressed,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          shape: const StadiumBorder(),
-                          backgroundColor: brand.primaryFill,
-                          foregroundColor: brand.onPrimaryFill,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: const Text('Allow Wally to read MoMo messages'),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: _submitting ? null : _onNotNowPressed,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          foregroundColor: brand.ink,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        child: const Text('Not now'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

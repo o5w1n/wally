@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -102,242 +103,259 @@ class _OnboardingBudgetScreenState
     final parsed = Money.tryParsePesewas(raw);
     final canSave = parsed != null && parsed > 0;
 
-    return Scaffold(
-      key: const ValueKey('onboarding_budget_screen'),
-      backgroundColor: brand.surface,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Align(
-                          alignment: Alignment.centerLeft,
-                          child: BudgetWalletCoinIllustration(size: 70),
-                        ),
-                        const SizedBox(height: 22),
-                        Text(
-                          'Set a monthly budget',
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontSize: 28,
-                            height: 1.2,
-                            fontWeight: FontWeight.w800,
-                            color: brand.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'One monthly budget shows your daily Safe\u2011to\u2011Spend. Change or skip anytime.',
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontSize: 16,
-                            height: 1.45,
-                            color: brand.mutedInk,
-                          ),
-                        ),
-                        if (refOutflow != null) ...[
-                          const SizedBox(height: 20),
-                          Text(
-                            '${refOutflow.anchorPrefix}: ${Money.formatGhs(refOutflow.outflowPesewas)}',
-                            semanticsLabel:
-                                '${refOutflow.anchorPrefix}: ${spokenCedis(refOutflow.outflowPesewas)}',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              color: brand.mutedInk,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Align(
+    final overlayStyle =
+        (theme.brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        key: const ValueKey('onboarding_budget_screen'),
+        backgroundColor: brand.surface,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Align(
                             alignment: Alignment.centerLeft,
-                            child: TextButton(
-                              key: const ValueKey(
-                                'onboarding_use_reference_button',
-                              ),
-                              onPressed: _saving
-                                  ? null
-                                  : () {
-                                      setState(() {
-                                        _amountController.text =
-                                            Money.formatPlain(
-                                              refOutflow.outflowPesewas,
-                                            );
-                                        _errorText = null;
-                                      });
-                                    },
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 48),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 12,
-                                ),
-                                shape: const StadiumBorder(),
-                                backgroundColor: brand.butter,
-                                foregroundColor: brand.charcoal,
-                                textStyle: const TextStyle(
-                                  fontFamily: 'Montserrat',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              child: Text(
-                                'Use ${Money.formatGhs(refOutflow.outflowPesewas, trimZeroDecimals: true)}',
-                                semanticsLabel:
-                                    'Use ${spokenCedis(refOutflow.outflowPesewas)}',
-                                style: const TextStyle(
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
-                              ),
+                            child: BudgetWalletCoinIllustration(size: 70),
+                          ),
+                          const SizedBox(height: 22),
+                          Text(
+                            'Set a monthly budget',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontSize: 28,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              color: brand.ink,
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 20),
-                        TextField(
-                          key: const ValueKey('onboarding_budget_amount_field'),
-                          controller: _amountController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: [AmountInputFormatter()],
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: brand.ink,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                          decoration: InputDecoration(
-                            labelText: 'Monthly budget (GH₵)',
-                            labelStyle: TextStyle(
+                          const SizedBox(height: 12),
+                          Text(
+                            'One monthly budget shows your daily Safe\u2011to\u2011Spend. Change or skip anytime.',
+                            style: theme.textTheme.bodyLarge?.copyWith(
                               fontSize: 16,
+                              height: 1.45,
                               color: brand.mutedInk,
                             ),
-                            prefixText: 'GH₵ ',
-                            prefixStyle: TextStyle(
+                          ),
+                          if (refOutflow != null) ...[
+                            const SizedBox(height: 20),
+                            Text(
+                              '${refOutflow.anchorPrefix}: ${Money.formatGhs(refOutflow.outflowPesewas)}',
+                              semanticsLabel:
+                                  '${refOutflow.anchorPrefix}: ${spokenCedis(refOutflow.outflowPesewas)}',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 14,
+                                color: brand.mutedInk,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                key: const ValueKey(
+                                  'onboarding_use_reference_button',
+                                ),
+                                onPressed: _saving
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          _amountController.text =
+                                              Money.formatPlain(
+                                                refOutflow.outflowPesewas,
+                                              );
+                                          _errorText = null;
+                                        });
+                                      },
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 12,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                  backgroundColor: brand.butter,
+                                  foregroundColor: brand.charcoal,
+                                  textStyle: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                child: Text(
+                                  'Use ${Money.formatGhs(refOutflow.outflowPesewas, trimZeroDecimals: true)}',
+                                  semanticsLabel:
+                                      'Use ${spokenCedis(refOutflow.outflowPesewas)}',
+                                  style: const TextStyle(
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 20),
+                          TextField(
+                            key: const ValueKey(
+                              'onboarding_budget_amount_field',
+                            ),
+                            controller: _amountController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [AmountInputFormatter()],
+                            style: theme.textTheme.titleLarge?.copyWith(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
                               color: brand.ink,
-                            ),
-                            hintText: '1500.00',
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: brand.subtleBorder,
-                                width: 1.5,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: brand.primaryFill,
-                                width: 2,
-                              ),
-                            ),
-                            errorBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: theme.colorScheme.error,
-                                width: 1.5,
-                              ),
-                            ),
-                            focusedErrorBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: theme.colorScheme.error,
-                                width: 2,
-                              ),
-                            ),
-                            errorText: _errorText,
-                          ),
-                          onChanged: (_) {
-                            setState(() {
-                              _errorText = null;
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Resets on the 1st of each month. Change to payday in Settings.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 14,
-                            height: 1.4,
-                            color: brand.mutedInk,
-                          ),
-                        ),
-                        if (!canSave && raw.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            'Enter an amount above GH₵0.00',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
+                            ),
+                            decoration: InputDecoration(
+                              labelText: 'Monthly budget (GH₵)',
+                              labelStyle: TextStyle(
+                                fontSize: 16,
+                                color: brand.mutedInk,
+                              ),
+                              prefixText: 'GH₵ ',
+                              prefixStyle: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: brand.ink,
+                              ),
+                              hintText: '1500.00',
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: brand.subtleBorder,
+                                  width: 1.5,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: brand.primaryFill,
+                                  width: 2,
+                                ),
+                              ),
+                              errorBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: theme.colorScheme.error,
+                                  width: 1.5,
+                                ),
+                              ),
+                              focusedErrorBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: theme.colorScheme.error,
+                                  width: 2,
+                                ),
+                              ),
+                              errorText: _errorText,
+                            ),
+                            onChanged: (_) {
+                              setState(() {
+                                _errorText = null;
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Resets on the 1st of each month. Change to payday in Settings.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 14,
+                              height: 1.4,
                               color: brand.mutedInk,
                             ),
                           ),
+                          if (!canSave && raw.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'Enter an amount above GH₵0.00',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 14,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: brand.mutedInk,
+                              ),
+                            ),
+                          ],
                         ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton(
+                          key: const ValueKey('onboarding_save_budget_button'),
+                          onPressed: _saving || !canSave
+                              ? null
+                              : _saveAndFinish,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                            shape: const StadiumBorder(),
+                            backgroundColor: brand.primaryFill,
+                            foregroundColor: brand.onPrimaryFill,
+                            textStyle: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: Text(
+                            canSave
+                                ? 'Save ${Money.formatGhs(parsed)} budget'
+                                : 'Save budget',
+                            semanticsLabel: canSave
+                                ? 'Save ${spokenCedis(parsed)} budget'
+                                : null,
+                            style: const TextStyle(
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          key: const ValueKey('onboarding_skip_budget_button'),
+                          onPressed: _saving ? null : _skipAndFinish,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            foregroundColor: brand.ink,
+                            textStyle: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          child: const Text('Skip for now'),
+                        ),
                       ],
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FilledButton(
-                        key: const ValueKey('onboarding_save_budget_button'),
-                        onPressed: _saving || !canSave ? null : _saveAndFinish,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          shape: const StadiumBorder(),
-                          backgroundColor: brand.primaryFill,
-                          foregroundColor: brand.onPrimaryFill,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: Text(
-                          canSave
-                              ? 'Save ${Money.formatGhs(parsed)} budget'
-                              : 'Save budget',
-                          semanticsLabel: canSave
-                              ? 'Save ${spokenCedis(parsed)} budget'
-                              : null,
-                          style: const TextStyle(
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        key: const ValueKey('onboarding_skip_budget_button'),
-                        onPressed: _saving ? null : _skipAndFinish,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          foregroundColor: brand.ink,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        child: const Text('Skip for now'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

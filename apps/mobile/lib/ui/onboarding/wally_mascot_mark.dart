@@ -14,6 +14,7 @@ class WallyMascotMark extends StatelessWidget {
     super.key,
     this.size = 108,
     this.card3Variant = WallyCard3Variant.deepGreen,
+    this.card3ColorOverride,
     this.card1OffsetY = 0,
     this.card1Scale = 1,
     this.card1Opacity = 1,
@@ -35,6 +36,7 @@ class WallyMascotMark extends StatelessWidget {
 
   final double size;
   final WallyCard3Variant card3Variant;
+  final Color? card3ColorOverride;
   final double card1OffsetY;
   final double card1Scale;
   final double card1Opacity;
@@ -66,6 +68,7 @@ class WallyMascotMark extends StatelessWidget {
         child: CustomPaint(
           painter: _WallyMascotPainter(
             card3Variant: card3Variant,
+            card3ColorOverride: card3ColorOverride,
             card1OffsetY: card1OffsetY,
             card1Scale: card1Scale,
             card1Opacity: card1Opacity,
@@ -88,6 +91,43 @@ class WallyMascotMark extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shared Hero shuttle crossfading Card 3 from Paper to Deep Green during flight.
+Widget wallyMascotHeroShuttle(
+  BuildContext flightContext,
+  Animation<double> animation,
+  HeroFlightDirection flightDirection,
+  BuildContext fromHeroContext,
+  BuildContext toHeroContext,
+) {
+  final fromHero = fromHeroContext.widget as Hero;
+  final startsPaper =
+      fromHero.child is WallyMascotMark &&
+      (fromHero.child as WallyMascotMark).card3Variant ==
+          WallyCard3Variant.paper;
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      final size = constraints.maxWidth.isFinite ? constraints.maxWidth : 112.0;
+      return AnimatedBuilder(
+        animation: animation,
+        builder: (context, _) {
+          final color = startsPaper
+              ? Color.lerp(
+                  const Color(0xFFFFFBF2),
+                  const Color(0xFF044035),
+                  Curves.easeInOut.transform(animation.value),
+                )
+              : null;
+          return WallyMascotMark(
+            size: size,
+            card3Variant: WallyCard3Variant.deepGreen,
+            card3ColorOverride: color,
+          );
+        },
+      );
+    },
+  );
 }
 
 /// Draws ONLY Card 3 in solid Paper (#FFFBF2) in the same coordinate frame as [WallyMascotMark].
@@ -136,6 +176,7 @@ class WallyCard3Overlay extends StatelessWidget {
 class _WallyMascotPainter extends CustomPainter {
   _WallyMascotPainter({
     required this.card3Variant,
+    required this.card3ColorOverride,
     required this.card1OffsetY,
     required this.card1Scale,
     required this.card1Opacity,
@@ -156,6 +197,7 @@ class _WallyMascotPainter extends CustomPainter {
   });
 
   final WallyCard3Variant card3Variant;
+  final Color? card3ColorOverride;
   final double card1OffsetY;
   final double card1Scale;
   final double card1Opacity;
@@ -269,7 +311,9 @@ class _WallyMascotPainter extends CustomPainter {
       _drawTransformedLayer(
         canvas,
         path: _card3,
-        color: card3Variant == WallyCard3Variant.paper ? _paper : _deepGreen,
+        color:
+            card3ColorOverride ??
+            (card3Variant == WallyCard3Variant.paper ? _paper : _deepGreen),
         offsetY: card3OffsetY / sy,
         scale: card3Scale,
         opacity: card3Opacity,
@@ -308,6 +352,7 @@ class _WallyMascotPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _WallyMascotPainter oldDelegate) {
     return oldDelegate.card3Variant != card3Variant ||
+        oldDelegate.card3ColorOverride != card3ColorOverride ||
         oldDelegate.card1OffsetY != card1OffsetY ||
         oldDelegate.card1Scale != card1Scale ||
         oldDelegate.card1Opacity != card1Opacity ||

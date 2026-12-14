@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -143,145 +144,154 @@ class _RestrictedSettingsScreenState
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
 
-    return Scaffold(
-      key: const ValueKey('onboarding_restricted_screen'),
-      backgroundColor: brand.surface,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      onPressed: _busy ? null : _onBackPressed,
-                      tooltip: 'Back',
-                      icon: Icon(Icons.arrow_back, color: brand.ink),
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(48, 48),
+    final overlayStyle =
+        (theme.brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        key: const ValueKey('onboarding_restricted_screen'),
+        backgroundColor: brand.surface,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        onPressed: _busy ? null : _onBackPressed,
+                        tooltip: 'Back',
+                        icon: Icon(Icons.arrow_back, color: brand.ink),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Center(
+                            child: RestrictedGearIllustration(size: 76),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            'Allow restricted settings',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontSize: 28,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              color: brand.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Android blocks SMS permissions for apps installed outside Google Play until you allow restricted settings once.',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: 16,
+                              height: 1.45,
+                              color: brand.mutedInk,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          _RestrictedStepRow(
+                            number: '1',
+                            text: 'Open App info',
+                            brand: brand,
+                            textTheme: theme.textTheme,
+                          ),
+                          const SizedBox(height: 14),
+                          _RestrictedStepRow(
+                            number: '2',
+                            text: 'Tap the three-dot menu, then Allow restricted settings',
+                            brand: brand,
+                            textTheme: theme.textTheme,
+                          ),
+                          const SizedBox(height: 14),
+                          _RestrictedStepRow(
+                            number: '3',
+                            text: 'Return here and tap Check again',
+                            brand: brand,
+                            textTheme: theme.textTheme,
+                          ),
+                          if (_statusMessage != null) ...[
+                            const SizedBox(height: 16),
+                            Text(
+                              _statusMessage!,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 14,
+                                color: semantic.warning,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Center(
-                          child: RestrictedGearIllustration(size: 76),
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          'Allow restricted settings',
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontSize: 28,
-                            height: 1.2,
-                            fontWeight: FontWeight.w800,
-                            color: brand.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Android blocks SMS permissions for apps installed outside Google Play until you allow restricted settings once.',
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontSize: 16,
-                            height: 1.45,
-                            color: brand.mutedInk,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        _RestrictedStepRow(
-                          number: '1',
-                          text: 'Open App info',
-                          brand: brand,
-                          textTheme: theme.textTheme,
-                        ),
-                        const SizedBox(height: 14),
-                        _RestrictedStepRow(
-                          number: '2',
-                          text: 'Tap the three-dot menu, then Allow restricted settings',
-                          brand: brand,
-                          textTheme: theme.textTheme,
-                        ),
-                        const SizedBox(height: 14),
-                        _RestrictedStepRow(
-                          number: '3',
-                          text: 'Return here and tap Check again',
-                          brand: brand,
-                          textTheme: theme.textTheme,
-                        ),
-                        if (_statusMessage != null) ...[
-                          const SizedBox(height: 16),
-                          Text(
-                            _statusMessage!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              color: semantic.warning,
-                              fontWeight: FontWeight.w600,
+                        FilledButton(
+                          onPressed: _busy ? null : _openAppInfo,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                            shape: const StadiumBorder(),
+                            backgroundColor: brand.primaryFill,
+                            foregroundColor: brand.onPrimaryFill,
+                            textStyle: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ],
+                          child: const Text('Open App info'),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _busy ? null : _checkPermissionAgain,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            foregroundColor: brand.ink,
+                            textStyle: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: const Text('Check again'),
+                        ),
+                        TextButton(
+                          onPressed: _busy ? null : _useManualEntryInstead,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            foregroundColor: brand.mutedInk,
+                            textStyle: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          child: const Text('Use manual entry instead'),
+                        ),
                       ],
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FilledButton(
-                        onPressed: _busy ? null : _openAppInfo,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          shape: const StadiumBorder(),
-                          backgroundColor: brand.primaryFill,
-                          foregroundColor: brand.onPrimaryFill,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: const Text('Open App info'),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: _busy ? null : _checkPermissionAgain,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          foregroundColor: brand.ink,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: const Text('Check again'),
-                      ),
-                      TextButton(
-                        onPressed: _busy ? null : _useManualEntryInstead,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          foregroundColor: brand.mutedInk,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        child: const Text('Use manual entry instead'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
