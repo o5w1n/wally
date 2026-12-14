@@ -245,6 +245,13 @@ void main() {
       expect(exportsDir.existsSync(), isFalse);
       expect(await db.select(db.transactions).get(), isEmpty);
       expect((await db.appStateDao.getState()).onboardingDone, isFalse);
+      final getStarted = find.byKey(
+        const ValueKey('welcome_get_started_button'),
+      );
+      if (getStarted.evaluate().isNotEmpty) {
+        await tester.tap(getStarted);
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Allow Wally to read MoMo messages'), findsOneWidget);
     },
   );

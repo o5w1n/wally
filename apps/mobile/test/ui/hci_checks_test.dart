@@ -59,10 +59,34 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
 }
 
 /// Where the seeded user is in onboarding.
-enum _Onboarding { notStarted, permissionGranted, done }
+enum _Onboarding { notStarted, restricted, permissionGranted, done }
 
 final _screens = <_Screen>[
-  _Screen('Onboarding', (_) async {}, onboarding: _Onboarding.notStarted),
+  _Screen(
+    'Onboarding welcome',
+    (_) async {},
+    onboarding: _Onboarding.notStarted,
+  ),
+  _Screen(
+    'Onboarding disclosure',
+    (t) => _tapKey(t, 'welcome_get_started_button'),
+    onboarding: _Onboarding.notStarted,
+  ),
+  _Screen(
+    'Onboarding restricted',
+    (_) async {},
+    onboarding: _Onboarding.restricted,
+  ),
+  _Screen('Onboarding payoff', (t) async {
+    // The first scan runs on real async IO before Continue appears.
+    final next = find.text('Continue');
+    for (var i = 0; i < 100 && next.evaluate().isEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await t.pump();
+    }
+  }, onboarding: _Onboarding.permissionGranted),
   _Screen('Onboarding budget', (t) async {
     // The first scan runs on real async IO before Continue appears.
     final next = find.text('Continue');
@@ -102,6 +126,10 @@ final _screens = <_Screen>[
 Future<void> _seed(WallyDatabase db, {required _Onboarding onboarding}) async {
   await db.seedDefaults();
   if (onboarding == _Onboarding.notStarted) return;
+  if (onboarding == _Onboarding.restricted) {
+    await db.appStateDao.setSmsPermissionState(SmsPermissionState.restricted);
+    return;
+  }
   await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
   if (onboarding == _Onboarding.permissionGranted) return;
   await db.appStateDao.setOnboardingDone(true);
@@ -337,6 +365,34 @@ void main() {
           tokens.onWarningContainer,
           tokens.warningContainer,
         );
+        expect(failures, isEmpty);
+      });
+
+      test('$name brand palette pairs meet 4.5:1 contrast', () {
+        final brand = theme.extension<WallyBrandPalette>()!;
+        final failures = <String>[];
+        void check(String label, Color fg, Color bg) {
+          final ratio = _contrast(fg, bg);
+          if (ratio < 4.5) {
+            failures.add('$label ${ratio.toStringAsFixed(2)}:1');
+          }
+        }
+
+        check('ink/surface', brand.ink, brand.surface);
+        check('mutedInk/surface', brand.mutedInk, brand.surface);
+        check(
+          'onPrimaryFill/primaryFill',
+          brand.onPrimaryFill,
+          brand.primaryFill,
+        );
+        check('onGreenInk/deepGreen', brand.onGreenInk, brand.deepGreen);
+        check('onGreenMuted/deepGreen', brand.onGreenMuted, brand.deepGreen);
+        check('butter/deepGreen', brand.butter, brand.deepGreen);
+        check('charcoal/butter', brand.charcoal, brand.butter);
+        check('onButterMuted/butter', brand.onButterMuted, brand.butter);
+        check('charcoal/blush', brand.charcoal, brand.blush);
+        check('onBlushMuted/blush', brand.onBlushMuted, brand.blush);
+        check('ink/stepBadgeBg', brand.ink, brand.stepBadgeBg);
         expect(failures, isEmpty);
       });
 
