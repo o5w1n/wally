@@ -6,10 +6,11 @@ import '../../core/accra_time.dart';
 import '../../data/db/default_categories.dart';
 import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
-import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/quick_log_sheet.dart';
+import '../shared/enable_capture_sheet.dart';
+import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../theme/wally_theme.dart';
 import 'redacted_preview_sheet.dart';
@@ -166,7 +167,10 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
             transactionsAsync: transactionsAsync,
             blur: appState?.balanceBlur ?? false,
           ),
-          _UnrecognisedTab(unrecognised: unrecognised),
+          _UnrecognisedTab(
+            unrecognised: unrecognised,
+            isLoading: !unrecognisedAsync.hasValue,
+          ),
         ],
       ),
     );
@@ -181,36 +185,6 @@ class _ActivityCaptureBar extends ConsumerWidget {
 
   final SmsPermissionState? permissionState;
   final ScanProgressState scanState;
-
-  Future<void> _onTapEnable(BuildContext context, WidgetRef ref) async {
-    final bridge = ref.read(smsBridgeProvider);
-    final dao = ref.read(databaseProvider).appStateDao;
-    if (permissionState == SmsPermissionState.revoked) {
-      await bridge.openAppSettings();
-      if (!context.mounted) return;
-      if (await bridge.checkPermission()) {
-        await dao.setSmsPermissionState(SmsPermissionState.granted);
-        if (context.mounted) {
-          await ref.read(scanProgressProvider.notifier).runCatchUp();
-        }
-      }
-      return;
-    }
-    final outcome = await bridge.requestPermission();
-    if (!context.mounted) return;
-    switch (outcome) {
-      case PermissionRequestOutcome.granted:
-        await dao.setSmsPermissionState(SmsPermissionState.granted);
-        if (context.mounted) {
-          await ref.read(scanProgressProvider.notifier).runCatchUp();
-        }
-      case PermissionRequestOutcome.restricted:
-        await dao.setSmsPermissionState(SmsPermissionState.restricted);
-        await bridge.openAppSettings();
-      case PermissionRequestOutcome.denied:
-        await dao.setSmsPermissionState(SmsPermissionState.denied);
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -232,7 +206,8 @@ class _ActivityCaptureBar extends ConsumerWidget {
 
     if (permissionState != SmsPermissionState.granted) {
       return InkWell(
-        onTap: () => _onTapEnable(context, ref),
+        onTap: () =>
+            showEnableCaptureSheet(context, permissionState: permissionState),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           color: semantic.warningContainer,
@@ -484,7 +459,9 @@ class _AllTransactionsTab extends ConsumerWidget {
         ),
         const Divider(height: 1),
         Expanded(
-          child: filtered.isEmpty
+          child: !transactionsAsync.hasValue
+              ? const WallyListSkeleton()
+              : filtered.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -617,6 +594,19 @@ class _ToSortTab extends ConsumerWidget {
     final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
     final nowUtc = ref.watch(clockProvider)();
+    if (transactionsAsync.hasError && !transactionsAsync.hasValue) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Could not load your saved transactions. Reopen the app or try again.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge,
+          ),
+        ),
+      );
+    }
+    if (!transactionsAsync.hasValue) return const WallyListSkeleton();
     final allRows =
         transactionsAsync.asData?.value ?? const <TransactionWithCategory>[];
     final toSort = allRows
@@ -659,15 +649,17 @@ class _ToSortTab extends ConsumerWidget {
 }
 
 class _UnrecognisedTab extends ConsumerWidget {
-  const _UnrecognisedTab({required this.unrecognised});
+  const _UnrecognisedTab({required this.unrecognised, required this.isLoading});
 
   final List<RawMessage> unrecognised;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
 
+    if (isLoading) return const WallyListSkeleton();
     if (unrecognised.isEmpty) {
       return Center(
         child: Padding(

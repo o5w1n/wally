@@ -15,6 +15,7 @@ class _FakeSmsBridge implements SmsBridge {
   bool permissionGranted = true;
   String? initialSortTxnId;
   int requestPermissionCalls = 0;
+  bool denyRequests = false;
 
   @override
   Future<bool> checkPermission() async => permissionGranted;
@@ -22,6 +23,7 @@ class _FakeSmsBridge implements SmsBridge {
   @override
   Future<PermissionRequestOutcome> requestPermission() async {
     requestPermissionCalls++;
+    if (denyRequests) return PermissionRequestOutcome.denied;
     permissionGranted = true;
     return PermissionRequestOutcome.granted;
   }
@@ -295,7 +297,23 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('today_permission_banner')));
       await tester.pumpAndSettle();
 
+      // The banner explains first; Android is asked only from the sheet.
+      expect(bridge.requestPermissionCalls, 0);
+      expect(
+        find.byKey(const ValueKey('enable_capture_sheet')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('enable_capture_allow_button')),
+      );
+      await tester.pumpAndSettle();
+
       expect(bridge.requestPermissionCalls, 1);
+      expect(find.byKey(const ValueKey('enable_capture_sheet')), findsNothing);
+      expect(
+        find.text('Capture is on. Reading your MoMo messages'),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('today_permission_banner')),
         findsNothing,
@@ -303,6 +321,200 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
+    },
+  );
+
+  Future<void> insertOutflow({
+    required String id,
+    required int amountPesewas,
+    String? note,
+  }) {
+    final at = DateTime.utc(2026, 12, 22, 9, 0).millisecondsSinceEpoch;
+    return db.transactionDao.insertTransaction(
+      TransactionsCompanion.insert(
+        id: id,
+        provider: 'MTN_MOMO',
+        dedupKey: 'MTN_MOMO|$id',
+        type: const Value(TransactionType.billPayment),
+        direction: Direction.outflow,
+        amountPesewas: amountPesewas,
+        counterpartyName: const Value('KOFI STORES'),
+        note: Value(note),
+        occurredAt: at,
+        categoryId: DefaultCategoryIds.foodMarket,
+        source: TxnSource.smsBackfill,
+        createdAt: at,
+        updatedAt: at,
+      ),
+    );
+  }
+
+  testWidgets(
+    'F-1 Today shows a skeleton, never "No transactions yet", while loading',
+    (tester) async {
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            smsBridgeProvider.overrideWithValue(bridge),
+            clockProvider.overrideWithValue(() => fixedNow),
+            // A first load that never completes.
+            transactionsStreamProvider.overrideWith(
+              (ref) => const Stream<List<TransactionWithCategory>>.empty()
+                  .asBroadcastStream()
+                  .where((_) => false),
+            ),
+          ],
+          child: const WallyApp(),
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
+      expect(find.byKey(const ValueKey('wally_list_skeleton')), findsOneWidget);
+      expect(find.textContaining('No transactions yet'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'F-4 hiding amounts swaps the hero instantly, with no crossfade',
+    (tester) async {
+      await db.budgetPlanDao.updatePlan(budgetPesewas: 100000);
+      await pumpApp(tester);
+      expect(find.text('GH₵100'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
+      await tester.pump();
+      await tester.pump();
+
+      // One frame later the real figure must already be gone.
+      expect(find.text('GH₵100'), findsNothing);
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'F-3 Cancel in edit mode reverts, and Close asks before discarding',
+    (tester) async {
+      await insertOutflow(id: 't-edit', amountPesewas: 5000);
+      await pumpApp(tester);
+
+      await tester.tap(find.text('KOFI STORES'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('detail_edit_toggle_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Done'), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('detail_amount_field')),
+        '75.00',
+      );
+      await tester.tap(find.byKey(const ValueKey('detail_close_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit transaction'), findsOneWidget);
+
+      // Cancel reverts the field and leaves the stored amount untouched.
+      await tester.tap(find.byKey(const ValueKey('detail_edit_toggle_button')));
+      await tester.pumpAndSettle();
+      expect((await db.transactionDao.findById('t-edit'))!.amountPesewas, 5000);
+      await tester.tap(find.byKey(const ValueKey('detail_edit_toggle_button')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('detail_amount_field')),
+            )
+            .controller!
+            .text,
+        '50.00',
+      );
+
+      // Discard closes the sheet in one step.
+      await tester.enterText(
+        find.byKey(const ValueKey('detail_amount_field')),
+        '75.00',
+      );
+      await tester.tap(find.byKey(const ValueKey('detail_close_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('detail_discard_confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.text('Edit transaction'), findsNothing);
+      expect((await db.transactionDao.findById('t-edit'))!.amountPesewas, 5000);
+    },
+  );
+
+  testWidgets('F-3 a note-only edit is guarded on Back, scrim tap and drag', (
+    tester,
+  ) async {
+    await insertOutflow(id: 't-note', amountPesewas: 5000, note: 'lunch');
+    await pumpApp(tester);
+
+    await tester.tap(find.text('KOFI STORES'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('detail_edit_toggle_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('detail_note_field')),
+      'dinner',
+    );
+    await tester.pump();
+
+    // System Back.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+
+    // Scrim tap.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+
+    // A downward drag on the form does not dismiss the sheet.
+    await tester.drag(
+      find.byKey(const ValueKey('detail_note_field')),
+      const Offset(0, 500),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Edit transaction'), findsOneWidget);
+    expect((await db.transactionDao.findById('t-note'))!.note, 'lunch');
+  });
+
+  testWidgets(
+    'F-5 a denied permission leads to Settings steps instead of a dead end',
+    (tester) async {
+      await db.appStateDao.setSmsPermissionState(SmsPermissionState.denied);
+      bridge.permissionGranted = false;
+      bridge.denyRequests = true;
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('today_permission_banner')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('enable_capture_allow_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Android did not allow SMS access.'), findsOneWidget);
+      expect(find.text('2. Tap Permissions, then SMS.'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('enable_capture_settings_button')),
+        findsOneWidget,
+      );
     },
   );
 }

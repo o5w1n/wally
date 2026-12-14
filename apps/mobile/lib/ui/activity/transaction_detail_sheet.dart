@@ -63,10 +63,83 @@ class _TransactionDetailSheetBodyState
       text: Money.formatPlain(txn.amountPesewas),
     );
     _noteController = TextEditingController(text: txn.note ?? '');
+    _resetEdits();
+    // Rebuild on every keystroke so PopScope.canPop tracks the dirty state.
+    _amountController.addListener(_onFieldChanged);
+    _noteController.addListener(_onFieldChanged);
+  }
+
+  void _onFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Puts every edit field back to the stored transaction.
+  void _resetEdits() {
+    final txn = widget.item.transaction;
+    _amountController.text = Money.formatPlain(txn.amountPesewas);
+    _noteController.text = txn.note ?? '';
     _direction = txn.direction;
     _categoryId = txn.categoryId;
     _occurredAtUtcMs = txn.occurredAt;
     _drawFromCashPool = txn.drawFromCashPool;
+    _errorText = null;
+  }
+
+  bool get _isDirty {
+    final txn = widget.item.transaction;
+    return _editing &&
+        (Money.tryParsePesewas(_amountController.text.trim()) !=
+                txn.amountPesewas ||
+            _noteController.text != (txn.note ?? '') ||
+            _direction != txn.direction ||
+            _categoryId != txn.categoryId ||
+            _occurredAtUtcMs != txn.occurredAt ||
+            _drawFromCashPool != txn.drawFromCashPool);
+  }
+
+  /// Closes the sheet, asking first when edits would be lost.
+  Future<void> _close() async {
+    final navigator = Navigator.of(context);
+    if (!_isDirty) {
+      navigator.pop();
+      return;
+    }
+    if (!await _confirmDiscard() || !mounted) return;
+    _discardAndPop(navigator);
+  }
+
+  /// Drops the edits, then pops once [PopScope] has rebuilt with
+  /// `canPop: true`; popping in the same frame would re-trigger the guard.
+  void _discardAndPop(NavigatorState navigator) {
+    setState(() {
+      _resetEdits();
+      _editing = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => navigator.pop());
+  }
+
+  Future<bool> _confirmDiscard() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text(
+          'Your edits to this transaction will not be saved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            key: const ValueKey('detail_discard_confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    return discard ?? false;
   }
 
   @override
@@ -138,6 +211,8 @@ class _TransactionDetailSheetBodyState
                 _direction == Direction.outflow && _drawFromCashPool,
           );
       if (!mounted) return;
+      // Saved: leaving edit mode keeps the pop from reading as a lost edit.
+      _editing = false;
       Navigator.of(context).pop();
       if (widget.parentContext.mounted) {
         ScaffoldMessenger.maybeOf(widget.parentContext)
@@ -255,335 +330,377 @@ class _TransactionDetailSheetBodyState
         parsedAmount > effectiveCashPool;
     final canSave = amountValid && !exceedsCashPool;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    return PopScope(
+      canPop: !_isDirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) {
+          // A drag on the handle pops the route directly and cannot be
+          // stopped, so the loss is at least never silent.
+          if (_isDirty && widget.parentContext.mounted) {
+            ScaffoldMessenger.maybeOf(
+              widget.parentContext,
+            )?.showSnackBar(const SnackBar(content: Text('Changes not saved')));
+          }
+          return;
+        }
+        final navigator = Navigator.of(context);
+        if (!await _confirmDiscard() || !mounted) return;
+        _discardAndPop(navigator);
+      },
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 16,
+          bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        // While editing, the form swallows vertical drags so a stray swipe
+        // on the fields cannot drag the sheet away with unsaved edits.
+        child: GestureDetector(
+          onVerticalDragStart: _editing ? (_) {} : null,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Close'),
+                Row(
+                  children: [
+                    TextButton(
+                      key: const ValueKey('detail_close_button'),
+                      onPressed: _close,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: const Text('Close'),
+                    ),
+                    const Spacer(),
+                    Text(
+                      _editing ? 'Edit transaction' : 'Transaction',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      key: const ValueKey('detail_edit_toggle_button'),
+                      // In edit mode this is an explicit Cancel that reverts the
+                      // fields; only "Save changes" writes. It used to read "Done"
+                      // and silently dropped the edits.
+                      onPressed: _busy
+                          ? null
+                          : () {
+                              setState(() {
+                                if (_editing) _resetEdits();
+                                _editing = !_editing;
+                                _errorText = null;
+                              });
+                            },
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: Text(_editing ? 'Cancel' : 'Edit'),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                Text(
-                  _editing ? 'Edit transaction' : 'Transaction',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                TextButton(
-                  key: const ValueKey('detail_edit_toggle_button'),
-                  onPressed: _busy
-                      ? null
-                      : () {
-                          setState(() {
-                            _editing = !_editing;
-                            _errorText = null;
-                          });
-                        },
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: Text(_editing ? 'Done' : 'Edit'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (!_editing) ...[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+                const SizedBox(height: 12),
+                if (!_editing) ...[
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      CircleAvatar(
-                        backgroundColor: parseHexColor(cat.colorHex)
-                            .withValues(alpha: 0.16),
-                        child: Icon(
-                          categoryIconData(cat.icon),
-                          color: legibleIconColor(
-                            parseHexColor(cat.colorHex),
-                            colors.surface,
-                            theme.brightness,
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: parseHexColor(cat.colorHex)
+                                .withValues(alpha: 0.16),
+                            child: Icon(
+                              categoryIconData(cat.icon),
+                              color: legibleIconColor(
+                                parseHexColor(cat.colorHex),
+                                colors.surface,
+                                theme.brightness,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  txn.counterpartyName?.trim().isNotEmpty ==
+                                          true
+                                      ? txn.counterpartyName!
+                                      : (txn.note?.trim().isNotEmpty == true
+                                            ? txn.note!
+                                            : cat.name),
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  cat.name,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: semantic.mutedText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          WallyMoneyText(
+                            txn.direction == Direction.inflow
+                                ? txn.amountPesewas
+                                : -txn.amountPesewas,
+                            blurred: blur,
+                            showSign: true,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: txn.direction == Direction.inflow
+                                  ? semantic.positive
+                                  : colors.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(height: 1),
+                      InkWell(
+                        key: const ValueKey('detail_category_row'),
+                        onTap: _busy
+                            ? null
+                            : () => _pickCategoryInViewMode(
+                                context,
+                                txn,
+                                cat,
+                                categories,
+                              ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 112,
+                                  child: Text(
+                                    'Category',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: semantic.mutedText,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    cat.name,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right,
+                                  size: 20,
+                                  color: semantic.mutedText,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              txn.counterpartyName?.trim().isNotEmpty == true
-                                  ? txn.counterpartyName!
-                                  : (txn.note?.trim().isNotEmpty == true
-                                        ? txn.note!
-                                        : cat.name),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              cat.name,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: semantic.mutedText,
-                              ),
-                            ),
-                          ],
-                        ),
+                      const Divider(height: 1),
+                      const SizedBox(height: 4),
+                      _DetailRow(
+                        label: 'Time (Accra)',
+                        value: AccraTime.formatDateTime(txn.occurredAt),
                       ),
-                      const SizedBox(width: 8),
-                      WallyMoneyText(
-                        txn.direction == Direction.inflow
-                            ? txn.amountPesewas
-                            : -txn.amountPesewas,
-                        blurred: blur,
-                        showSign: true,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: txn.direction == Direction.inflow
-                              ? semantic.positive
-                              : colors.onSurface,
+                      if (txn.feePesewas + txn.taxPesewas > 0)
+                        _DetailRow(
+                          label: 'Fees & tax',
+                          value: blur
+                              ? 'GH₵ ••••'
+                              : Money.formatGhs(
+                                  txn.feePesewas + txn.taxPesewas,
+                                ),
                         ),
+                      if (txn.reference?.trim().isNotEmpty == true)
+                        _DetailRow(label: 'Reference', value: txn.reference!),
+                      if (txn.note?.trim().isNotEmpty == true)
+                        _DetailRow(label: 'Note', value: txn.note!),
+                      if (txn.drawFromCashPool)
+                        const _DetailRow(
+                          label: 'Funding',
+                          value: 'Paid from cash you withdrew',
+                        ),
+                      _DetailRow(
+                        label: 'Source',
+                        value: _sourceLabel(txn.source),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  const Divider(height: 1),
-                  InkWell(
-                    key: const ValueKey('detail_category_row'),
-                    onTap: _busy
-                        ? null
-                        : () => _pickCategoryInViewMode(
-                            context,
-                            txn,
-                            cat,
-                            categories,
-                          ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 112,
-                              child: Text(
-                                'Category',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: semantic.mutedText,
-                                ),
-                              ),
+                ] else ...[
+                  SegmentedButton<Direction>(
+                    segments: const [
+                      ButtonSegment<Direction>(
+                        value: Direction.outflow,
+                        label: Text('Expense'),
+                      ),
+                      ButtonSegment<Direction>(
+                        value: Direction.inflow,
+                        label: Text('Income'),
+                      ),
+                    ],
+                    selected: {_direction},
+                    onSelectionChanged: (selection) {
+                      setState(() {
+                        _direction = selection.first;
+                        if (_direction == Direction.inflow) {
+                          _drawFromCashPool = false;
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    key: const ValueKey('detail_amount_field'),
+                    controller: _amountController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [AmountInputFormatter()],
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Amount (GH₵)',
+                      prefixText: 'GH₵ ',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() => _errorText = null),
+                  ),
+                  const SizedBox(height: 14),
+                  if (categories.isNotEmpty)
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('detail_category_dropdown'),
+                      // Lets long labels ellipsize instead of overflowing (A11Y-5).
+                      isExpanded: true,
+                      initialValue: categories.any((c) => c.id == _categoryId)
+                          ? _categoryId
+                          : DefaultCategoryIds.notSortedYet,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: categories
+                          .map(
+                            (c) => DropdownMenuItem<String>(
+                              value: c.id,
+                              child: Text(c.name),
                             ),
-                            Expanded(
-                              child: Text(
-                                cat.name,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Icon(
-                              Icons.chevron_right,
-                              size: 20,
-                              color: semantic.mutedText,
-                            ),
-                          ],
-                        ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _categoryId = value);
+                        }
+                      },
+                    ),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: _pickDate,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      alignment: Alignment.centerLeft,
+                    ),
+                    icon: const Icon(Icons.calendar_today_outlined),
+                    label: Text(
+                      'Date: ${AccraTime.formatShortDate(_occurredAtUtcMs)}',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    key: const ValueKey('detail_note_field'),
+                    controller: _noteController,
+                    decoration: const InputDecoration(
+                      labelText: 'Note',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  // A cash-out is the withdrawal itself, so it cannot be paid
+                  // from the cash pool it creates.
+                  if (_direction == Direction.outflow &&
+                      effectiveCashPool > 0 &&
+                      txn.type != TransactionType.cashOut) ...[
+                    const SizedBox(height: 8),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Paid from cash I withdrew'),
+                      subtitle: Text(
+                        'Cash pool available: ${Money.formatGhs(effectiveCashPool)}',
+                      ),
+                      value: _drawFromCashPool,
+                      onChanged: (value) {
+                        setState(() {
+                          _drawFromCashPool = value;
+                          _errorText = null;
+                        });
+                      },
+                    ),
+                  ],
+                  if (!amountValid) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Enter an amount above GH₵0.00',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: semantic.mutedText,
                       ),
                     ),
-                  ),
-                  const Divider(height: 1),
-                  const SizedBox(height: 4),
-                  _DetailRow(
-                    label: 'Time (Accra)',
-                    value: AccraTime.formatDateTime(txn.occurredAt),
-                  ),
-                  if (txn.feePesewas + txn.taxPesewas > 0)
-                    _DetailRow(
-                      label: 'Fees & tax',
-                      value: blur
-                          ? 'GH₵ ••••'
-                          : Money.formatGhs(txn.feePesewas + txn.taxPesewas),
+                  ] else if (exceedsCashPool) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Amount exceeds Cash pool (${Money.formatGhs(effectiveCashPool)})',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: semantic.negative,
+                      ),
                     ),
-                  if (txn.reference?.trim().isNotEmpty == true)
-                    _DetailRow(label: 'Reference', value: txn.reference!),
-                  if (txn.note?.trim().isNotEmpty == true)
-                    _DetailRow(label: 'Note', value: txn.note!),
-                  if (txn.drawFromCashPool)
-                    const _DetailRow(
-                      label: 'Funding',
-                      value: 'Paid from cash you withdrew',
+                  ] else if (_errorText != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _errorText!,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: semantic.negative,
+                      ),
                     ),
-                  _DetailRow(label: 'Source', value: _sourceLabel(txn.source)),
-                ],
-              ),
-            ] else ...[
-              SegmentedButton<Direction>(
-                segments: const [
-                  ButtonSegment<Direction>(
-                    value: Direction.outflow,
-                    label: Text('Expense'),
-                  ),
-                  ButtonSegment<Direction>(
-                    value: Direction.inflow,
-                    label: Text('Income'),
+                  ],
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    key: const ValueKey('detail_save_button'),
+                    onPressed: _busy || !canSave
+                        ? null
+                        : () => _saveEdits(effectiveCashPool),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    child: const Text('Save changes'),
                   ),
                 ],
-                selected: {_direction},
-                onSelectionChanged: (selection) {
-                  setState(() {
-                    _direction = selection.first;
-                    if (_direction == Direction.inflow) {
-                      _drawFromCashPool = false;
-                    }
-                  });
-                },
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                key: const ValueKey('detail_amount_field'),
-                controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [AmountInputFormatter()],
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Amount (GH₵)',
-                  prefixText: 'GH₵ ',
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: (_) => setState(() => _errorText = null),
-              ),
-              const SizedBox(height: 14),
-              if (categories.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  key: const ValueKey('detail_category_dropdown'),
-                  // Lets long labels ellipsize instead of overflowing (A11Y-5).
-                  isExpanded: true,
-                  initialValue: categories.any((c) => c.id == _categoryId)
-                      ? _categoryId
-                      : DefaultCategoryIds.notSortedYet,
-                  decoration: const InputDecoration(
-                    labelText: 'Category',
-                    border: OutlineInputBorder(),
+                // REV-4: delete stays separated from Save.
+                const SizedBox(height: 28),
+                const Divider(),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  key: const ValueKey('detail_delete_button'),
+                  onPressed: _busy ? null : _deleteTransaction,
+                  style: TextButton.styleFrom(
+                    foregroundColor: semantic.negative,
+                    minimumSize: const Size.fromHeight(48),
                   ),
-                  items: categories
-                      .map(
-                        (c) => DropdownMenuItem<String>(
-                          value: c.id,
-                          child: Text(c.name),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() => _categoryId = value);
-                    }
-                  },
-                ),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(
-                onPressed: _pickDate,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  alignment: Alignment.centerLeft,
-                ),
-                icon: const Icon(Icons.calendar_today_outlined),
-                label: Text(
-                  'Date: ${AccraTime.formatShortDate(_occurredAtUtcMs)}',
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                key: const ValueKey('detail_note_field'),
-                controller: _noteController,
-                decoration: const InputDecoration(
-                  labelText: 'Note',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (_direction == Direction.outflow && effectiveCashPool > 0) ...[
-                const SizedBox(height: 8),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Paid from cash I withdrew'),
-                  subtitle: Text(
-                    'Cash pool available: ${Money.formatGhs(effectiveCashPool)}',
-                  ),
-                  value: _drawFromCashPool,
-                  onChanged: (value) {
-                    setState(() {
-                      _drawFromCashPool = value;
-                      _errorText = null;
-                    });
-                  },
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Delete transaction'),
                 ),
               ],
-              if (!amountValid) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Enter an amount above GH₵0.00',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: semantic.mutedText,
-                  ),
-                ),
-              ] else if (exceedsCashPool) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Amount exceeds Cash pool (${Money.formatGhs(effectiveCashPool)})',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.negative,
-                  ),
-                ),
-              ] else if (_errorText != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _errorText!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.negative,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(
-                key: const ValueKey('detail_save_button'),
-                onPressed: _busy || !canSave
-                    ? null
-                    : () => _saveEdits(effectiveCashPool),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: const Text('Save changes'),
-              ),
-            ],
-            // REV-4: delete stays separated from Save.
-            const SizedBox(height: 28),
-            const Divider(),
-            const SizedBox(height: 12),
-            TextButton.icon(
-              key: const ValueKey('detail_delete_button'),
-              onPressed: _busy ? null : _deleteTransaction,
-              style: TextButton.styleFrom(
-                foregroundColor: semantic.negative,
-                minimumSize: const Size.fromHeight(48),
-              ),
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Delete transaction'),
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -164,6 +164,25 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('add_category_button')));
       await tester.pumpAndSettle();
+
+      // F-6: TalkBack names every icon and colour choice, and the selection.
+      final semanticsHandle = tester.ensureSemantics();
+      expect(find.bySemanticsLabel('Basket icon'), findsOneWidget);
+      expect(find.bySemanticsLabel('Teal colour'), findsOneWidget);
+      expect(
+        tester.getSemantics(
+          find.byKey(const ValueKey('category_color_#10B981')),
+        ),
+        isSemantics(
+          label: 'Green colour',
+          isButton: true,
+          isSelected: true,
+          isInMutuallyExclusiveGroup: true,
+          hasTapAction: true,
+        ),
+      );
+      semanticsHandle.dispose();
+
       await tester.enterText(
         find.byKey(const ValueKey('category_name_field')),
         'Coffee',
