@@ -18,6 +18,7 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/quick_log/amount_input_formatter.dart';
+import 'package:wally_mobile/ui/shared/loading_skeleton.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_parser/wally_parser.dart';
 
@@ -374,6 +375,29 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets(
+    'A11Y-4 reduced motion: loaded content replaces the skeleton with no crossfade',
+    (tester) async {
+      Widget gate({required bool isLoading}) => MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: WallyLoadGate(
+            isLoading: isLoading,
+            skeleton: const WallyListSkeleton(),
+            child: const Text('Loaded'),
+          ),
+        ),
+      );
+      await tester.pumpWidget(gate(isLoading: true));
+      expect(find.byKey(const ValueKey('wally_list_skeleton')), findsOneWidget);
+
+      await tester.pumpWidget(gate(isLoading: false));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('wally_list_skeleton')), findsNothing);
+      expect(find.text('Loaded'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'A11Y-4 reduced motion: badge jump to a tab lands without animating',

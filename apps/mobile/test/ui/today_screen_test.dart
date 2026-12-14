@@ -454,6 +454,46 @@ void main() {
     },
   );
 
+  testWidgets('F-3 a note-only edit is guarded on Back, scrim tap and drag', (
+    tester,
+  ) async {
+    await insertOutflow(id: 't-note', amountPesewas: 5000, note: 'lunch');
+    await pumpApp(tester);
+
+    await tester.tap(find.text('KOFI STORES'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('detail_edit_toggle_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('detail_note_field')),
+      'dinner',
+    );
+    await tester.pump();
+
+    // System Back.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+
+    // Scrim tap.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+
+    // A downward drag on the form does not dismiss the sheet.
+    await tester.drag(
+      find.byKey(const ValueKey('detail_note_field')),
+      const Offset(0, 500),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Edit transaction'), findsOneWidget);
+    expect((await db.transactionDao.findById('t-note'))!.note, 'lunch');
+  });
+
   testWidgets(
     'F-5 a denied permission leads to Settings steps instead of a dead end',
     (tester) async {
