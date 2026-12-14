@@ -8,12 +8,13 @@ import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../domain/ledger_totals.dart';
 import '../../domain/safe_to_spend.dart';
-import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../activity/transaction_detail_sheet.dart';
 import '../quick_log/quick_log_sheet.dart';
 import '../settings/budget_editor_sheet.dart';
+import '../shared/enable_capture_sheet.dart';
+import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../theme/wally_theme.dart';
 
@@ -25,49 +26,6 @@ const double _stackedTextScale = 1.5;
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
-  Future<void> _onEnableCapture(
-    BuildContext context,
-    WidgetRef ref,
-    SmsPermissionState? permissionState,
-  ) async {
-    final bridge = ref.read(smsBridgeProvider);
-    final dao = ref.read(databaseProvider).appStateDao;
-    try {
-      if (permissionState == SmsPermissionState.revoked) {
-        await bridge.openAppSettings();
-        if (!context.mounted) return;
-        if (await bridge.checkPermission()) {
-          await dao.setSmsPermissionState(SmsPermissionState.granted);
-          if (context.mounted) {
-            await ref.read(scanProgressProvider.notifier).runCatchUp();
-          }
-        }
-        return;
-      }
-      final outcome = await bridge.requestPermission();
-      if (!context.mounted) return;
-      switch (outcome) {
-        case PermissionRequestOutcome.granted:
-          await dao.setSmsPermissionState(SmsPermissionState.granted);
-          if (context.mounted) {
-            await ref.read(scanProgressProvider.notifier).runCatchUp();
-          }
-        case PermissionRequestOutcome.restricted:
-          await dao.setSmsPermissionState(SmsPermissionState.restricted);
-          await bridge.openAppSettings();
-        case PermissionRequestOutcome.denied:
-          await dao.setSmsPermissionState(SmsPermissionState.denied);
-      }
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(
-          content: Text('Could not update SMS permission. Try again.'),
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appState = ref.watch(appStateStreamProvider).asData?.value;
@@ -75,13 +33,22 @@ class TodayScreen extends ConsumerWidget {
     final permissionState = appState?.smsPermissionState;
     final safeAsync = ref.watch(safeToSpendProvider);
     final safeSnapshot = safeAsync.asData?.value;
-    final toSortCount = ref.watch(toSortCountProvider).asData?.value ?? 0;
-    final unrecognisedCount =
-        ref.watch(unrecognisedCountProvider).asData?.value ?? 0;
+    final toSortAsync = ref.watch(toSortCountProvider);
+    final unrecognisedAsync = ref.watch(unrecognisedCountProvider);
+    final transactionsAsync = ref.watch(transactionsStreamProvider);
+    final toSortCount = toSortAsync.asData?.value ?? 0;
+    final unrecognisedCount = unrecognisedAsync.asData?.value ?? 0;
     final latestBalance = ref.watch(latestBalanceProvider).asData?.value;
     final transactions =
-        ref.watch(transactionsStreamProvider).asData?.value ??
-        const <TransactionWithCategory>[];
+        transactionsAsync.asData?.value ?? const <TransactionWithCategory>[];
+    // One gate for the whole screen: Today appears once, fully assembled,
+    // instead of in jolts, and never claims "No transactions yet" mid-load.
+    final isLoading = [
+      safeAsync,
+      toSortAsync,
+      unrecognisedAsync,
+      transactionsAsync,
+    ].any((a) => !a.hasValue && !a.hasError);
     final nowUtc = ref.watch(clockProvider)();
     final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
@@ -111,169 +78,203 @@ class TodayScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
-        children: [
-          if (showPermissionBanner) ...[
+      body: WallyLoadGate(
+        isLoading: isLoading,
+        skeleton: ListView(
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
+          physics: const NeverScrollableScrollPhysics(),
+          children: const [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _CompactCaptureBanner(
-                key: const ValueKey('today_permission_banner'),
-                revoked: permissionState == SmsPermissionState.revoked,
-                onTap: () => _onEnableCapture(context, ref, permissionState),
-              ),
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: _HeroPlaceholder(),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 24),
+            WallyListSkeleton(rows: 5, shrinkWrap: true),
           ],
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _TodayHeroCard(
-              safeAsync: safeAsync,
-              latestBalance: latestBalance,
-              blur: blur,
-              nowUtc: nowUtc,
-              onSetBudget: () => showBudgetEditorSheet(context),
-            ),
-          ),
-          if (safeSnapshot != null) ...[
-            const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _CycleMetricsStrip(
-                key: const ValueKey('today_cycle_strip'),
-                totals: safeSnapshot.totals,
-                blur: blur,
-                onTap: () => context.push('/spending'),
-              ),
-            ),
-            if (safeSnapshot.totals.cashPoolRemaining > 0) ...[
-              const SizedBox(height: 12),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Divider(height: 1),
-              ),
-              const SizedBox(height: 12),
+        ),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
+          children: [
+            if (showPermissionBanner) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: MergeSemantics(
-                  child: SizedBox(
-                    key: const ValueKey('today_cash_pool_row'),
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          'Cash on hand',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: semantic.mutedText,
-                          ),
-                        ),
-                        WallyMoneyText(
-                          safeSnapshot.totals.cashPoolRemaining,
-                          key: const ValueKey('today_cash_pool_amount'),
-                          blurred: blur,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+                child: _CompactCaptureBanner(
+                  key: const ValueKey('today_permission_banner'),
+                  revoked: permissionState == SmsPermissionState.revoked,
+                  onTap: () => showEnableCaptureSheet(
+                    context,
+                    permissionState: permissionState,
                   ),
                 ),
               ),
+              const SizedBox(height: 16),
             ],
-          ],
-          if (toSortCount > 0 || unrecognisedCount > 0) ...[
-            const SizedBox(height: 24),
-            const Divider(height: 1),
-            if (toSortCount > 0)
-              _TodayActionRow(
-                key: const ValueKey('today_to_sort_badge'),
-                icon: Icons.sort,
-                iconColor: semantic.warning,
-                label: '$toSortCount To Sort',
-                onTap: () => context.go('/activity?tab=to_sort'),
-              ),
-            if (toSortCount > 0 && unrecognisedCount > 0)
-              const Divider(height: 1, indent: 16, endIndent: 16),
-            if (unrecognisedCount > 0)
-              _TodayActionRow(
-                key: const ValueKey('today_unrecognised_badge'),
-                icon: Icons.help_outline,
-                iconColor: semantic.warning,
-                label: '$unrecognisedCount Unrecognised',
-                onTap: () => context.go('/activity?tab=unrecognised'),
-              ),
-            const Divider(height: 1),
-          ],
-          const SizedBox(height: 24),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Recent activity',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: semantic.mutedText,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  key: const ValueKey('today_see_all_button'),
-                  onPressed: () => context.go('/activity?tab=all'),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('See all'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          if (recent.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'No transactions yet. New MoMo alerts appear automatically, or you can quick-log cash spending.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: semantic.mutedText,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _TodayHeroCard(
+                safeAsync: safeAsync,
+                latestBalance: latestBalance,
+                blur: blur,
+                nowUtc: nowUtc,
+                onSetBudget: () => showBudgetEditorSheet(context),
+              ),
+            ),
+            if (safeSnapshot != null) ...[
+              const SizedBox(height: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _CycleMetricsStrip(
+                  key: const ValueKey('today_cycle_strip'),
+                  totals: safeSnapshot.totals,
+                  blur: blur,
+                  onTap: () => context.push('/spending'),
+                ),
+              ),
+              if (safeSnapshot.totals.cashPoolRemaining > 0) ...[
+                const SizedBox(height: 12),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Divider(height: 1),
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: MergeSemantics(
+                    child: SizedBox(
+                      key: const ValueKey('today_cash_pool_row'),
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            'Cash on hand',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: semantic.mutedText,
+                            ),
+                          ),
+                          WallyMoneyText(
+                            safeSnapshot.totals.cashPoolRemaining,
+                            key: const ValueKey('today_cash_pool_amount'),
+                            blurred: blur,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  FilledButton.tonal(
-                    onPressed: () => showQuickLogSheet(context),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
+                ),
+              ],
+            ],
+            if (toSortCount > 0 || unrecognisedCount > 0) ...[
+              const SizedBox(height: 24),
+              const Divider(height: 1),
+              if (toSortCount > 0)
+                _TodayActionRow(
+                  key: const ValueKey('today_to_sort_badge'),
+                  icon: Icons.sort,
+                  iconColor: semantic.warning,
+                  label: '$toSortCount To Sort',
+                  onTap: () => context.go('/activity?tab=to_sort'),
+                ),
+              if (toSortCount > 0 && unrecognisedCount > 0)
+                const Divider(height: 1, indent: 16, endIndent: 16),
+              if (unrecognisedCount > 0)
+                _TodayActionRow(
+                  key: const ValueKey('today_unrecognised_badge'),
+                  icon: Icons.help_outline,
+                  iconColor: semantic.warning,
+                  label: '$unrecognisedCount Unrecognised',
+                  onTap: () => context.go('/activity?tab=unrecognised'),
+                ),
+              const Divider(height: 1),
+            ],
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Recent activity',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: semantic.mutedText,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    child: const Text('Quick-log spending'),
+                  ),
+                  TextButton(
+                    key: const ValueKey('today_see_all_button'),
+                    onPressed: () => context.go('/activity?tab=all'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: const Text('See all'),
                   ),
                 ],
               ),
-            )
-          else
-            Column(
-              children: [
-                for (var i = 0; i < recent.length; i++) ...[
-                  if (i > 0)
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                  TransactionRow(
-                    item: recent[i],
-                    blur: blur,
-                    nowUtc: nowUtc,
-                    onTap: () =>
-                        showTransactionDetailSheet(context, item: recent[i]),
-                  ),
-                ],
-              ],
             ),
-        ],
+            const SizedBox(height: 4),
+            if (recent.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'No transactions yet. New MoMo alerts appear automatically, or you can quick-log cash spending.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: semantic.mutedText,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () => showQuickLogSheet(context),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: const Text('Quick-log spending'),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (var i = 0; i < recent.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                    TransactionRow(
+                      item: recent[i],
+                      blur: blur,
+                      nowUtc: nowUtc,
+                      onTap: () =>
+                          showTransactionDetailSheet(context, item: recent[i]),
+                    ),
+                  ],
+                ],
+              ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _HeroPlaceholder extends StatelessWidget {
+  const _HeroPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Card(
+      child: Padding(padding: EdgeInsets.all(20), child: SizedBox(height: 112)),
     );
   }
 }
@@ -359,12 +360,7 @@ class _TodayHeroCard extends StatelessWidget {
 
     final snapshot = safeAsync.asData?.value;
     if (snapshot == null) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: SizedBox(height: 112),
-        ),
-      );
+      return const _HeroPlaceholder();
     }
 
     if (snapshot.mode == SafeToSpendMode.summaryOnly) {
@@ -471,8 +467,10 @@ class _TodayHeroCard extends StatelessWidget {
                 duration: reduceMotion ? Duration.zero : WallyMotion.heroTick,
                 switchInCurve: WallyMotion.easeOut,
                 switchOutCurve: WallyMotion.easeOut,
+                // Keyed on the amount only: hiding amounts is a privacy action
+                // and must swap instantly, never crossfade the real figure.
                 child: Align(
-                  key: ValueKey('${snapshot.safeTodayPesewas}_$blur'),
+                  key: ValueKey(snapshot.safeTodayPesewas),
                   alignment: Alignment.centerLeft,
                   child: WallyMoneyText(
                     snapshot.safeTodayPesewas,

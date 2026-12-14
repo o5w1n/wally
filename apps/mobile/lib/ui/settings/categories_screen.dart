@@ -109,31 +109,33 @@ class _CategoryEditorSheet extends ConsumerStatefulWidget {
 }
 
 class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
-  static const List<String> _iconChoices = [
-    'shopping_basket',
-    'directions_car',
-    'bolt',
-    'restaurant',
-    'shopping_bag',
-    'local_cafe',
-    'school',
-    'pets',
-    'flight',
-    'fitness_center',
-    'savings',
-    'category',
-  ];
+  /// Icon name to the label TalkBack reads (A11Y-2).
+  static const Map<String, String> _iconChoices = {
+    'shopping_basket': 'Basket',
+    'directions_car': 'Car',
+    'bolt': 'Lightning bolt',
+    'restaurant': 'Plate and cutlery',
+    'shopping_bag': 'Shopping bag',
+    'local_cafe': 'Cup',
+    'school': 'School',
+    'pets': 'Paw',
+    'flight': 'Plane',
+    'fitness_center': 'Dumbbell',
+    'savings': 'Piggy bank',
+    'category': 'Shapes',
+  };
 
-  static const List<String> _colorChoices = [
-    '#10B981',
-    '#3B82F6',
-    '#F59E0B',
-    '#8B5CF6',
-    '#EC4899',
-    '#EF4444',
-    '#0D9488',
-    '#64748B',
-  ];
+  /// Swatch hex to the colour name TalkBack reads (A11Y-2).
+  static const Map<String, String> _colorChoices = {
+    '#10B981': 'Green',
+    '#3B82F6': 'Blue',
+    '#F59E0B': 'Amber',
+    '#8B5CF6': 'Violet',
+    '#EC4899': 'Pink',
+    '#EF4444': 'Red',
+    '#0D9488': 'Teal',
+    '#64748B': 'Slate',
+  };
 
   late final TextEditingController _nameController;
   late String _icon;
@@ -282,9 +284,16 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final iconName in _iconChoices)
+                for (final MapEntry(key: iconName, value: label)
+                    in _iconChoices.entries)
                   ChoiceChip(
-                    label: Icon(categoryIconData(iconName), size: 20),
+                    key: ValueKey('category_icon_$iconName'),
+                    tooltip: label,
+                    label: Icon(
+                      categoryIconData(iconName),
+                      size: 20,
+                      semanticLabel: '$label icon',
+                    ),
                     selected: _icon == iconName,
                     onSelected: (_) => setState(() => _icon = iconName),
                   ),
@@ -302,26 +311,39 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               spacing: 10,
               runSpacing: 10,
               children: [
-                for (final hex in _colorChoices)
-                  InkWell(
+                for (final MapEntry(key: hex, value: colorName)
+                    in _colorChoices.entries)
+                  Semantics(
+                    key: ValueKey('category_color_$hex'),
+                    button: true,
+                    inMutuallyExclusiveGroup: true,
+                    selected: _colorHex == hex,
+                    label: '$colorName colour',
+                    excludeSemantics: true,
                     onTap: () => setState(() => _colorHex = hex),
-                    borderRadius: BorderRadius.circular(24),
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: parseHexColor(hex),
-                        shape: BoxShape.circle,
-                        border: _colorHex == hex
-                            ? Border.all(
-                                color: theme.colorScheme.onSurface,
-                                width: 3,
-                              )
-                            : null,
+                    child: Tooltip(
+                      message: colorName,
+                      child: InkWell(
+                        onTap: () => setState(() => _colorHex = hex),
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: parseHexColor(hex),
+                            shape: BoxShape.circle,
+                            border: _colorHex == hex
+                                ? Border.all(
+                                    color: theme.colorScheme.onSurface,
+                                    width: 3,
+                                  )
+                                : null,
+                          ),
+                          child: _colorHex == hex
+                              ? const Icon(Icons.check, color: Colors.white)
+                              : null,
+                        ),
                       ),
-                      child: _colorHex == hex
-                          ? const Icon(Icons.check, color: Colors.white)
-                          : null,
                     ),
                   ),
               ],

@@ -164,6 +164,11 @@ abstract final class WallyTheme {
           fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),
+      // Plain ripple over Material 3's InkSparkle: quieter, and cheaper on
+      // low-end phones (MOB-3).
+      splashFactory: InkRipple.splashFactory,
+      // Every sheet shows it can be dragged away.
+      bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
       extensions: const [WallySemanticColors.light],
     );
   }
@@ -200,6 +205,11 @@ abstract final class WallyTheme {
           fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),
+      // Plain ripple over Material 3's InkSparkle: quieter, and cheaper on
+      // low-end phones (MOB-3).
+      splashFactory: InkRipple.splashFactory,
+      // Every sheet shows it can be dragged away.
+      bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
       extensions: const [WallySemanticColors.dark],
     );
   }
@@ -261,20 +271,26 @@ class WallyMoneyText extends StatelessWidget {
 /// Measured motion constants from the UX design brief (§5, A11Y-4).
 abstract final class WallyMotion {
   static const Duration heroTick = Duration(milliseconds: 150);
-  static const Duration sheetTransition = Duration(milliseconds: 220);
-  static const Duration sheetReverseTransition = Duration(milliseconds: 180);
+  static const Duration sheetTransition = Duration(milliseconds: 240);
+  static const Duration sheetReverseTransition = Duration(milliseconds: 200);
   static const Duration undoWindow = Duration(seconds: 5);
+  static const Duration contentReveal = Duration(milliseconds: 200);
   static const Curve easeOut = Curves.easeOutCubic;
+
+  /// Drawer curve: fast start, long settle. Used flipped for the exit, because
+  /// a route's reverse curve runs backwards and an unflipped ease-out exits as
+  /// an ease-in that only moves in its last frames.
+  static const Curve drawer = Cubic(0.32, 0.72, 0, 1);
 
   static AnimationStyle sheetAnimationStyleOf(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) {
       return AnimationStyle.noAnimation;
     }
-    return const AnimationStyle(
+    return AnimationStyle(
       duration: sheetTransition,
       reverseDuration: sheetReverseTransition,
-      curve: easeOut,
-      reverseCurve: easeOut,
+      curve: drawer,
+      reverseCurve: drawer.flipped,
     );
   }
 }
@@ -303,6 +319,9 @@ void showWallyUndoSnackBarWithMessenger(
   messenger.showSnackBar(
     SnackBar(
       duration: WallyMotion.undoWindow,
+      // Flutter persists any SnackBar with an action by default; REV-1 needs
+      // the Undo window to actually close.
+      persist: false,
       content: _WallyUndoSnackBarContent(
         message: message,
         duration: WallyMotion.undoWindow,
@@ -356,7 +375,6 @@ class _WallyUndoSnackBarContentState extends State<_WallyUndoSnackBarContent>
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (reduceMotion) {
       _controller.stop();
-      _controller.value = 1.0;
     } else if (!_started) {
       _started = true;
       _controller.reverse(from: 1.0);
@@ -372,7 +390,11 @@ class _WallyUndoSnackBarContentState extends State<_WallyUndoSnackBarContent>
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    // A bar pinned full under reduced motion would claim time that isn't
+    // there, so it is hidden instead.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return Text(widget.message);
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -388,7 +410,7 @@ class _WallyUndoSnackBarContentState extends State<_WallyUndoSnackBarContent>
               child: AnimatedBuilder(
                 animation: _controller,
                 builder: (_, _) => LinearProgressIndicator(
-                  value: reduceMotion ? 1.0 : _controller.value,
+                  value: _controller.value,
                   backgroundColor: colors.onInverseSurface.withValues(
                     alpha: 0.2,
                   ),
