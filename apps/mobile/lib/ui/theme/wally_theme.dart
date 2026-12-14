@@ -3,6 +3,156 @@ import 'package:wally_parser/wally_parser.dart';
 
 import '../../domain/sort_service.dart';
 
+/// Onboarding and brand surface tokens anchored to the Wally logo palette.
+@immutable
+class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
+  final Color deepGreen;
+  final Color butter;
+  final Color blush;
+  final Color charcoal;
+  final Color paper;
+  final Color surface;
+  final Color ink;
+  final Color mutedInk;
+  final Color onButterMuted;
+  final Color onBlushMuted;
+  final Color onGreenInk;
+  final Color onGreenMuted;
+  final Color primaryFill;
+  final Color onPrimaryFill;
+  final Color stepBadgeBg;
+  final Color subtleTrack;
+  final Color subtleBorder;
+
+  const WallyBrandPalette({
+    required this.deepGreen,
+    required this.butter,
+    required this.blush,
+    required this.charcoal,
+    required this.paper,
+    required this.surface,
+    required this.ink,
+    required this.mutedInk,
+    required this.onButterMuted,
+    required this.onBlushMuted,
+    required this.onGreenInk,
+    required this.onGreenMuted,
+    required this.primaryFill,
+    required this.onPrimaryFill,
+    required this.stepBadgeBg,
+    required this.subtleTrack,
+    required this.subtleBorder,
+  });
+
+  static const light = WallyBrandPalette(
+    deepGreen: Color(0xFF044035),
+    butter: Color(0xFFFFD67C),
+    blush: Color(0xFFFFE5E5),
+    charcoal: Color(0xFF242424),
+    paper: Color(0xFFFFFBF2),
+    surface: Color(0xFFFFFBF2),
+    ink: Color(0xFF242424),
+    mutedInk: Color(0xFF545454),
+    onButterMuted: Color(0xFF3F3A2C),
+    onBlushMuted: Color(0xFF4A3838),
+    onGreenInk: Color(0xFFFFFBF2),
+    onGreenMuted: Color(0xFFD4E4DF),
+    primaryFill: Color(0xFF044035),
+    onPrimaryFill: Color(0xFFFFFBF2),
+    stepBadgeBg: Color(0xFFEFE8D8),
+    subtleTrack: Color(0xFFE6DFCF),
+    subtleBorder: Color(0xFF757063),
+  );
+
+  static const dark = WallyBrandPalette(
+    deepGreen: Color(0xFF044035),
+    butter: Color(0xFFFFD67C),
+    blush: Color(0xFFFFE5E5),
+    charcoal: Color(0xFF242424),
+    paper: Color(0xFFFFFBF2),
+    surface: Color(0xFF242424),
+    ink: Color(0xFFFFFBF2),
+    mutedInk: Color(0xFFD4E4DF),
+    onButterMuted: Color(0xFF3F3A2C),
+    onBlushMuted: Color(0xFF4A3838),
+    onGreenInk: Color(0xFFFFFBF2),
+    onGreenMuted: Color(0xFFD4E4DF),
+    primaryFill: Color(0xFFFFD67C),
+    onPrimaryFill: Color(0xFF242424),
+    stepBadgeBg: Color(0xFF343434),
+    subtleTrack: Color(0xFF3B3B3B),
+    subtleBorder: Color(0xFF9FB2AC),
+  );
+
+  @override
+  WallyBrandPalette copyWith({
+    Color? deepGreen,
+    Color? butter,
+    Color? blush,
+    Color? charcoal,
+    Color? paper,
+    Color? surface,
+    Color? ink,
+    Color? mutedInk,
+    Color? onButterMuted,
+    Color? onBlushMuted,
+    Color? onGreenInk,
+    Color? onGreenMuted,
+    Color? primaryFill,
+    Color? onPrimaryFill,
+    Color? stepBadgeBg,
+    Color? subtleTrack,
+    Color? subtleBorder,
+  }) {
+    return WallyBrandPalette(
+      deepGreen: deepGreen ?? this.deepGreen,
+      butter: butter ?? this.butter,
+      blush: blush ?? this.blush,
+      charcoal: charcoal ?? this.charcoal,
+      paper: paper ?? this.paper,
+      surface: surface ?? this.surface,
+      ink: ink ?? this.ink,
+      mutedInk: mutedInk ?? this.mutedInk,
+      onButterMuted: onButterMuted ?? this.onButterMuted,
+      onBlushMuted: onBlushMuted ?? this.onBlushMuted,
+      onGreenInk: onGreenInk ?? this.onGreenInk,
+      onGreenMuted: onGreenMuted ?? this.onGreenMuted,
+      primaryFill: primaryFill ?? this.primaryFill,
+      onPrimaryFill: onPrimaryFill ?? this.onPrimaryFill,
+      stepBadgeBg: stepBadgeBg ?? this.stepBadgeBg,
+      subtleTrack: subtleTrack ?? this.subtleTrack,
+      subtleBorder: subtleBorder ?? this.subtleBorder,
+    );
+  }
+
+  @override
+  WallyBrandPalette lerp(
+    covariant ThemeExtension<WallyBrandPalette>? other,
+    double t,
+  ) {
+    if (other is! WallyBrandPalette) return this;
+    return WallyBrandPalette(
+      deepGreen: Color.lerp(deepGreen, other.deepGreen, t)!,
+      butter: Color.lerp(butter, other.butter, t)!,
+      blush: Color.lerp(blush, other.blush, t)!,
+      charcoal: Color.lerp(charcoal, other.charcoal, t)!,
+      paper: Color.lerp(paper, other.paper, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      ink: Color.lerp(ink, other.ink, t)!,
+      mutedInk: Color.lerp(mutedInk, other.mutedInk, t)!,
+      onButterMuted: Color.lerp(onButterMuted, other.onButterMuted, t)!,
+      onBlushMuted: Color.lerp(onBlushMuted, other.onBlushMuted, t)!,
+      onGreenInk: Color.lerp(onGreenInk, other.onGreenInk, t)!,
+      onGreenMuted: Color.lerp(onGreenMuted, other.onGreenMuted, t)!,
+      primaryFill: Color.lerp(primaryFill, other.primaryFill, t)!,
+      onPrimaryFill: Color.lerp(onPrimaryFill, other.onPrimaryFill, t)!,
+      stepBadgeBg: Color.lerp(stepBadgeBg, other.stepBadgeBg, t)!,
+      subtleTrack: Color.lerp(subtleTrack, other.subtleTrack, t)!,
+      subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
+    );
+  }
+}
+
 /// Text-safe semantic colour tokens verified for WCAG AA contrast (CON-4, A11Y-3).
 @immutable
 class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
@@ -140,6 +290,7 @@ abstract final class WallyTheme {
     );
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Montserrat',
       colorScheme: scheme,
       scaffoldBackgroundColor: const Color(0xFFF8FAF9),
       cardTheme: const CardThemeData(
@@ -169,7 +320,7 @@ abstract final class WallyTheme {
       splashFactory: InkRipple.splashFactory,
       // Every sheet shows it can be dragged away.
       bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
-      extensions: const [WallySemanticColors.light],
+      extensions: const [WallySemanticColors.light, WallyBrandPalette.light],
     );
   }
 
@@ -181,6 +332,7 @@ abstract final class WallyTheme {
     );
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Montserrat',
       colorScheme: scheme,
       scaffoldBackgroundColor: const Color(0xFF0D1110),
       cardTheme: const CardThemeData(
@@ -210,7 +362,7 @@ abstract final class WallyTheme {
       splashFactory: InkRipple.splashFactory,
       // Every sheet shows it can be dragged away.
       bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
-      extensions: const [WallySemanticColors.dark],
+      extensions: const [WallySemanticColors.dark, WallyBrandPalette.dark],
     );
   }
 
@@ -219,6 +371,13 @@ abstract final class WallyTheme {
         (Theme.of(context).brightness == Brightness.dark
             ? WallySemanticColors.dark
             : WallySemanticColors.light);
+  }
+
+  static WallyBrandPalette brandOf(BuildContext context) {
+    return Theme.of(context).extension<WallyBrandPalette>() ??
+        (Theme.of(context).brightness == Brightness.dark
+            ? WallyBrandPalette.dark
+            : WallyBrandPalette.light);
   }
 }
 

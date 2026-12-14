@@ -11,6 +11,9 @@ import '../ui/debug/paste_sms_screen.dart';
 import '../ui/onboarding/disclosure_screen.dart';
 import '../ui/onboarding/first_scan_screen.dart';
 import '../ui/onboarding/onboarding_budget_screen.dart';
+import '../ui/onboarding/restricted_settings_screen.dart';
+import '../ui/onboarding/splash_screen.dart';
+import '../ui/onboarding/welcome_carousel_screen.dart';
 import '../ui/settings/settings_screen.dart';
 import '../ui/shell/wally_shell_scaffold.dart';
 import '../ui/spending/spending_by_category_screen.dart';
@@ -38,6 +41,7 @@ GoRouter createWallyRouter({
     refreshListenable: refreshListenable,
     redirect: (context, state) {
       final appState = ref.read(appStateStreamProvider).asData?.value;
+      final splashCompleted = ref.read(onboardingSplashCompletedProvider);
       final location = state.matchedLocation;
 
       if (appState == null) {
@@ -61,16 +65,29 @@ GoRouter createWallyRouter({
         return null;
       }
 
-      if (location == '/' ||
-          location == '/ledger' ||
-          location == '/today' ||
-          location == '/activity' ||
-          location == '/settings' ||
-          location == '/onboarding/scanning' ||
-          location == '/onboarding/budget') {
+      if (appState.smsPermissionState == SmsPermissionState.restricted) {
+        return location == '/onboarding/restricted'
+            ? null
+            : '/onboarding/restricted';
+      }
+
+      if (appState.smsPermissionState == SmsPermissionState.denied) {
+        if (location == '/onboarding/disclosure' ||
+            location == '/onboarding/welcome') {
+          return null;
+        }
         return '/onboarding/disclosure';
       }
-      return null;
+
+      if (!splashCompleted) {
+        return location == '/onboarding/splash' ? null : '/onboarding/splash';
+      }
+
+      if (location == '/onboarding/disclosure' ||
+          location == '/onboarding/welcome') {
+        return null;
+      }
+      return '/onboarding/welcome';
     },
     routes: [
       GoRoute(
@@ -78,8 +95,35 @@ GoRouter createWallyRouter({
         builder: (context, state) => const Scaffold(body: SizedBox.shrink()),
       ),
       GoRoute(
+        path: '/onboarding/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding/welcome',
+        pageBuilder: (context, state) {
+          final reduceMotion = MediaQuery.disableAnimationsOf(context);
+          return CustomTransitionPage<void>(
+            key: state.pageKey,
+            transitionDuration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 450),
+            reverseTransitionDuration: Duration.zero,
+            child: const WelcomeCarouselScreen(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+                  if (reduceMotion) return child;
+                  return FadeTransition(opacity: animation, child: child);
+                },
+          );
+        },
+      ),
+      GoRoute(
         path: '/onboarding/disclosure',
         builder: (context, state) => const DisclosureScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding/restricted',
+        builder: (context, state) => const RestrictedSettingsScreen(),
       ),
       GoRoute(
         path: '/onboarding/scanning',
@@ -162,6 +206,10 @@ class _AppStateRefreshListenable extends ChangeNotifier {
   _AppStateRefreshListenable(Ref ref) {
     ref.listen<AsyncValue<AppStateData>>(
       appStateStreamProvider,
+      (_, _) => notifyListeners(),
+    );
+    ref.listen<bool>(
+      onboardingSplashCompletedProvider,
       (_, _) => notifyListeners(),
     );
   }

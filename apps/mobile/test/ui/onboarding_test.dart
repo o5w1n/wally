@@ -1,9 +1,9 @@
 import 'dart:async';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:wally_mobile/app.dart';
 import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
@@ -11,7 +11,8 @@ import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/onboarding/first_scan_screen.dart';
-import 'package:wally_mobile/ui/onboarding/restricted_settings_card.dart';
+import 'package:wally_mobile/ui/onboarding/restricted_settings_screen.dart';
+import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_mobile/ui/today/today_screen.dart';
 
 class _FakeSmsBridge implements SmsBridge {
@@ -161,7 +162,7 @@ void main() {
     await db.close();
   });
 
-  Future<void> pumpWallyApp(WidgetTester tester) async {
+  Future<void> pumpWallyApp(WidgetTester tester, {bool settle = true}) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -171,14 +172,108 @@ void main() {
         child: const WallyApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
   }
 
-  group('Onboarding & permission flows', () {
+  Future<void> openDisclosure(WidgetTester tester) async {
+    await pumpWallyApp(tester);
+    final getStarted = find.byKey(const ValueKey('welcome_get_started_button'));
+    if (getStarted.evaluate().isNotEmpty) {
+      await tester.tap(getStarted);
+      await tester.pumpAndSettle();
+    }
+  }
+
+  group('Onboarding splash, carousel & permission flows', () {
     testWidgets(
-      'initial launch renders prominent disclosure and >=48dp action buttons',
+      'first launch plays 3.2s splash from paper, hands off to welcome, and tap skips',
       (tester) async {
-        await pumpWallyApp(tester);
+        await pumpWallyApp(tester, settle: false);
+
+        expect(
+          find.byKey(const ValueKey('onboarding_splash_screen')),
+          findsOneWidget,
+        );
+        final splashScaffold = tester.widget<Scaffold>(
+          find.byKey(const ValueKey('onboarding_splash_screen')),
+        );
+        expect(splashScaffold.backgroundColor, WallyBrandPalette.light.paper);
+
+        // Tap anywhere skips immediately to Slide 01
+        await tester.tap(
+          find.byKey(const ValueKey('onboarding_splash_screen')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('onboarding_welcome_screen')),
+          findsOneWidget,
+        );
+        expect(find.text('Your MoMo, sorted.'), findsOneWidget);
+
+        // Swipe across all 4 welcome slides and verify non-breaking hyphens on Slide 03
+        await tester.drag(find.byType(PageView), const Offset(-400, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('Automatic from every alert'), findsOneWidget);
+
+        await tester.drag(find.byType(PageView), const Offset(-400, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('Know your Safe\u2011to\u2011Spend'), findsOneWidget);
+
+        await tester.drag(find.byType(PageView), const Offset(-400, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('Private and offline'), findsOneWidget);
+
+        // Get started from Slide 04 leads to Disclosure
+        await tester.tap(
+          find.byKey(const ValueKey('welcome_get_started_button')).first,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('onboarding_disclosure_screen')),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'splash shows static final wordmark under reduced motion and transitions cleanly',
+      (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+        await pumpWallyApp(tester, settle: false);
+
+        // Immediately renders every letter of the final "Wally" wordmark
+        expect(find.text('W'), findsOneWidget);
+        expect(find.text('a'), findsOneWidget);
+        expect(find.text('y'), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('onboarding_welcome_screen')),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'disclosure renders >=48dp action buttons and clear offline bullets',
+      (tester) async {
+        await openDisclosure(tester);
 
         expect(find.textContaining('MobileMoney'), findsOneWidget);
         expect(
@@ -196,7 +291,6 @@ void main() {
 
         expect(allowButton, findsOneWidget);
         expect(notNowButton, findsOneWidget);
-
         expect(tester.getSize(allowButton).height, greaterThanOrEqualTo(48));
         expect(tester.getSize(notNowButton).height, greaterThanOrEqualTo(48));
 
@@ -208,7 +302,7 @@ void main() {
     testWidgets(
       'tapping "Not now" sets denied + onboardingDone and lands on /ledger',
       (tester) async {
-        await pumpWallyApp(tester);
+        await openDisclosure(tester);
 
         await tester.tap(find.text('Not now'));
         await tester.pumpAndSettle();
@@ -225,7 +319,7 @@ void main() {
     );
 
     testWidgets(
-      'restricted permission renders RestrictedSettingsCard and auto-enters scanning on resume when granted',
+      'restricted permission routes to full-screen RestrictedSettingsScreen and auto-enters scanning on resume when granted',
       (tester) async {
         bridge.nextRequestOutcome = PermissionRequestOutcome.restricted;
         bridge.inboxRecords = const [
@@ -237,27 +331,24 @@ void main() {
           ),
         ];
 
-        await pumpWallyApp(tester);
+        await openDisclosure(tester);
 
         await tester.tap(find.text('Allow Wally to read MoMo messages'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(RestrictedSettingsCard), findsOneWidget);
-        expect(find.textContaining('1. Open App info'), findsOneWidget);
+        expect(find.byType(RestrictedSettingsScreen), findsOneWidget);
+        expect(find.byTooltip('Back'), findsOneWidget);
+        expect(find.text('Open App info'), findsWidgets);
+        expect(find.textContaining('Allow restricted settings'), findsWidgets);
         expect(
-          find.textContaining(
-            '2. Tap the three-dot menu (⋮) -> Allow restricted settings',
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('3. Return here and tap Check permission again'),
+          find.textContaining('Return here and tap Check again'),
           findsOneWidget,
         );
         expect(
           find.widgetWithText(FilledButton, 'Open App info'),
           findsOneWidget,
         );
+        expect(find.widgetWithText(TextButton, 'Check again'), findsOneWidget);
         expect(
           find.widgetWithText(TextButton, 'Use manual entry instead'),
           findsOneWidget,
@@ -267,7 +358,7 @@ void main() {
         expect(state.smsPermissionState, SmsPermissionState.restricted);
         expect(state.onboardingDone, isFalse);
 
-        await tester.tap(find.text('Open App info'));
+        await tester.tap(find.text('Open App info').last);
         await tester.pump();
         expect(bridge.openAppSettingsCalls, 1);
 
@@ -277,7 +368,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(bridge.openAppSettingsCalls, 1);
-        expect(find.byType(RestrictedSettingsCard), findsOneWidget);
+        expect(find.byType(RestrictedSettingsScreen), findsOneWidget);
 
         // User grants permission in system settings and resumes.
         bridge.permissionGranted = true;
@@ -300,7 +391,7 @@ void main() {
     );
 
     testWidgets(
-      'first scan emits "Reading your MoMo messages: 200 of 350", shows completion summary, and routes to /ledger',
+      'first scan emits "Reading your MoMo messages: 200 of 350", shows Deep Green payoff, and completes budget with single skip',
       (tester) async {
         bridge.nextRequestOutcome = PermissionRequestOutcome.granted;
         final gate = Completer<void>();
@@ -338,7 +429,7 @@ void main() {
         }
         bridge.inboxRecords = records;
 
-        await pumpWallyApp(tester);
+        await openDisclosure(tester);
 
         await tester.tap(find.text('Allow Wally to read MoMo messages'));
         await tester.pump();
@@ -353,6 +444,18 @@ void main() {
         gate.complete();
         await tester.pumpAndSettle();
 
+        expect(
+          find.byKey(const ValueKey('onboarding_payoff_screen')),
+          findsOneWidget,
+        );
+        final payoffScaffold = tester.widget<Scaffold>(
+          find.byKey(const ValueKey('onboarding_payoff_screen')),
+        );
+        expect(
+          payoffScaffold.backgroundColor,
+          WallyBrandPalette.light.deepGreen,
+        );
+        expect(find.text('All done'), findsOneWidget);
         expect(
           find.text('Found 2 transactions and 1 unrecognised messages'),
           findsOneWidget,
@@ -369,6 +472,10 @@ void main() {
           find.byKey(const ValueKey('onboarding_budget_screen')),
           findsOneWidget,
         );
+        // Only one skip on 09 ("Skip for now"), no top-right "Skip"
+        expect(find.text('Skip'), findsNothing);
+        expect(find.text('Skip for now'), findsOneWidget);
+
         await tester.tap(
           find.byKey(const ValueKey('onboarding_skip_budget_button')),
         );
@@ -384,7 +491,7 @@ void main() {
     );
 
     testWidgets(
-      'returning user with onboardingDone=true skips disclosure and detects revoked permission on launch',
+      'returning user with onboardingDone=true skips splash/disclosure and detects revoked permission on launch',
       (tester) async {
         await db.appStateDao.setOnboardingDone(true);
         await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
@@ -404,15 +511,15 @@ void main() {
     );
 
     testWidgets(
-      'restricted card "Use manual entry instead" sets denied + onboardingDone and lands on /ledger',
+      'restricted "Use manual entry instead" sets denied + onboardingDone and lands on /ledger',
       (tester) async {
         bridge.nextRequestOutcome = PermissionRequestOutcome.restricted;
 
-        await pumpWallyApp(tester);
+        await openDisclosure(tester);
         await tester.tap(find.text('Allow Wally to read MoMo messages'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(RestrictedSettingsCard), findsOneWidget);
+        expect(find.byType(RestrictedSettingsScreen), findsOneWidget);
         await tester.tap(find.text('Use manual entry instead'));
         await tester.pumpAndSettle();
 
@@ -427,7 +534,7 @@ void main() {
     );
 
     testWidgets(
-      'onboarding screens render cleanly at 2.0x text scale without overflow',
+      'onboarding screens render cleanly at 2.0x text scale on 360dp without overflow',
       (tester) async {
         tester.view.physicalSize = const Size(360 * 2, 640 * 2);
         tester.view.devicePixelRatio = 2.0;
@@ -439,6 +546,13 @@ void main() {
         });
 
         await pumpWallyApp(tester);
+        expect(find.text('Your MoMo, sorted.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(
+          find.byKey(const ValueKey('welcome_get_started_button')),
+        );
+        await tester.pumpAndSettle();
 
         expect(find.text('Allow Wally to read MoMo messages'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -449,7 +563,7 @@ void main() {
     );
 
     testWidgets(
-      'RestrictedSettingsCard "Check permission again" re-prompts when checkPermission() is false and enters scanning when granted',
+      'RestrictedSettingsScreen "Check again" re-prompts when checkPermission() is false and enters scanning when granted',
       (tester) async {
         bridge.nextRequestOutcome = PermissionRequestOutcome.restricted;
         bridge.inboxRecords = const [
@@ -461,11 +575,11 @@ void main() {
           ),
         ];
 
-        await pumpWallyApp(tester);
+        await openDisclosure(tester);
         await tester.tap(find.text('Allow Wally to read MoMo messages'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(RestrictedSettingsCard), findsOneWidget);
+        expect(find.byType(RestrictedSettingsScreen), findsOneWidget);
         expect(bridge.requestPermissionCalls, 1);
 
         // User enabled "Allow restricted settings" in App info, which unlocks
@@ -473,7 +587,7 @@ void main() {
         bridge.permissionGranted = false;
         bridge.nextRequestOutcome = PermissionRequestOutcome.granted;
 
-        await tester.tap(find.text('Check permission again'));
+        await tester.tap(find.text('Check again'));
         await tester.pumpAndSettle();
 
         expect(bridge.checkPermissionCalls, greaterThanOrEqualTo(1));
@@ -565,6 +679,11 @@ void main() {
             ],
             child: const WallyApp(),
           ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const ValueKey('welcome_get_started_button')),
         );
         await tester.pumpAndSettle();
 

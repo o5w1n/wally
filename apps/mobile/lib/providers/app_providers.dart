@@ -41,8 +41,9 @@ class ScanProgressState {
       done: done ?? this.done,
       total: total ?? this.total,
       lastSummary: clearLastSummary ? null : (lastSummary ?? this.lastSummary),
-      errorMessage:
-          clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
+      errorMessage: clearErrorMessage
+          ? null
+          : (errorMessage ?? this.errorMessage),
     );
   }
 
@@ -75,8 +76,7 @@ class ScanProgressNotifier extends Notifier<ScanProgressState> {
     return _startRun(
       clearLastSummary: true,
       isFullScan: true,
-      nullSummaryErrorMessage:
-          'SMS permission is off. Allow SMS access to read your MoMo messages, or use manual entry instead.',
+      nullSummaryErrorMessage: 'SMS permission is off. Allow SMS access to read your MoMo messages, or use manual entry instead.',
       runner: (onProgress) => ref
           .read(captureCoordinatorProvider)
           .runFirstScan(onProgress: onProgress),
@@ -88,10 +88,9 @@ class ScanProgressNotifier extends Notifier<ScanProgressState> {
     return _startRun(
       clearLastSummary: false,
       isFullScan: forceFullScan,
-      runner: (onProgress) => ref.read(captureCoordinatorProvider).runCatchUp(
-            forceFullScan: forceFullScan,
-            onProgress: onProgress,
-          ),
+      runner: (onProgress) => ref
+          .read(captureCoordinatorProvider)
+          .runCatchUp(forceFullScan: forceFullScan, onProgress: onProgress),
     );
   }
 
@@ -101,7 +100,8 @@ class ScanProgressNotifier extends Notifier<ScanProgressState> {
     String? nullSummaryErrorMessage,
     required Future<ScanSummary?> Function(
       void Function(int done, int total) onProgress,
-    ) runner,
+    )
+    runner,
   }) async {
     while (true) {
       final existing = _activeRun;
@@ -144,19 +144,14 @@ class ScanProgressNotifier extends Notifier<ScanProgressState> {
   }
 
   Future<ScanSummary?> _executeRun(
-    Future<ScanSummary?> Function(
-      void Function(int done, int total) onProgress,
-    ) runner, {
+    Future<ScanSummary?> Function(void Function(int done, int total) onProgress)
+    runner, {
     String? nullSummaryErrorMessage,
   }) async {
     try {
       final summary = await runner((done, total) {
         if (!ref.mounted) return;
-        state = state.copyWith(
-          isScanning: true,
-          done: done,
-          total: total,
-        );
+        state = state.copyWith(isScanning: true, done: done, total: total);
       });
       if (!ref.mounted) return summary;
       if (summary == null && nullSummaryErrorMessage != null) {
@@ -220,11 +215,11 @@ final appStateStreamProvider = StreamProvider<AppStateData>((ref) {
 /// Reactive stream of active ledger transactions joined with categories.
 final transactionsStreamProvider =
     StreamProvider<List<TransactionWithCategory>>((ref) {
-  return ref
-      .watch(databaseProvider)
-      .transactionDao
-      .watchActiveTransactionsNewestFirst();
-});
+      return ref
+          .watch(databaseProvider)
+          .transactionDao
+          .watchActiveTransactionsNewestFirst();
+    });
 
 /// Reactive stream of raw SMS messages awaiting review as `unrecognised`.
 final unrecognisedCountProvider = StreamProvider<int>((ref) {
@@ -239,8 +234,24 @@ final totalActiveTxnCountProvider = StreamProvider<int>((ref) {
   return ref.watch(databaseProvider).transactionDao.watchActiveCount();
 });
 
+/// Tracks whether the first-launch animated splash has completed this session.
+class OnboardingSplashNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void markCompleted() {
+    state = true;
+  }
+}
+
+/// First-launch onboarding splash completion state.
+final onboardingSplashCompletedProvider =
+    NotifierProvider<OnboardingSplashNotifier, bool>(
+      OnboardingSplashNotifier.new,
+    );
+
 /// Current scan progress and latest scan summary.
 final scanProgressProvider =
     NotifierProvider<ScanProgressNotifier, ScanProgressState>(
-  ScanProgressNotifier.new,
-);
+      ScanProgressNotifier.new,
+    );

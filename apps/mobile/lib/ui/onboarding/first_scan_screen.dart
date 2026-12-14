@@ -1,12 +1,14 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../theme/wally_theme.dart';
+import 'onboarding_illustrations.dart';
+import 'wally_mascot_mark.dart';
 
-/// Displays real progress during the onboarding inbox scan and a real payoff (ONB-4, O2).
+/// Displays real progress during the onboarding inbox scan (07) and Deep Green payoff (08).
 class FirstScanScreen extends ConsumerStatefulWidget {
   const FirstScanScreen({super.key});
 
@@ -79,7 +81,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
             : null);
     final payoff = ref.watch(onboardingReferenceOutflowProvider);
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
 
     final double progressValue = scanState.total > 0
@@ -89,7 +91,117 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
     final hasError = effectiveError != null && !scanState.isScanning;
     final isReady = summary != null && !scanState.isScanning && !hasError;
 
+    // Screen 08 (Payoff) always sits on Deep Green (#044035) in light and dark mode.
+    if (isReady) {
+      return Scaffold(
+        key: const ValueKey('onboarding_payoff_screen'),
+        backgroundColor: brand.deepGreen,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 48, 24, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          const PayoffCheckIllustration(size: 72),
+                          const SizedBox(height: 24),
+                          Text(
+                            'All done',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontSize: 28,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              color: brand.onGreenInk,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Your MoMo history is ready.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: 16,
+                              color: brand.onGreenMuted,
+                            ),
+                          ),
+                          if (payoff != null) ...[
+                            const SizedBox(height: 36),
+                            MergeSemantics(
+                              child: Column(
+                                key: const ValueKey('first_scan_payoff_block'),
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  _PayoffCountUpAmount(
+                                    targetPesewas: payoff.outflowPesewas,
+                                    color: brand.butter,
+                                    style: theme.textTheme.displaySmall,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    payoff.periodLabel,
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: brand.onGreenInk,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 18),
+                          Text(
+                            'Found ${summary.newTransactions} transactions and ${summary.unrecognised} unrecognised messages',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 14,
+                              height: 1.4,
+                              color: brand.onGreenMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                    child: FilledButton(
+                      onPressed: _finishing ? null : _continueToBudgetSetup,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        shape: const StadiumBorder(),
+                        backgroundColor: brand.butter,
+                        foregroundColor: brand.charcoal,
+                        textStyle: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text('Continue'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
+      key: const ValueKey('onboarding_first_scan_screen'),
+      backgroundColor: brand.surface,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -99,120 +211,91 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
               children: [
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+                    padding: const EdgeInsets.fromLTRB(24, 56, 24, 16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: CircleAvatar(
-                            radius: 28,
-                            backgroundColor: hasError
-                                ? colors.errorContainer
-                                : colors.primaryContainer,
+                        if (hasError) ...[
+                          Container(
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              color: semantic.warningContainer,
+                              shape: BoxShape.circle,
+                            ),
                             child: Icon(
-                              hasError
-                                  ? Icons.error_outline
-                                  : isReady
-                                  ? Icons.check_circle_outline
-                                  : Icons.mark_email_read_outlined,
-                              color: hasError
-                                  ? colors.onErrorContainer
-                                  : colors.onPrimaryContainer,
-                              size: 28,
+                              Icons.error_outline,
+                              color: semantic.onWarningContainer,
+                              size: 36,
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 20),
-                        if (hasError) ...[
+                          const SizedBox(height: 24),
                           Text(
                             'Could not finish reading messages',
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: brand.ink,
                             ),
                           ),
                           const SizedBox(height: 12),
                           Text(
                             effectiveError,
-                            style: theme.textTheme.bodyLarge,
-                          ),
-                        ] else if (isReady) ...[
-                          Text(
-                            'Your MoMo history is ready',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (payoff != null) ...[
-                            const SizedBox(height: 24),
-                            MergeSemantics(
-                              child: Column(
-                                key: const ValueKey('first_scan_payoff_block'),
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    payoff.periodLabel,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: semantic.mutedText,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  WallyMoneyText(
-                                    payoff.outflowPesewas,
-                                    key: const ValueKey(
-                                      'first_scan_payoff_amount',
-                                    ),
-                                    trimZeroDecimals: true,
-                                    style: theme.textTheme.displaySmall
-                                        ?.copyWith(
-                                          fontSize: 38,
-                                          height: 1.15,
-                                          fontWeight: FontWeight.w700,
-                                          color: colors.onSurface,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 16),
-                          Text(
-                            'Found ${summary.newTransactions} transactions and ${summary.unrecognised} unrecognised messages',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: semantic.mutedText,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: 16,
+                              color: brand.mutedInk,
                             ),
                           ),
                         ] else ...[
+                          const WallyMascotMark(
+                            size: 100,
+                            card3Variant: WallyCard3Variant.deepGreen,
+                          ),
+                          const SizedBox(height: 36),
                           Text(
                             'Setting up your MoMo ledger',
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
+                              fontSize: 24,
+                              height: 1.25,
+                              fontWeight: FontWeight.w800,
+                              color: brand.ink,
                             ),
                           ),
-                          const SizedBox(height: 20),
-                          LinearProgressIndicator(
-                            value: progressValue,
-                            minHeight: 8,
-                            borderRadius: BorderRadius.circular(4),
+                          const SizedBox(height: 24),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: progressValue,
+                              minHeight: 8,
+                              backgroundColor: brand.subtleTrack,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                brand.primaryFill,
+                              ),
+                            ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 18),
                           Text(
                             'Reading your MoMo messages: ${scanState.done} of ${scanState.total}',
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w500,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: brand.ink,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           Text(
                             'Everything stays on your phone.',
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: semantic.mutedText,
+                              fontSize: 14,
+                              color: brand.mutedInk,
                             ),
                           ),
                         ],
@@ -229,7 +312,15 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                         FilledButton(
                           onPressed: _finishing ? null : _retryFirstScan,
                           style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
+                            minimumSize: const Size.fromHeight(52),
+                            shape: const StadiumBorder(),
+                            backgroundColor: brand.primaryFill,
+                            foregroundColor: brand.onPrimaryFill,
+                            textStyle: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           child: const Text('Try scan again'),
                         ),
@@ -240,21 +331,16 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               : _completeManualOnboarding,
                           style: TextButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
+                            foregroundColor: brand.ink,
+                            textStyle: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                           child: const Text('Use manual entry instead'),
                         ),
                       ],
-                    ),
-                  )
-                else if (isReady)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                    child: FilledButton(
-                      onPressed: _finishing ? null : _continueToBudgetSetup,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                      ),
-                      child: const Text('Continue'),
                     ),
                   ),
               ],
@@ -262,6 +348,97 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Counts up integer pesewas once over 600ms with tabular figures (no confetti).
+class _PayoffCountUpAmount extends StatefulWidget {
+  const _PayoffCountUpAmount({
+    required this.targetPesewas,
+    required this.color,
+    this.style,
+  });
+
+  final int targetPesewas;
+  final Color color;
+  final TextStyle? style;
+
+  @override
+  State<_PayoffCountUpAmount> createState() => _PayoffCountUpAmountState();
+}
+
+class _PayoffCountUpAmountState extends State<_PayoffCountUpAmount>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late int _startTarget;
+  bool _initialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTarget = widget.targetPesewas;
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+    if (MediaQuery.disableAnimationsOf(context) || _startTarget <= 0) {
+      _controller.value = 1.0;
+    } else {
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _PayoffCountUpAmount oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.targetPesewas != widget.targetPesewas) {
+      _startTarget = widget.targetPesewas;
+      if (MediaQuery.disableAnimationsOf(context) || _startTarget <= 0) {
+        _controller.value = 1.0;
+      } else {
+        _controller.forward(from: 0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final baseStyle = widget.style?.copyWith(
+      fontFamily: 'Montserrat',
+      fontSize: 40,
+      height: 1.12,
+      fontWeight: FontWeight.w800,
+      color: widget.color,
+    );
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final eased = Curves.easeOutCubic.transform(_controller.value);
+        final displayPesewas = _controller.isCompleted || eased >= 1.0
+            ? widget.targetPesewas
+            : (widget.targetPesewas * eased).round();
+        return WallyMoneyText(
+          displayPesewas,
+          key: const ValueKey('first_scan_payoff_amount'),
+          trimZeroDecimals: true,
+          style: baseStyle,
+        );
+      },
     );
   }
 }
