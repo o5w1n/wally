@@ -32,8 +32,8 @@ class TodayCelebration {
     mascotLabel: 'Wally celebrates: all sorted',
   );
 
-  /// Returns a calm wrap-up celebration when the previous cycle had activity
-  /// and finished under the configured budget.
+  /// Returns a calm wrap-up celebration during the first 3 days of the new
+  /// cycle when the previous cycle had activity and finished under budget.
   static TodayCelebration? previousCycleUnderBudget({
     required BudgetPlanData? plan,
     required DateTime nowUtc,
@@ -47,6 +47,20 @@ class TodayCelebration {
         prevCycleRows.isEmpty) {
       return null;
     }
+    final currentCycle = AccraCycle.forInstant(nowUtc, plan.cycleStartDay);
+    final accraNow = nowUtc.toUtc();
+    final todayMidnight = DateTime.utc(
+      accraNow.year,
+      accraNow.month,
+      accraNow.day,
+    );
+    final cycleStart = DateTime.fromMillisecondsSinceEpoch(
+      currentCycle.range.startUtcMs,
+      isUtc: true,
+    );
+    final dayOfCycle = todayMidnight.difference(cycleStart).inDays + 1;
+    if (dayOfCycle < 1 || dayOfCycle > 3) return null;
+
     final totals = LedgerTotals.computeFromRows(
       prevCycleRows,
       cashPoolRemaining: 0,

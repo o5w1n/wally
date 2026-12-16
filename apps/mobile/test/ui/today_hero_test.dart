@@ -1,8 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wally_mobile/data/db/default_categories.dart';
+import 'package:wally_mobile/data/db/tables.dart';
+import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/domain/accra_cycle.dart';
 import 'package:wally_mobile/domain/ledger_totals.dart';
 import 'package:wally_mobile/domain/safe_to_spend.dart';
+import 'package:wally_mobile/ui/today/today_celebration.dart';
 import 'package:wally_mobile/ui/today/today_hero.dart';
+import 'package:wally_parser/wally_parser.dart';
 
 const _totals = PeriodTotals(
   fees: 0,
@@ -103,5 +108,114 @@ void main() {
       final payday = AccraCycle.forInstant(DateTime.utc(2026, 12, 22), 15);
       expect(AccraCycle.formatShortDateRange(payday), '15 Dec - 14 Jan');
     });
+  });
+
+  group('TodayCelebration.previousCycleUnderBudget', () {
+    const foodCat = Category(
+      id: DefaultCategoryIds.foodMarket,
+      name: 'Food & Market',
+      slug: 'food_market',
+      icon: 'shopping_basket',
+      colorHex: '#044035',
+      kind: CategoryKind.spend,
+      excludeFromTotals: false,
+      isDefault: true,
+      sortOrder: 0,
+      deletedAt: null,
+    );
+    final prevRows = [
+      TransactionWithCategory(
+        transaction: Transaction(
+          id: 'prev-1',
+          provider: 'MANUAL',
+          providerTxnId: null,
+          dedupKey: 'test|prev-1',
+          type: null,
+          direction: Direction.outflow,
+          amountPesewas: 221500,
+          feePesewas: 0,
+          taxPesewas: 0,
+          balanceAfterPesewas: null,
+          counterpartyName: null,
+          counterpartyId: null,
+          reference: null,
+          occurredAt: DateTime.utc(2026, 11, 20, 12).millisecondsSinceEpoch,
+          categoryId: DefaultCategoryIds.foodMarket,
+          note: null,
+          source: TxnSource.manual,
+          drawFromCashPool: false,
+          userEdited: false,
+          editedAt: null,
+          createdAt: DateTime.utc(2026, 11, 20, 12).millisecondsSinceEpoch,
+          updatedAt: DateTime.utc(2026, 11, 20, 12).millisecondsSinceEpoch,
+          deletedAt: null,
+        ),
+        category: foodCat,
+      ),
+    ];
+
+    test('shows on days 1 to 3 of a calendar cycle and hides on day 4', () {
+      const plan = BudgetPlanData(
+        id: 1,
+        cycleStartDay: 1,
+        budgetPesewas: 240000,
+      );
+      expect(
+        TodayCelebration.previousCycleUnderBudget(
+          plan: plan,
+          nowUtc: DateTime.utc(2026, 12, 1, 8),
+          prevCycleRows: prevRows,
+          blur: false,
+        ),
+        isNotNull,
+      );
+      expect(
+        TodayCelebration.previousCycleUnderBudget(
+          plan: plan,
+          nowUtc: DateTime.utc(2026, 12, 3, 23, 59),
+          prevCycleRows: prevRows,
+          blur: false,
+        ),
+        isNotNull,
+      );
+      expect(
+        TodayCelebration.previousCycleUnderBudget(
+          plan: plan,
+          nowUtc: DateTime.utc(2026, 12, 4, 0, 1),
+          prevCycleRows: prevRows,
+          blur: false,
+        ),
+        isNull,
+      );
+    });
+
+    test(
+      'respects custom payday cycleStartDay 15 (shows day 17, hides day 18)',
+      () {
+        const plan = BudgetPlanData(
+          id: 1,
+          cycleStartDay: 15,
+          budgetPesewas: 240000,
+        );
+        expect(
+          TodayCelebration.previousCycleUnderBudget(
+            plan: plan,
+            nowUtc: DateTime.utc(2026, 12, 17, 12),
+            prevCycleRows: prevRows,
+            blur: false,
+          )?.title,
+          'Last cycle finished under budget',
+        );
+        expect(
+          TodayCelebration.previousCycleUnderBudget(
+            plan: plan,
+            nowUtc: DateTime.utc(2026, 12, 18, 12),
+            prevCycleRows: prevRows,
+            blur: false,
+          ),
+          isNull,
+        );
+      },
+    );
   });
 }

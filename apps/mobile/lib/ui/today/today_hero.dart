@@ -81,6 +81,13 @@ class _ToneInk {
   };
 }
 
+/// Fill colour behind the Today hero for [tone].
+Color todayHeroFillColor(TodayHeroTone tone) => _ToneInk.of(tone).fill;
+
+/// Status-bar icon brightness style for [tone].
+SystemUiOverlayStyle todayHeroStatusBarStyle(TodayHeroTone tone) =>
+    _ToneInk.of(tone).statusBar;
+
 /// Edge-to-edge colour field under the status bar holding the screen title,
 /// the hide-amounts toggle and the hero content.
 ///
@@ -94,6 +101,7 @@ class TodayHeroFrame extends StatelessWidget {
     required this.onToggleBlur,
     required this.child,
     this.cycleDates,
+    this.annotateStatusBar = true,
   });
 
   final TodayHeroTone tone;
@@ -101,6 +109,7 @@ class TodayHeroFrame extends StatelessWidget {
   final VoidCallback onToggleBlur;
   final Widget child;
   final String? cycleDates;
+  final bool annotateStatusBar;
 
   ThemeData _themeFor(ThemeData base, _ToneInk ink) {
     final semantic =
@@ -136,77 +145,79 @@ class TodayHeroFrame extends StatelessWidget {
     final ink = _ToneInk.of(tone);
     final base = Theme.of(context);
     final topInset = MediaQuery.paddingOf(context).top;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: ink.statusBar,
-      child: Theme(
-        data: _themeFor(base, ink),
-        child: ColoredBox(
-          key: ValueKey('today_hero_${tone.name}'),
-          color: ink.fill,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, topInset + 8, 12, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 10,
-                        runSpacing: 2,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              'Today',
-                              style: base.textTheme.headlineSmall?.copyWith(
-                                color: ink.ink,
-                                fontWeight: FontWeight.w700,
-                              ),
+    final themed = Theme(
+      data: _themeFor(base, ink),
+      child: ColoredBox(
+        key: ValueKey('today_hero_${tone.name}'),
+        color: ink.fill,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, topInset + 8, 12, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 2,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Today',
+                            style: base.textTheme.headlineSmall?.copyWith(
+                              color: ink.ink,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          if (cycleDates != null)
-                            Text(
-                              cycleDates!,
-                              style: base.textTheme.bodyMedium?.copyWith(
-                                color: ink.muted,
-                                fontWeight: FontWeight.w500,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
+                        ),
+                        if (cycleDates != null)
+                          Text(
+                            cycleDates!,
+                            style: base.textTheme.bodyMedium?.copyWith(
+                              color: ink.muted,
+                              fontWeight: FontWeight.w500,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
-                    IconButton(
-                      key: const ValueKey('today_balance_blur_button'),
-                      tooltip: blur ? 'Show amounts' : 'Hide amounts',
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      style: IconButton.styleFrom(
-                        backgroundColor: ink.ink.withValues(alpha: 0.12),
-                        foregroundColor: ink.ink,
-                      ),
-                      icon: Icon(
-                        blur
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                      onPressed: onToggleBlur,
+                  ),
+                  IconButton(
+                    key: const ValueKey('today_balance_blur_button'),
+                    tooltip: blur ? 'Show amounts' : 'Hide amounts',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Padding(padding: const EdgeInsets.only(right: 8), child: child),
-              ],
-            ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: ink.ink.withValues(alpha: 0.12),
+                      foregroundColor: ink.ink,
+                    ),
+                    icon: Icon(
+                      blur
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: onToggleBlur,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Padding(padding: const EdgeInsets.only(right: 8), child: child),
+            ],
           ),
         ),
       ),
+    );
+    if (!annotateStatusBar) return themed;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: ink.statusBar,
+      child: themed,
     );
   }
 }

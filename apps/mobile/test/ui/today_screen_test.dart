@@ -9,6 +9,8 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_mobile/ui/theme/wally_theme.dart';
+import 'package:wally_mobile/ui/today/today_hero.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 class _FakeSmsBridge implements SmsBridge {
@@ -110,7 +112,7 @@ void main() {
     await db.close();
   });
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester, {DateTime? now}) async {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -120,7 +122,7 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           smsBridgeProvider.overrideWithValue(bridge),
-          clockProvider.overrideWithValue(() => fixedNow),
+          clockProvider.overrideWithValue(() => now ?? fixedNow),
         ],
         child: const WallyApp(),
       ),
@@ -616,7 +618,8 @@ void main() {
           const FakeAccessibilityFeatures(disableAnimations: true);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
 
-      await pumpApp(tester);
+      // Day 2 of the new cycle is inside the 3-day celebration window.
+      await pumpApp(tester, now: DateTime.utc(2026, 12, 2, 12, 0));
 
       expect(
         find.byKey(const ValueKey('today_celebration_card')),
@@ -641,7 +644,7 @@ void main() {
       // Clearing the last To Sort item shows the "All sorted" celebration.
       await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
       await tester.pumpAndSettle();
-      final decTs = DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch;
+      final decTs = DateTime.utc(2026, 12, 2, 10, 0).millisecondsSinceEpoch;
       await db.transactionDao.insertTransaction(
         TransactionsCompanion.insert(
           id: 't-clear-1',
@@ -675,6 +678,82 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('All sorted'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Cycle-end celebration hides on day 4 of the new cycle', (
+    tester,
+  ) async {
+    await db.budgetPlanDao.updatePlan(budgetPesewas: 240000);
+    final novTs = DateTime.utc(2026, 11, 20, 12, 0).millisecondsSinceEpoch;
+    await db.transactionDao.insertTransaction(
+      TransactionsCompanion.insert(
+        id: 't-nov-day4',
+        provider: 'MTN_MOMO',
+        dedupKey: 'MTN_MOMO|novDay4',
+        type: const Value(TransactionType.billPayment),
+        direction: Direction.outflow,
+        amountPesewas: 200000,
+        counterpartyName: const Value('ECG'),
+        occurredAt: novTs,
+        categoryId: DefaultCategoryIds.utilitiesBills,
+        source: TxnSource.smsBackfill,
+        createdAt: novTs,
+        updatedAt: novTs,
+      ),
+    );
+
+    await pumpApp(tester, now: DateTime.utc(2026, 12, 4, 12, 0));
+
+    expect(find.byKey(const ValueKey('today_celebration_card')), findsNothing);
+  });
+
+  testWidgets(
+    'Today pins a status-bar backdrop that switches from hero colour to canvas when scrolled past hero',
+    (tester) async {
+      await db.budgetPlanDao.updatePlan(budgetPesewas: 500000);
+      for (var i = 0; i < 6; i++) {
+        final ts = DateTime.utc(2026, 12, 22, 10 - i, 0).millisecondsSinceEpoch;
+        await db.transactionDao.insertTransaction(
+          TransactionsCompanion.insert(
+            id: 't-scroll-$i',
+            provider: 'MTN_MOMO',
+            dedupKey: 'MTN_MOMO|scroll$i',
+            type: const Value(TransactionType.transferOut),
+            direction: Direction.outflow,
+            amountPesewas: 1500,
+            counterpartyName: Value('VENDOR $i'),
+            occurredAt: ts,
+            categoryId: DefaultCategoryIds.foodMarket,
+            source: TxnSource.smsBackfill,
+            createdAt: ts,
+            updatedAt: ts,
+          ),
+        );
+      }
+
+      tester.view.padding = const FakeViewPadding(top: 144);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+
+      await pumpApp(tester);
+
+      final backdropFinder = find.byKey(
+        const ValueKey('today_status_bar_backdrop'),
+      );
+      expect(backdropFinder, findsOneWidget);
+      expect(
+        tester.widget<ColoredBox>(backdropFinder).color,
+        todayHeroFillColor(TodayHeroTone.green),
+      );
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, -450));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<ColoredBox>(backdropFinder).color,
+        WallyBrandPalette.light.surface,
+      );
     },
   );
 }
