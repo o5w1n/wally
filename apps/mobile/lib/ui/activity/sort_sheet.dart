@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wally_parser/wally_parser.dart';
 
 import '../../core/accra_time.dart';
 import '../../data/db/default_categories.dart';
@@ -188,7 +189,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final nowUtc = ref.watch(clockProvider)();
     final categoriesAsync = ref.watch(activeCategoriesStreamProvider);
@@ -246,46 +247,61 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: brand.subtleTrack),
+                borderRadius: BorderRadius.circular(16),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.txn.counterpartyName?.trim().isNotEmpty == true
-                              ? widget.txn.counterpartyName!
-                              : (widget.txn.reference?.trim().isNotEmpty == true
-                                    ? widget.txn.reference!
-                                    : 'MoMo send'),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+              child: Builder(
+                builder: (context) {
+                  final stacked =
+                      MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+                  final details = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.txn.counterpartyName?.trim().isNotEmpty == true
+                            ? widget.txn.counterpartyName!
+                            : (widget.txn.reference?.trim().isNotEmpty == true
+                                  ? widget.txn.reference!
+                                  : 'MoMo send'),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          AccraTime.formatRelativeDateTime(
-                            widget.txn.occurredAt,
-                            nowUtc: nowUtc,
-                          ),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: semantic.mutedText,
-                          ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        AccraTime.formatRelativeDateTime(
+                          widget.txn.occurredAt,
+                          nowUtc: nowUtc,
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  WallyMoneyText(
-                    widget.txn.amountPesewas,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: semantic.mutedText,
+                        ),
+                      ),
+                    ],
+                  );
+                  final amount = WallyMoneyText(
+                    widget.txn.direction == Direction.inflow
+                        ? widget.txn.amountPesewas
+                        : -widget.txn.amountPesewas,
+                    showSign: true,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
-                  ),
-                ],
+                  );
+                  if (stacked) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [details, const SizedBox(height: 8), amount],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: details),
+                      const SizedBox(width: 12),
+                      amount,
+                    ],
+                  );
+                },
               ),
             ),
             const SizedBox(height: 18),
@@ -310,6 +326,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                 key: const ValueKey('sort_always_use_button'),
                 onPressed: _busy ? null : _onAlwaysUseRule,
                 style: FilledButton.styleFrom(
+                  shape: const StadiumBorder(),
                   minimumSize: const Size.fromHeight(48),
                 ),
                 child: Text('Always use ${_chosenCategory!.name}'),
@@ -319,6 +336,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                 key: const ValueKey('sort_just_once_button'),
                 onPressed: _busy ? null : _onJustOnce,
                 style: OutlinedButton.styleFrom(
+                  shape: const StadiumBorder(),
                   minimumSize: const Size.fromHeight(48),
                 ),
                 child: const Text('Just this once'),
@@ -365,6 +383,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                   key: ValueKey('sort_category_${cat.slug}'),
                   minVerticalPadding: 10,
                   leading: CircleAvatar(
+                    radius: 20,
                     backgroundColor: parseHexColor(cat.colorHex)
                         .withValues(alpha: 0.14),
                     child: Icon(

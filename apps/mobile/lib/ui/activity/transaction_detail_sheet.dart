@@ -410,8 +410,9 @@ class _TransactionDetailSheetBodyState
                       Row(
                         children: [
                           CircleAvatar(
+                            radius: 20,
                             backgroundColor: parseHexColor(cat.colorHex)
-                                .withValues(alpha: 0.16),
+                                .withValues(alpha: 0.14),
                             child: Icon(
                               categoryIconData(cat.icon),
                               color: legibleIconColor(
@@ -570,10 +571,12 @@ class _TransactionDetailSheetBodyState
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Amount (GH₵)',
                       prefixText: 'GH₵ ',
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                     onChanged: (_) => setState(() => _errorText = null),
                   ),
@@ -586,9 +589,11 @@ class _TransactionDetailSheetBodyState
                       initialValue: categories.any((c) => c.id == _categoryId)
                           ? _categoryId
                           : DefaultCategoryIds.notSortedYet,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Category',
-                        border: OutlineInputBorder(),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                       items: categories
                           .map(
@@ -608,6 +613,7 @@ class _TransactionDetailSheetBodyState
                   OutlinedButton.icon(
                     onPressed: _pickDate,
                     style: OutlinedButton.styleFrom(
+                      shape: const StadiumBorder(),
                       minimumSize: const Size.fromHeight(48),
                       alignment: Alignment.centerLeft,
                     ),
@@ -620,9 +626,11 @@ class _TransactionDetailSheetBodyState
                   TextField(
                     key: const ValueKey('detail_note_field'),
                     controller: _noteController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Note',
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                   ),
                   // A cash-out is the withdrawal itself, so it cannot be paid
@@ -679,6 +687,7 @@ class _TransactionDetailSheetBodyState
                         ? null
                         : () => _saveEdits(effectiveCashPool),
                     style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
                       minimumSize: const Size.fromHeight(48),
                     ),
                     child: const Text('Save changes'),
@@ -803,12 +812,12 @@ class _QuickCategoryPickerSheet extends StatelessWidget {
                     child: Row(
                       children: [
                         CircleAvatar(
-                          radius: 18,
+                          radius: 20,
                           backgroundColor: parseHexColor(c.colorHex)
                               .withValues(alpha: 0.14),
                           child: Icon(
                             categoryIconData(c.icon),
-                            size: 18,
+                            size: 20,
                             color: legibleIconColor(
                               parseHexColor(c.colorHex),
                               colors.surface,

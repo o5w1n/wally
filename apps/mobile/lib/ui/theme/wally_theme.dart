@@ -346,7 +346,15 @@ abstract final class WallyTheme {
       // low-end phones (MOB-3).
       splashFactory: InkRipple.splashFactory,
       // Every sheet shows it can be dragged away.
-      bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
+      bottomSheetTheme: BottomSheetThemeData(
+        showDragHandle: true,
+        backgroundColor: brand.paper,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: brand.subtleBorder.withValues(alpha: 0.45),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
       extensions: const [WallySemanticColors.light, WallyBrandPalette.light],
     );
   }
@@ -417,7 +425,15 @@ abstract final class WallyTheme {
       // low-end phones (MOB-3).
       splashFactory: InkRipple.splashFactory,
       // Every sheet shows it can be dragged away.
-      bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
+      bottomSheetTheme: BottomSheetThemeData(
+        showDragHandle: true,
+        backgroundColor: const Color(0xFF2E2E2E),
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: brand.subtleBorder.withValues(alpha: 0.45),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
       extensions: const [WallySemanticColors.dark, WallyBrandPalette.dark],
     );
   }
