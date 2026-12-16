@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../activity/sort_sheet.dart';
 import '../quick_log/quick_log_sheet.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// Root bottom-navigation shell: Today · Activity · Settings, plus floating `+` FAB.
@@ -46,6 +48,9 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
   }
 
   void _onTapDestination(int index) {
+    if (index != widget.navigationShell.currentIndex) {
+      HapticFeedback.selectionClick();
+    }
     widget.navigationShell.goBranch(
       index,
       initialLocation: index == widget.navigationShell.currentIndex,
@@ -64,15 +69,17 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
 
     return Scaffold(
       body: widget.navigationShell,
-      floatingActionButton: FloatingActionButton(
-        key: const ValueKey('nav_quick_log'),
-        tooltip: 'Quick log',
-        shape: const CircleBorder(),
-        backgroundColor: brand.primaryFill,
-        foregroundColor: brand.onPrimaryFill,
-        elevation: 3,
-        onPressed: () => showQuickLogSheet(context),
-        child: const Icon(Icons.add, size: 28),
+      floatingActionButton: WallyTactilePress(
+        child: FloatingActionButton(
+          key: const ValueKey('nav_quick_log'),
+          tooltip: 'Quick log',
+          shape: const CircleBorder(),
+          backgroundColor: brand.primaryFill,
+          foregroundColor: brand.onPrimaryFill,
+          elevation: 3,
+          onPressed: () => showQuickLogSheet(context),
+          child: const Icon(Icons.add, size: 28),
+        ),
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,

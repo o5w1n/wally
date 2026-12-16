@@ -8,6 +8,7 @@ import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../domain/transaction_mutation_service.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'quick_log_category_picker.dart';
@@ -214,7 +215,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       _errorText = null;
     });
     try {
-      HapticFeedback.selectionClick();
+      HapticFeedback.lightImpact();
       await ref
           .read(transactionMutationServiceProvider)
           .createManualOrQuickLog(
@@ -297,7 +298,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 16,
+        top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
@@ -324,6 +325,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                 TextButton(
                   key: const ValueKey('quick_log_mode_toggle'),
                   onPressed: () {
+                    HapticFeedback.selectionClick();
                     if (_manualMode) {
                       setState(() {
                         _manualMode = false;
@@ -496,6 +498,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                               ),
                               value: quickDrawFromCash,
                               onChanged: (val) {
+                                HapticFeedback.selectionClick();
                                 setState(() {
                                   _overrideDrawFromCashPool = val;
                                   _errorText = null;
@@ -529,35 +532,38 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                FilledButton(
-                  key: const ValueKey('quick_log_confirm_button'),
-                  onPressed: _busy || quickExceedsPool
-                      ? null
-                      : () => _saveTransaction(
-                          amountPesewas: draft.amountPesewas!,
-                          direction: draft.direction,
-                          categoryId: quickCategoryId,
-                          occurredAtUtcMs: ref
-                              .read(clockProvider)()
-                              .millisecondsSinceEpoch,
-                          note: draft.note.isEmpty
-                              ? quickText.trim()
-                              : draft.note,
-                          drawFromCashPool: quickDrawFromCash,
-                          source: TxnSource.quickLog,
-                          cashPoolRemaining: cashPoolRemaining,
-                        ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: WallyTheme.brandOf(context).primaryFill,
-                    foregroundColor: WallyTheme.brandOf(context).onPrimaryFill,
-                    shape: const StadiumBorder(),
-                    minimumSize: const Size.fromHeight(50),
-                  ),
-                  child: Text(
-                    'Save ${Money.formatGhs(draft.amountPesewas!)} '
-                    '${draft.direction == Direction.outflow ? 'expense' : 'income'}',
-                    style: const TextStyle(
-                      fontFeatures: [FontFeature.tabularFigures()],
+                WallyTactilePress(
+                  child: FilledButton(
+                    key: const ValueKey('quick_log_confirm_button'),
+                    onPressed: _busy || quickExceedsPool
+                        ? null
+                        : () => _saveTransaction(
+                            amountPesewas: draft.amountPesewas!,
+                            direction: draft.direction,
+                            categoryId: quickCategoryId,
+                            occurredAtUtcMs: ref
+                                .read(clockProvider)()
+                                .millisecondsSinceEpoch,
+                            note: draft.note.isEmpty
+                                ? quickText.trim()
+                                : draft.note,
+                            drawFromCashPool: quickDrawFromCash,
+                            source: TxnSource.quickLog,
+                            cashPoolRemaining: cashPoolRemaining,
+                          ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: WallyTheme.brandOf(context).primaryFill,
+                      foregroundColor: WallyTheme.brandOf(context)
+                          .onPrimaryFill,
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size.fromHeight(50),
+                    ),
+                    child: Text(
+                      'Save ${Money.formatGhs(draft.amountPesewas!)} '
+                      '${draft.direction == Direction.outflow ? 'expense' : 'income'}',
+                      style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ),

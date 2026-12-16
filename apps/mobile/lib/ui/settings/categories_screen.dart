@@ -9,6 +9,7 @@ import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
@@ -97,16 +98,6 @@ class CategoriesScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        IconButton(
-                          key: const ValueKey('add_category_button'),
-                          tooltip: 'Add category',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          icon: Icon(Icons.add, color: headerBrand.paper),
-                          onPressed: () => _openCategoryEditor(context),
-                        ),
                       ],
                     ),
                   ),
@@ -131,9 +122,10 @@ class CategoriesScreen extends ConsumerWidget {
                 itemBuilder: (context, index) {
                   if (index == categories.length) {
                     return ListTile(
-                      key: const ValueKey('categories_add_row'),
+                      key: const ValueKey('add_category_button'),
                       minVerticalPadding: 12,
                       leading: CircleAvatar(
+                        key: const ValueKey('categories_add_row'),
                         radius: 20,
                         backgroundColor: brand.primaryFill.withValues(
                           alpha: 0.14,
@@ -293,6 +285,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
     if (_saving || name.isEmpty) return;
     setState(() => _saving = true);
     try {
+      HapticFeedback.lightImpact();
       final dao = ref.read(databaseProvider).categoryDao;
       final existing = widget.existing;
       if (existing == null) {
@@ -355,7 +348,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 8,
+        top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
@@ -416,7 +409,10 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                       semanticLabel: '$label icon',
                     ),
                     selected: _icon == iconName,
-                    onSelected: (_) => setState(() => _icon = iconName),
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _icon = iconName);
+                    },
                   ),
               ],
             ),
@@ -441,11 +437,17 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                     selected: _colorHex.toUpperCase() == hex.toUpperCase(),
                     label: '$colorName colour',
                     excludeSemantics: true,
-                    onTap: () => setState(() => _colorHex = hex),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _colorHex = hex);
+                    },
                     child: Tooltip(
                       message: colorName,
                       child: InkWell(
-                        onTap: () => setState(() => _colorHex = hex),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _colorHex = hex);
+                        },
                         borderRadius: BorderRadius.circular(24),
                         child: Container(
                           width: 48,
@@ -477,7 +479,10 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                 'Turn off to exclude this category from spending totals',
               ),
               value: !_excludeFromTotals,
-              onChanged: (val) => setState(() => _excludeFromTotals = !val),
+              onChanged: (val) {
+                HapticFeedback.selectionClick();
+                setState(() => _excludeFromTotals = !val);
+              },
             ),
             if (!canSave) ...[
               const SizedBox(height: 6),
@@ -489,17 +494,19 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               ),
             ],
             const SizedBox(height: 16),
-            FilledButton(
-              key: const ValueKey('category_save_button'),
-              onPressed: _saving || !canSave ? null : _save,
-              style: FilledButton.styleFrom(
-                backgroundColor: brand.primaryFill,
-                foregroundColor: brand.onPrimaryFill,
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
-              ),
-              child: Text(
-                widget.existing == null ? 'Create category' : 'Save category',
+            WallyTactilePress(
+              child: FilledButton(
+                key: const ValueKey('category_save_button'),
+                onPressed: _saving || !canSave ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.primaryFill,
+                  foregroundColor: brand.onPrimaryFill,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                child: Text(
+                  widget.existing == null ? 'Create category' : 'Save category',
+                ),
               ),
             ),
             if (widget.existing != null && !widget.isSystemProtected) ...[

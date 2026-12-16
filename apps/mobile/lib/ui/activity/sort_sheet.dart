@@ -10,6 +10,7 @@ import '../../data/db/wally_database.dart';
 import '../../domain/categoriser.dart';
 import '../../domain/sort_service.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
@@ -120,7 +121,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
       _busy = true;
     });
     try {
-      HapticFeedback.selectionClick();
+      HapticFeedback.lightImpact();
       final service = ref.read(sortServiceProvider);
       final token = await service.sort(widget.txn.id, cat.id);
       if (!mounted) return;
@@ -156,7 +157,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
       _busy = true;
     });
     try {
-      HapticFeedback.selectionClick();
+      HapticFeedback.lightImpact();
       final combinedToken = await ref
           .read(sortServiceProvider)
           .saveRuleAfterSort(
@@ -215,7 +216,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 16,
+        top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
@@ -323,14 +324,16 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                 ),
               ),
               const SizedBox(height: 20),
-              FilledButton(
-                key: const ValueKey('sort_always_use_button'),
-                onPressed: _busy ? null : _onAlwaysUseRule,
-                style: FilledButton.styleFrom(
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size.fromHeight(48),
+              WallyTactilePress(
+                child: FilledButton(
+                  key: const ValueKey('sort_always_use_button'),
+                  onPressed: _busy ? null : _onAlwaysUseRule,
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: Text('Always use ${_chosenCategory!.name}'),
                 ),
-                child: Text('Always use ${_chosenCategory!.name}'),
               ),
               const SizedBox(height: 10),
               OutlinedButton(

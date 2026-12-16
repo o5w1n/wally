@@ -11,6 +11,7 @@ import '../../domain/transaction_mutation_service.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'detail_category_picker_sheet.dart';
@@ -199,7 +200,7 @@ class _TransactionDetailSheetBodyState
       _errorText = null;
     });
     try {
-      HapticFeedback.selectionClick();
+      HapticFeedback.lightImpact();
       await ref
           .read(transactionMutationServiceProvider)
           .updateTransaction(
@@ -261,7 +262,7 @@ class _TransactionDetailSheetBodyState
 
     setState(() => _busy = true);
     try {
-      HapticFeedback.selectionClick();
+      HapticFeedback.lightImpact();
       final sortService = ref.read(sortServiceProvider);
       final token = await sortService.sort(txn.id, chosen.id);
       if (!mounted) return;
@@ -280,7 +281,7 @@ class _TransactionDetailSheetBodyState
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      HapticFeedback.selectionClick();
+      HapticFeedback.lightImpact();
       final sortService = ref.read(sortServiceProvider);
       final messenger = ScaffoldMessenger.maybeOf(context);
       final token = await sortService.softDelete(widget.item.transaction.id);
@@ -353,7 +354,7 @@ class _TransactionDetailSheetBodyState
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
-          top: 16,
+          top: 0,
           bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
         ),
         // While editing, the form swallows vertical drags so a stray swipe
@@ -556,6 +557,7 @@ class _TransactionDetailSheetBodyState
                     ],
                     selected: {_direction},
                     onSelectionChanged: (selection) {
+                      HapticFeedback.selectionClick();
                       setState(() {
                         _direction = selection.first;
                         if (_direction == Direction.inflow) {
@@ -685,19 +687,22 @@ class _TransactionDetailSheetBodyState
                     ),
                   ],
                   const SizedBox(height: 16),
-                  FilledButton(
-                    key: const ValueKey('detail_save_button'),
-                    onPressed: _busy || !canSave
-                        ? null
-                        : () => _saveEdits(effectiveCashPool),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: WallyTheme.brandOf(context).primaryFill,
-                      foregroundColor: WallyTheme.brandOf(context)
-                          .onPrimaryFill,
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size.fromHeight(48),
+                  WallyTactilePress(
+                    child: FilledButton(
+                      key: const ValueKey('detail_save_button'),
+                      onPressed: _busy || !canSave
+                          ? null
+                          : () => _saveEdits(effectiveCashPool),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: WallyTheme.brandOf(context)
+                            .primaryFill,
+                        foregroundColor: WallyTheme.brandOf(context)
+                            .onPrimaryFill,
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: const Text('Save changes'),
                     ),
-                    child: const Text('Save changes'),
                   ),
                 ],
                 // REV-4: delete stays separated from Save.

@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../../core/accra_time.dart';
 import '../../data/db/wally_database.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'amount_input_formatter.dart';
@@ -94,8 +96,10 @@ class QuickLogManualForm extends StatelessWidget {
             ),
           ],
           selected: {direction},
-          onSelectionChanged: (selection) =>
-              onDirectionChanged(selection.first),
+          onSelectionChanged: (selection) {
+            HapticFeedback.selectionClick();
+            onDirectionChanged(selection.first);
+          },
         ),
         const SizedBox(height: 14),
         TextField(
@@ -168,7 +172,10 @@ class QuickLogManualForm extends StatelessWidget {
                     ),
                     label: Text(c.name),
                     selected: c.id == selectedCategoryId,
-                    onSelected: (_) => onCategorySelected(c.id),
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      onCategorySelected(c.id);
+                    },
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -231,7 +238,10 @@ class QuickLogManualForm extends StatelessWidget {
               ),
             ),
             value: drawFromCashPool,
-            onChanged: onDrawFromCashPoolChanged,
+            onChanged: (val) {
+              HapticFeedback.selectionClick();
+              onDrawFromCashPoolChanged(val);
+            },
           ),
         ],
         if (!manualAmountValid) ...[
@@ -263,24 +273,26 @@ class QuickLogManualForm extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 16),
-        FilledButton(
-          key: const ValueKey('manual_save_button'),
-          onPressed: busy || !manualCanSave
-              ? null
-              : () => onSave(manualParsedAmount),
-          style: FilledButton.styleFrom(
-            backgroundColor: brand.primaryFill,
-            foregroundColor: brand.onPrimaryFill,
-            shape: const StadiumBorder(),
-            minimumSize: const Size.fromHeight(50),
-          ),
-          child: Text(
-            manualCanSave
-                ? 'Save ${Money.formatGhs(manualParsedAmount)} '
-                      '${direction == Direction.outflow ? 'expense' : 'income'}'
-                : 'Save ${direction == Direction.outflow ? 'expense' : 'income'}',
-            style: const TextStyle(
-              fontFeatures: [FontFeature.tabularFigures()],
+        WallyTactilePress(
+          child: FilledButton(
+            key: const ValueKey('manual_save_button'),
+            onPressed: busy || !manualCanSave
+                ? null
+                : () => onSave(manualParsedAmount),
+            style: FilledButton.styleFrom(
+              backgroundColor: brand.primaryFill,
+              foregroundColor: brand.onPrimaryFill,
+              shape: const StadiumBorder(),
+              minimumSize: const Size.fromHeight(50),
+            ),
+            child: Text(
+              manualCanSave
+                  ? 'Save ${Money.formatGhs(manualParsedAmount)} '
+                        '${direction == Direction.outflow ? 'expense' : 'income'}'
+                  : 'Save ${direction == Direction.outflow ? 'expense' : 'income'}',
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ),

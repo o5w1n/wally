@@ -5,6 +5,7 @@ import 'package:wally_parser/wally_parser.dart';
 import '../../core/accra_time.dart';
 import '../../data/db/wally_database.dart';
 import '../../domain/safe_to_spend.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'today_hero.dart';
 import 'today_wally.dart';
@@ -34,6 +35,8 @@ class TodayHeroCard extends StatelessWidget {
     required this.toSortCount,
     required this.latestOccurredAtMs,
     required this.wallyBody,
+    this.animateInitialAmount = false,
+    this.onInitialAmountAnimated,
     required this.onSetBudget,
     required this.onTapToSort,
   });
@@ -46,6 +49,8 @@ class TodayHeroCard extends StatelessWidget {
   final int toSortCount;
   final int? latestOccurredAtMs;
   final Color? wallyBody;
+  final bool animateInitialAmount;
+  final VoidCallback? onInitialAmountAnimated;
   final VoidCallback onSetBudget;
   final VoidCallback onTapToSort;
 
@@ -92,9 +97,11 @@ class TodayHeroCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     if (latestBalance?.balanceAfterPesewas != null) ...[
-                      WallyMoneyText(
+                      WallyAnimatedMoneyText(
                         latestBalance!.balanceAfterPesewas!,
                         blurred: blur,
+                        animateInitial: animateInitialAmount,
+                        onInitialAnimated: onInitialAmountAnimated,
                         style: theme.textTheme.displaySmall?.copyWith(
                           fontSize: 38,
                           height: 1.15,
@@ -122,18 +129,20 @@ class TodayHeroCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton.tonal(
-              key: const ValueKey('today_set_budget_button'),
-              onPressed: onSetBudget,
-              style: FilledButton.styleFrom(
-                backgroundColor: brand.butter,
-                foregroundColor: brand.charcoal,
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: const Text(
-                'Set a monthly budget',
-                style: TextStyle(fontWeight: FontWeight.w700),
+            WallyTactilePress(
+              child: FilledButton.tonal(
+                key: const ValueKey('today_set_budget_button'),
+                onPressed: onSetBudget,
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.butter,
+                  foregroundColor: brand.charcoal,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: const Text(
+                  'Set a monthly budget',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
             if (toSortCount > 0) ...[
@@ -154,7 +163,6 @@ class TodayHeroCard extends StatelessWidget {
     }
 
     final isOver = snapshot.isOverBudget;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final dayUnit = snapshot.daysLeft == 1 ? 'day' : 'days';
     final int? pctLeft = isOver
         ? null
@@ -190,28 +198,17 @@ class TodayHeroCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    AnimatedSwitcher(
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : WallyMotion.heroTick,
-                      switchInCurve: WallyMotion.easeOut,
-                      switchOutCurve: WallyMotion.easeOut,
-                      // Keyed on the amount only: hiding amounts is a privacy action
-                      // and must swap instantly, never crossfade the real figure.
-                      child: Align(
-                        key: ValueKey(snapshot.safeTodayPesewas),
-                        alignment: Alignment.centerLeft,
-                        child: WallyMoneyText(
-                          snapshot.safeTodayPesewas,
-                          blurred: blur,
-                          trimZeroDecimals: true,
-                          style: theme.textTheme.displaySmall?.copyWith(
-                            fontSize: 40,
-                            height: 1.15,
-                            fontWeight: FontWeight.w700,
-                            color: colors.onSurface,
-                          ),
-                        ),
+                    WallyAnimatedMoneyText(
+                      snapshot.safeTodayPesewas,
+                      blurred: blur,
+                      trimZeroDecimals: true,
+                      animateInitial: animateInitialAmount,
+                      onInitialAnimated: onInitialAmountAnimated,
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontSize: 40,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -343,32 +340,34 @@ class _HeroToSortPill extends StatelessWidget {
         : brand.butter;
     final pillFg = tone == TodayHeroTone.butter ? brand.paper : brand.charcoal;
 
-    return Material(
-      color: pillBg,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    '$count to sort',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: pillFg,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+    return WallyTactilePress(
+      child: Material(
+        color: pillBg,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      '$count to sort',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: pillFg,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Icon(Icons.chevron_right, size: 20, color: pillFg),
-              ],
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right, size: 20, color: pillFg),
+                ],
+              ),
             ),
           ),
         ),

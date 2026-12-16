@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../providers/app_providers.dart';
 import '../shared/wally_mascot.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// Tracks whether the current foreground session has passed biometric/PIN unlock.
@@ -172,16 +173,18 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                       ),
                     ],
                     const SizedBox(height: 24),
-                    FilledButton(
-                      key: const ValueKey('app_lock_unlock_button'),
-                      onPressed: _authenticating ? null : _unlock,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: brand.primaryFill,
-                        foregroundColor: brand.onPrimaryFill,
-                        shape: const StadiumBorder(),
-                        minimumSize: const Size.fromHeight(52),
+                    WallyTactilePress(
+                      child: FilledButton(
+                        key: const ValueKey('app_lock_unlock_button'),
+                        onPressed: _authenticating ? null : _unlock,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: brand.primaryFill,
+                          foregroundColor: brand.onPrimaryFill,
+                          shape: const StadiumBorder(),
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        child: const Text('Unlock Wally'),
                       ),
-                      child: const Text('Unlock Wally'),
                     ),
                   ],
                 ),

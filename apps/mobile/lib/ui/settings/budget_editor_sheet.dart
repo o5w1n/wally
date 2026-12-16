@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
@@ -5,6 +6,7 @@ import 'package:wally_parser/wally_parser.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens the Budget & cycle editor modal bottom sheet (FR-15, CUS-3).
@@ -61,6 +63,7 @@ class _BudgetEditorSheetBodyState
 
     setState(() => _saving = true);
     try {
+      HapticFeedback.lightImpact();
       await ref
           .read(databaseProvider)
           .budgetPlanDao
@@ -83,6 +86,7 @@ class _BudgetEditorSheetBodyState
     if (_saving) return;
     setState(() => _saving = true);
     try {
+      HapticFeedback.lightImpact();
       await ref
           .read(databaseProvider)
           .budgetPlanDao
@@ -114,7 +118,7 @@ class _BudgetEditorSheetBodyState
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 8,
+        top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
@@ -225,21 +229,23 @@ class _BudgetEditorSheetBodyState
               ),
             ],
             const SizedBox(height: 20),
-            FilledButton(
-              key: const ValueKey('budget_editor_save_button'),
-              onPressed: _saving || !canSave ? null : _save,
-              style: FilledButton.styleFrom(
-                backgroundColor: brand.primaryFill,
-                foregroundColor: brand.onPrimaryFill,
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(50),
-              ),
-              child: Text(
-                canSave
-                    ? 'Save ${Money.formatGhs(parsed)} budget'
-                    : 'Save budget',
-                style: const TextStyle(
-                  fontFeatures: [FontFeature.tabularFigures()],
+            WallyTactilePress(
+              child: FilledButton(
+                key: const ValueKey('budget_editor_save_button'),
+                onPressed: _saving || !canSave ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.primaryFill,
+                  foregroundColor: brand.onPrimaryFill,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                child: Text(
+                  canSave
+                      ? 'Save ${Money.formatGhs(parsed)} budget'
+                      : 'Save budget',
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),

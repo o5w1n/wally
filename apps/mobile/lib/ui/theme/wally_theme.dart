@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
@@ -499,9 +500,18 @@ class WallyMoneyText extends StatelessWidget {
   }
 }
 
-/// Measured motion constants from the UX design brief (§5, A11Y-4).
+/// Measured motion constants from the UX design brief (§5, `motion-spec.md` §4, A11Y-4).
 abstract final class WallyMotion {
-  static const Duration heroTick = Duration(milliseconds: 150);
+  static const Duration heroCountUp = Duration(milliseconds: 550);
+  static const Duration heroTick = heroCountUp;
+  static const Duration filterPill = Duration(milliseconds: 180);
+  static const Duration pressDown = Duration(milliseconds: 90);
+  static const Duration pressUp = Duration(milliseconds: 180);
+  static const SpringDescription pressSpring = SpringDescription(
+    mass: 1,
+    stiffness: 450,
+    damping: 26,
+  );
   static const Duration sheetTransition = Duration(milliseconds: 240);
   static const Duration sheetReverseTransition = Duration(milliseconds: 200);
   static const Duration undoWindow = Duration(seconds: 5);
@@ -560,6 +570,7 @@ void showWallyUndoSnackBarWithMessenger(
       action: SnackBarAction(
         label: 'Undo',
         onPressed: () async {
+          HapticFeedback.lightImpact();
           final outcome = await onUndo();
           if (outcome == UndoResult.stale) {
             messenger.hideCurrentSnackBar();

@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/wally_database.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'activity_widgets.dart';
@@ -110,28 +112,34 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                ChoiceChip(
+                _FilterDirectionPill(
                   key: const ValueKey('filter_direction_all'),
-                  label: const Text('All'),
+                  label: 'All',
                   selected: _direction == ActivityDirectionFilter.all,
-                  onSelected: (_) =>
-                      setState(() => _direction = ActivityDirectionFilter.all),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _direction = ActivityDirectionFilter.all);
+                  },
                 ),
-                ChoiceChip(
+                _FilterDirectionPill(
                   key: const ValueKey('filter_direction_outflow'),
-                  label: const Text('Money Out'),
+                  label: 'Money Out',
                   selected: _direction == ActivityDirectionFilter.outflow,
-                  onSelected: (_) => setState(
-                    () => _direction = ActivityDirectionFilter.outflow,
-                  ),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(
+                      () => _direction = ActivityDirectionFilter.outflow,
+                    );
+                  },
                 ),
-                ChoiceChip(
+                _FilterDirectionPill(
                   key: const ValueKey('filter_direction_inflow'),
-                  label: const Text('Money In'),
+                  label: 'Money In',
                   selected: _direction == ActivityDirectionFilter.inflow,
-                  onSelected: (_) => setState(
-                    () => _direction = ActivityDirectionFilter.inflow,
-                  ),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _direction = ActivityDirectionFilter.inflow);
+                  },
                 ),
               ],
             ),
@@ -167,25 +175,82 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
                   theme.brightness,
                 ).withValues(alpha: 0.14),
                 selected: _categoryId == cat.id,
-                onTap: () => setState(
-                  () => _categoryId = _categoryId == cat.id ? null : cat.id,
-                ),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(
+                    () => _categoryId = _categoryId == cat.id ? null : cat.id,
+                  );
+                },
               ),
             const SizedBox(height: 16),
-            FilledButton(
-              key: const ValueKey('activity_filter_apply_button'),
-              onPressed: () =>
-                  Navigator.of(context).pop((_direction, _categoryId)),
-              style: FilledButton.styleFrom(
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: const Text(
-                'Apply filters',
-                style: TextStyle(fontWeight: FontWeight.w700),
+            WallyTactilePress(
+              child: FilledButton(
+                key: const ValueKey('activity_filter_apply_button'),
+                onPressed: () =>
+                    Navigator.of(context).pop((_direction, _categoryId)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.primaryFill,
+                  foregroundColor: brand.onPrimaryFill,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: const Text(
+                  'Apply filters',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterDirectionPill extends StatelessWidget {
+  const _FilterDirectionPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: reduceMotion ? Duration.zero : WallyMotion.filterPill,
+          curve: WallyMotion.easeOut,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? brand.primaryFill : brand.stepBadgeBg,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: selected ? brand.onPrimaryFill : brand.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

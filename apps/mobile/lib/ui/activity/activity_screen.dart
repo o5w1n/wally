@@ -175,6 +175,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                           indicatorSize: TabBarIndicatorSize.tab,
                           labelPadding: const EdgeInsets.only(right: 8),
                           indicatorPadding: EdgeInsets.zero,
+                          onTap: (_) => HapticFeedback.selectionClick(),
                           indicator: BoxDecoration(
                             color: brandLight.butter,
                             borderRadius: BorderRadius.circular(999),
@@ -287,9 +288,12 @@ class _SegmentedPillTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const brandLight = WallyBrandPalette.light;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Tab(
       height: 48,
-      child: Container(
+      child: AnimatedContainer(
+        duration: reduceMotion ? Duration.zero : WallyMotion.filterPill,
+        curve: WallyMotion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           color: selected

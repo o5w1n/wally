@@ -10,6 +10,7 @@ import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../lock/app_lock_gate.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'budget_editor_sheet.dart';
 import 'categories_screen.dart';
@@ -121,6 +122,7 @@ class SettingsScreen extends ConsumerWidget {
     WidgetRef ref,
     String format,
   ) async {
+    HapticFeedback.lightImpact();
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final file = await ref
@@ -300,7 +302,7 @@ class SettingsScreen extends ConsumerWidget {
         key: const ValueKey('settings_budget_tile'),
         icon: Icons.savings_outlined,
         tint: const Color(0xFF044035),
-        title: 'Budget & Cycle',
+        title: 'Monthly budget',
         subtitle: budgetText,
         tabularSubtitle: true,
         onTap: () => showBudgetEditorSheet(context),
@@ -312,7 +314,7 @@ class SettingsScreen extends ConsumerWidget {
         tint: const Color(0xFF3B8296),
         title: 'Categories',
         subtitle: 'Add, rename, or hide categories',
-        onTap: () => Navigator.of(context).push(
+        onTap: () => Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()),
         ),
       ),
@@ -413,7 +415,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         value: appState?.appLockEnabled ?? false,
-        onChanged: (val) => _onToggleAppLock(context, ref, val),
+        onChanged: (val) {
+          HapticFeedback.selectionClick();
+          _onToggleAppLock(context, ref, val);
+        },
       ),
       const Divider(height: 1, indent: 72),
       SwitchListTile.adaptive(
@@ -436,6 +441,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         value: appState?.balanceBlur ?? false,
         onChanged: (val) {
+          HapticFeedback.selectionClick();
           ref.read(databaseProvider).appStateDao.setBalanceBlur(val);
         },
       ),
@@ -448,6 +454,7 @@ class SettingsScreen extends ConsumerWidget {
         subtitle: 'What Wally reads and stores on your phone',
         onTap: () => Navigator.of(
           context,
+          rootNavigator: true,
         ).push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen())),
       ),
       const Divider(height: 1),
@@ -563,18 +570,28 @@ class _TintedRowIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final hex =
+        '#${(tint.toARGB32() & 0x00FFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    final resolvedTint = CategoryColors.resolveFill(
+      hex,
+      theme.brightness,
+      fallback: tint,
+    );
+    final rowSurface = Color.alphaBlend(
+      resolvedTint.withValues(alpha: 0.14),
+      theme.cardTheme.color ?? theme.scaffoldBackgroundColor,
+    );
+    final iconColor = theme.brightness == Brightness.dark
+        ? CategoryColors.legibleTextColor(
+            resolvedTint,
+            rowSurface,
+            theme.brightness,
+          )
+        : legibleIconColor(resolvedTint, rowSurface, theme.brightness);
     return CircleAvatar(
       radius: 20,
-      backgroundColor: tint.withValues(alpha: 0.14),
-      child: Icon(
-        icon,
-        size: 20,
-        color: legibleIconColor(
-          tint,
-          theme.scaffoldBackgroundColor,
-          theme.brightness,
-        ),
-      ),
+      backgroundColor: resolvedTint.withValues(alpha: 0.14),
+      child: Icon(icon, size: 20, color: iconColor),
     );
   }
 }

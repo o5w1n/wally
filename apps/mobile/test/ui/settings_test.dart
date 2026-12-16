@@ -127,6 +127,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('settings_screen')), findsOneWidget);
       expect(find.text('Budget & cycle'), findsOneWidget);
+      expect(find.text('Monthly budget'), findsOneWidget);
       expect(find.text('Capture & display'), findsOneWidget);
 
       // Theme picker sheet -> persisted to app_state and reflected in subtitle.
@@ -162,8 +163,23 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('settings_categories_tile')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('categories_screen')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav_quick_log')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.add),
+        ),
+        findsNothing,
+      );
 
-      await tester.tap(find.byKey(const ValueKey('add_category_button')));
+      final addCategoryButton = find.byKey(
+        const ValueKey('add_category_button'),
+      );
+      await tester.scrollUntilVisible(addCategoryButton, 200);
+      await tester.ensureVisible(addCategoryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('+ Add category'), findsOneWidget);
+      await tester.tap(addCategoryButton);
       await tester.pumpAndSettle();
 
       // F-6: TalkBack names every icon and colour choice, and the selection.
@@ -215,6 +231,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('settings_privacy_tile')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('privacy_screen')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav_quick_log')), findsNothing);
       expect(find.textContaining('no internet permission'), findsOneWidget);
 
       await tester.pageBack();

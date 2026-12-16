@@ -5,6 +5,7 @@ import '../../data/db/tables.dart';
 import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
 import '../theme/wally_theme.dart';
+import 'wally_motion_widgets.dart';
 
 /// Explains why capture is off and walks the user back to SMS access.
 ///
@@ -182,7 +183,7 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 8,
+        top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
@@ -278,28 +279,32 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
             ],
             const SizedBox(height: 20),
             if (_stage == _Stage.ask)
-              FilledButton(
-                key: const ValueKey('enable_capture_allow_button'),
-                onPressed: _allow,
-                style: FilledButton.styleFrom(
-                  backgroundColor: brand.primaryFill,
-                  foregroundColor: brand.onPrimaryFill,
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size.fromHeight(50),
+              WallyTactilePress(
+                child: FilledButton(
+                  key: const ValueKey('enable_capture_allow_button'),
+                  onPressed: _allow,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: brand.primaryFill,
+                    foregroundColor: brand.onPrimaryFill,
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  child: const Text('Allow SMS access'),
                 ),
-                child: const Text('Allow SMS access'),
               )
             else
-              FilledButton(
-                key: const ValueKey('enable_capture_settings_button'),
-                onPressed: _openSettings,
-                style: FilledButton.styleFrom(
-                  backgroundColor: brand.primaryFill,
-                  foregroundColor: brand.onPrimaryFill,
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size.fromHeight(50),
+              WallyTactilePress(
+                child: FilledButton(
+                  key: const ValueKey('enable_capture_settings_button'),
+                  onPressed: _openSettings,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: brand.primaryFill,
+                    foregroundColor: brand.onPrimaryFill,
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  child: const Text('Open settings'),
                 ),
-                child: const Text('Open settings'),
               ),
             const SizedBox(height: 8),
             TextButton(

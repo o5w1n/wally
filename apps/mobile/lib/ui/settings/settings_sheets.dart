@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,7 +30,7 @@ Future<void> showThemePickerSheet(
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
-          top: 8,
+          top: 0,
           bottom: 24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
         ),
         child: SingleChildScrollView(
@@ -65,6 +66,7 @@ Future<void> showThemePickerSheet(
                   key: ValueKey('settings_theme_option_$value'),
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
+                    HapticFeedback.selectionClick();
                     ref.read(databaseProvider).appStateDao.setThemeMode(value);
                     Navigator.of(sheetContext).pop();
                   },
@@ -152,7 +154,7 @@ Future<void> showExportLedgerSheet(
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
-          top: 8,
+          top: 0,
           bottom: 24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
         ),
         child: SingleChildScrollView(

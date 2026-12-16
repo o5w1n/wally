@@ -15,6 +15,7 @@ import '../settings/budget_editor_sheet.dart';
 import '../shared/enable_capture_sheet.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'today_celebration.dart';
 import 'today_hero.dart';
@@ -30,21 +31,34 @@ class TodayScreen extends ConsumerStatefulWidget {
   ConsumerState<TodayScreen> createState() => _TodayScreenState();
 }
 
-class _TodayScreenState extends ConsumerState<TodayScreen> {
+class _TodayScreenState extends ConsumerState<TodayScreen>
+    with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _heroKey = GlobalKey();
   final ValueNotifier<bool> _heroUnderStatusBar = ValueNotifier<bool>(true);
+  late final AnimationController _recentEntranceController;
   double _lastHeroHeight = 0;
   bool _toSortJustCleared = false;
+  bool _heroAnimatedOnce = false;
+  bool _recentAnimatedOnce = false;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_updateStatusBarBackdrop);
+    final totalMs =
+        WallyStaggeredEntrance.rowDuration.inMilliseconds +
+        WallyStaggeredEntrance.staggerDelay.inMilliseconds * 4;
+    _recentEntranceController = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: totalMs),
+      value: 0,
+    );
   }
 
   @override
   void dispose() {
+    _recentEntranceController.dispose();
     _scrollController
       ..removeListener(_updateStatusBarBackdrop)
       ..dispose();
@@ -140,12 +154,23 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     }
 
     final recent = transactions.take(5).toList();
+    if (!isLoading && !_recentAnimatedOnce) {
+      _recentAnimatedOnce = true;
+      if (recent.isEmpty || MediaQuery.disableAnimationsOf(context)) {
+        _recentEntranceController.value = 1.0;
+      } else {
+        _recentEntranceController.forward(from: 0);
+      }
+    }
+
     final tone = todayHeroTone(safeSnapshot);
     final cycleDates = safeSnapshot == null
         ? null
         : AccraCycle.formatShortDateRange(safeSnapshot.cycle);
-    void toggleBlur() =>
-        ref.read(databaseProvider).appStateDao.setBalanceBlur(!blur);
+    void toggleBlur() {
+      HapticFeedback.selectionClick();
+      ref.read(databaseProvider).appStateDao.setBalanceBlur(!blur);
+    }
 
     // Fallback once the hero scrolls away; the hero's style wins while under the status bar.
     final canvasBar =
@@ -209,6 +234,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                       wallyBody: tone == TodayHeroTone.blush
                           ? brand.paper
                           : null,
+                      animateInitialAmount: !_heroAnimatedOnce,
+                      onInitialAmountAnimated: () => _heroAnimatedOnce = true,
                       onSetBudget: () => showBudgetEditorSheet(context),
                       onTapToSort: () => context.go('/activity?tab=to_sort'),
                     ),
@@ -366,13 +393,17 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         for (var i = 0; i < recent.length; i++) ...[
                           if (i > 0)
                             const Divider(height: 1, indent: 16, endIndent: 16),
-                          TransactionRow(
-                            item: recent[i],
-                            blur: blur,
-                            nowUtc: nowUtc,
-                            onTap: () => showTransactionDetailSheet(
-                              context,
+                          WallyStaggeredEntrance(
+                            controller: _recentEntranceController,
+                            index: i,
+                            child: TransactionRow(
                               item: recent[i],
+                              blur: blur,
+                              nowUtc: nowUtc,
+                              onTap: () => showTransactionDetailSheet(
+                                context,
+                                item: recent[i],
+                              ),
                             ),
                           ),
                         ],
