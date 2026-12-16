@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../../domain/category_spending.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
-import 'spending_palette.dart';
 
 /// Interactive sweeping gapped donut for Spending by category (`motion-spec.md` §4).
 class SpendingDonutChart extends StatefulWidget {
@@ -169,10 +169,9 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
       // Exact integer pesewas converted to radians only at the last step.
       final sweep =
           totalAvailableSweep * (item.amountPesewas / widget.totalPesewas);
-      final color = SpendingCategoryPalette.sliceColorFor(
-        item.category,
+      final color = CategoryColors.resolveFill(
+        item.category.colorHex,
         brightness,
-        fallbackIndex: i,
       );
       slices.add(
         _DonutSlice(
@@ -234,12 +233,11 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
 
     Color? selectedCenterColor;
     if (selected != null) {
-      final raw = SpendingCategoryPalette.sliceColorFor(
-        selected.category,
+      final raw = CategoryColors.resolveFill(
+        selected.category.colorHex,
         brightness,
-        fallbackIndex: widget.items.indexOf(selected),
       );
-      selectedCenterColor = SpendingCategoryPalette.legibleTextColor(
+      selectedCenterColor = CategoryColors.legibleTextColor(
         raw,
         widget.cardColor,
         brightness,

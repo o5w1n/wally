@@ -533,15 +533,15 @@ void main() {
       );
       expect(find.text('Dec 2026'), findsOneWidget);
       expect(find.text('GH₵100.00'), findsOneWidget);
-      expect(find.text('75%'), findsOneWidget);
-      expect(find.text('25%'), findsOneWidget);
+      expect(find.text('75% of categorised spend'), findsOneWidget);
+      expect(find.text('25% of categorised spend'), findsOneWidget);
 
       // Switch to previous cycle (Nov 2026).
       await tester.tap(find.byKey(const ValueKey('spending_prev_cycle')));
       await tester.pumpAndSettle();
       expect(find.text('Nov 2026'), findsOneWidget);
       expect(find.text('GH₵50.00'), findsWidgets);
-      expect(find.text('100%'), findsOneWidget);
+      expect(find.text('100% of categorised spend'), findsOneWidget);
 
       // Switch back to Dec 2026, select Food & Market on 1st tap, then drill
       // down into Activity on 2nd tap (Wave 3 slice/row select -> drill-down).

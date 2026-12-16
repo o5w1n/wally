@@ -9,6 +9,7 @@ import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../domain/transaction_mutation_service.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'amount_input_formatter.dart';
 
@@ -447,21 +448,22 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                                       children: [
                                         CircleAvatar(
                                           radius: 16,
-                                          backgroundColor: parseHexColor(
-                                            quickCategory.colorHex,
-                                          ).withValues(alpha: 0.14),
+                                          backgroundColor:
+                                              CategoryColors.resolveFill(
+                                                quickCategory.colorHex,
+                                                theme.brightness,
+                                              ).withValues(alpha: 0.14),
                                           child: Icon(
                                             categoryIconData(
                                               quickCategory.icon,
                                             ),
                                             size: 16,
-                                            color: legibleIconColor(
-                                              parseHexColor(
-                                                quickCategory.colorHex,
-                                              ),
-                                              colors.surface,
-                                              theme.brightness,
-                                            ),
+                                            color:
+                                                CategoryColors.resolveIconColor(
+                                                  quickCategory.colorHex,
+                                                  colors.surface,
+                                                  theme.brightness,
+                                                ),
                                           ),
                                         ),
                                         const SizedBox(width: 12),
@@ -692,8 +694,8 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                             size: 18,
                             color: c.id == _manualCategoryId
                                 ? colors.onSecondaryContainer
-                                : legibleIconColor(
-                                    parseHexColor(c.colorHex),
+                                : CategoryColors.resolveIconColor(
+                                    c.colorHex,
                                     colors.surface,
                                     theme.brightness,
                                   ),
@@ -904,13 +906,15 @@ class _QuickLogCategoryPickerSheet extends StatelessWidget {
                       children: [
                         CircleAvatar(
                           radius: 18,
-                          backgroundColor: parseHexColor(c.colorHex)
-                              .withValues(alpha: 0.14),
+                          backgroundColor: CategoryColors.resolveFill(
+                            c.colorHex,
+                            theme.brightness,
+                          ).withValues(alpha: 0.14),
                           child: Icon(
                             categoryIconData(c.icon),
                             size: 18,
-                            color: legibleIconColor(
-                              parseHexColor(c.colorHex),
+                            color: CategoryColors.resolveIconColor(
+                              c.colorHex,
                               colors.surface,
                               theme.brightness,
                             ),

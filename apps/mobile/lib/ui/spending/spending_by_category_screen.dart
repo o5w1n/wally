@@ -11,10 +11,10 @@ import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../shared/cycle_switcher.dart';
 import '../shared/wally_mascot.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'spending_daily_bars.dart';
 import 'spending_donut_chart.dart';
-import 'spending_palette.dart';
 
 /// Text scale at which multi-column summary and legend rows stack (A11Y-5).
 const double _stackedTextScale = 1.5;
@@ -132,6 +132,184 @@ class _SpendingByCategoryScreenState
     final cardColor = theme.brightness == Brightness.dark
         ? const Color(0xFF2E2E2E)
         : headerBrand.paper;
+    final scrollHeaderWithContent =
+        MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
+
+    final headerBand = ColoredBox(
+      key: const ValueKey('spending_header_band'),
+      color: headerBrand.deepGreen,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(4, topInset + 4, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Back',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  icon: Icon(Icons.arrow_back, color: headerBrand.paper),
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/');
+                    }
+                  },
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Spending by category',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: headerBrand.paper,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: WallyCycleSwitcher(
+                label: cycleLabel,
+                subtitle: cycleSubtitle,
+                onDarkBand: true,
+                prevKey: const ValueKey('spending_prev_cycle'),
+                nextKey: const ValueKey('spending_next_cycle'),
+                onPrevious: () {
+                  setState(() {
+                    _cycleOffset--;
+                    _selectedCategoryId = null;
+                    _replayCycleAnimations();
+                  });
+                },
+                onNext: _cycleOffset < 0
+                    ? () {
+                        setState(() {
+                          _cycleOffset++;
+                          _selectedCategoryId = null;
+                          _replayCycleAnimations();
+                        });
+                      }
+                    : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final bodyChildren = <Widget>[
+      if (scrollHeaderWithContent) headerBand,
+      Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 32,
+            child: ColoredBox(color: headerBrand.deepGreen),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Material(
+              key: const ValueKey('spending_chart_card'),
+              color: cardColor,
+              elevation: theme.brightness == Brightness.light ? 1 : 0,
+              shadowColor: Colors.black.withValues(alpha: 0.08),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: BorderSide(color: brand.subtleTrack),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SummaryHeaderBlock(
+                      categorizedTotalPesewas:
+                          summary.totalCategorizedSpendPesewas,
+                      cycleOutflowPesewas: cycleTotals.totalOutflow,
+                      budgetPesewas: budgetPesewas,
+                      blurred: blur,
+                      barAnimation: _budgetBarController,
+                    ),
+                    if (rowsAsync.hasError) ...[
+                      const SizedBox(height: 24),
+                      Text(
+                        'Could not load spending for this cycle.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ] else if (summary.items.isEmpty) ...[
+                      const SizedBox(height: 20),
+                      const Center(
+                        child: WallyMascot(mood: WallyMood.content, size: 84),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'No categorised spending in this cycle yet. '
+                        'Sorted sends and quick-logged spending show up here.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: semantic.mutedText,
+                        ),
+                      ),
+                    ] else ...[
+                      const Divider(height: 24),
+                      SpendingDailyBars(
+                        points: dailyPoints,
+                        blurred: blur,
+                        animationCycleKey: _animationCycleKey,
+                      ),
+                      const Divider(height: 24),
+                      SpendingDonutChart(
+                        items: summary.items,
+                        totalPesewas: summary.totalCategorizedSpendPesewas,
+                        selectedCategoryId: effectiveSelectedId,
+                        blurred: blur,
+                        cardColor: cardColor,
+                        animationCycleKey: _animationCycleKey,
+                        onSliceTap: _handleCategoryTap,
+                        onClearSelection: () {
+                          if (_selectedCategoryId != null) {
+                            setState(() => _selectedCategoryId = null);
+                          }
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      if (!rowsAsync.hasError && summary.items.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        for (final (index, item) in summary.items.indexed) ...[
+          if (index > 0 &&
+              item.category.id != effectiveSelectedId &&
+              summary.items[index - 1].category.id != effectiveSelectedId)
+            const Divider(height: 1, indent: 16, endIndent: 16),
+          _CategoryLegendRow(
+            item: item,
+            isSelected: item.category.id == effectiveSelectedId,
+            blur: blur,
+            onTap: () => _handleCategoryTap(item),
+          ),
+        ],
+      ],
+    ];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -139,209 +317,29 @@ class _SpendingByCategoryScreenState
       ),
       child: Scaffold(
         key: const ValueKey('spending_by_category_screen'),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ColoredBox(
-              key: const ValueKey('spending_header_band'),
-              color: headerBrand.deepGreen,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(4, topInset + 4, 8, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Back',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          icon: Icon(
-                            Icons.arrow_back,
-                            color: headerBrand.paper,
-                          ),
-                          onPressed: () {
-                            if (context.canPop()) {
-                              context.pop();
-                            } else {
-                              context.go('/');
-                            }
-                          },
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              'Spending by category',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: headerBrand.paper,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: WallyCycleSwitcher(
-                        label: cycleLabel,
-                        subtitle: cycleSubtitle,
-                        onDarkBand: true,
-                        prevKey: const ValueKey('spending_prev_cycle'),
-                        nextKey: const ValueKey('spending_next_cycle'),
-                        onPrevious: () {
-                          setState(() {
-                            _cycleOffset--;
-                            _selectedCategoryId = null;
-                            _replayCycleAnimations();
-                          });
-                        },
-                        onNext: _cycleOffset < 0
-                            ? () {
-                                setState(() {
-                                  _cycleOffset++;
-                                  _selectedCategoryId = null;
-                                  _replayCycleAnimations();
-                                });
-                              }
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
+        body: scrollHeaderWithContent
+            ? SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Stack(
-                      children: [
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: 32,
-                          child: ColoredBox(color: headerBrand.deepGreen),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                          child: Material(
-                            key: const ValueKey('spending_chart_card'),
-                            color: cardColor,
-                            elevation: theme.brightness == Brightness.light
-                                ? 1
-                                : 0,
-                            shadowColor: Colors.black.withValues(alpha: 0.08),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              side: BorderSide(color: brand.subtleTrack),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                18,
-                                16,
-                                20,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _SummaryHeaderBlock(
-                                    categorizedTotalPesewas:
-                                        summary.totalCategorizedSpendPesewas,
-                                    cycleOutflowPesewas:
-                                        cycleTotals.totalOutflow,
-                                    budgetPesewas: budgetPesewas,
-                                    blurred: blur,
-                                    barAnimation: _budgetBarController,
-                                  ),
-                                  if (rowsAsync.hasError) ...[
-                                    const SizedBox(height: 24),
-                                    Text(
-                                      'Could not load spending for this cycle.',
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.bodyLarge
-                                          ?.copyWith(color: colors.onSurface),
-                                    ),
-                                  ] else if (summary.items.isEmpty) ...[
-                                    const SizedBox(height: 20),
-                                    const Center(
-                                      child: WallyMascot(
-                                        mood: WallyMood.content,
-                                        size: 84,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      'No categorised spending in this cycle yet. '
-                                      'Sorted sends and quick-logged spending show up here.',
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.bodyLarge
-                                          ?.copyWith(color: semantic.mutedText),
-                                    ),
-                                  ] else ...[
-                                    const Divider(height: 24),
-                                    SpendingDailyBars(
-                                      points: dailyPoints,
-                                      blurred: blur,
-                                      animationCycleKey: _animationCycleKey,
-                                    ),
-                                    const Divider(height: 24),
-                                    SpendingDonutChart(
-                                      items: summary.items,
-                                      totalPesewas:
-                                          summary.totalCategorizedSpendPesewas,
-                                      selectedCategoryId: effectiveSelectedId,
-                                      blurred: blur,
-                                      cardColor: cardColor,
-                                      animationCycleKey: _animationCycleKey,
-                                      onSliceTap: _handleCategoryTap,
-                                      onClearSelection: () {
-                                        if (_selectedCategoryId != null) {
-                                          setState(
-                                            () => _selectedCategoryId = null,
-                                          );
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (!rowsAsync.hasError && summary.items.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      for (final (index, item) in summary.items.indexed) ...[
-                        if (index > 0 &&
-                            item.category.id != effectiveSelectedId &&
-                            summary.items[index - 1].category.id !=
-                                effectiveSelectedId)
-                          const Divider(height: 1, indent: 16, endIndent: 16),
-                        _CategoryLegendRow(
-                          item: item,
-                          index: index,
-                          isSelected: item.category.id == effectiveSelectedId,
-                          blur: blur,
-                          onTap: () => _handleCategoryTap(item),
-                        ),
-                      ],
-                    ],
-                  ],
+                  children: bodyChildren,
                 ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  headerBand,
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(bottom: 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: bodyChildren,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -502,14 +500,12 @@ class _SummaryHeaderBlock extends StatelessWidget {
 class _CategoryLegendRow extends StatelessWidget {
   const _CategoryLegendRow({
     required this.item,
-    required this.index,
     required this.isSelected,
     required this.blur,
     required this.onTap,
   });
 
   final CategorySpendItem item;
-  final int index;
   final bool isSelected;
   final bool blur;
   final VoidCallback onTap;
@@ -521,10 +517,9 @@ class _CategoryLegendRow extends StatelessWidget {
     final semantic = WallyTheme.semanticOf(context);
     final isDark = theme.brightness == Brightness.dark;
     final cat = item.category;
-    final sliceColor = SpendingCategoryPalette.sliceColorFor(
-      cat,
+    final sliceColor = CategoryColors.resolveFill(
+      cat.colorHex,
       theme.brightness,
-      fallbackIndex: index,
     );
     final rowSurface = isSelected
         ? Color.alphaBlend(
@@ -532,8 +527,8 @@ class _CategoryLegendRow extends StatelessWidget {
             theme.scaffoldBackgroundColor,
           )
         : theme.scaffoldBackgroundColor;
-    final iconColor = legibleIconColor(
-      sliceColor,
+    final iconColor = CategoryColors.resolveIconColor(
+      cat.colorHex,
       rowSurface,
       theme.brightness,
     );
@@ -560,26 +555,27 @@ class _CategoryLegendRow extends StatelessWidget {
           )
         : rawAmountWidget;
 
-    final subtitleWidget = Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          '${item.percent}%',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: isSelected ? colors.onSurface : semantic.mutedText,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-            fontFeatures: const [FontFeature.tabularFigures()],
+    final subtitleWidget = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '${item.percent}%',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: isSelected ? colors.onSurface : semantic.mutedText,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
-        ),
-        Text(
-          isSelected
-              ? ' of categorised spend · Tap again for activity'
-              : ' of categorised spend',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: semantic.mutedText,
+          TextSpan(
+            text: isSelected
+                ? ' of categorised spend · Tap again for activity'
+                : ' of categorised spend',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: semantic.mutedText,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
 
     final semanticsLabel = [

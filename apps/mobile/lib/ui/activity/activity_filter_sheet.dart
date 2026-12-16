@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/wally_database.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'activity_widgets.dart';
 
@@ -156,12 +157,15 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
                 key: ValueKey('filter_category_${cat.slug}'),
                 label: cat.name,
                 icon: categoryIconData(cat.icon),
-                iconColor: legibleIconColor(
-                  parseHexColor(cat.colorHex),
+                iconColor: CategoryColors.resolveIconColor(
+                  cat.colorHex,
                   colors.surface,
                   theme.brightness,
                 ),
-                tintColor: parseHexColor(cat.colorHex).withValues(alpha: 0.14),
+                tintColor: CategoryColors.resolveFill(
+                  cat.colorHex,
+                  theme.brightness,
+                ).withValues(alpha: 0.14),
                 selected: _categoryId == cat.id,
                 onTap: () => setState(
                   () => _categoryId = _categoryId == cat.id ? null : cat.id,

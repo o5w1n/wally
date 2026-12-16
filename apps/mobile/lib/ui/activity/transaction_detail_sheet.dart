@@ -11,6 +11,7 @@ import '../../domain/transaction_mutation_service.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens the transaction detail, edit, and soft-delete sheet (FR-16, REV-1, REV-4).
@@ -411,12 +412,14 @@ class _TransactionDetailSheetBodyState
                         children: [
                           CircleAvatar(
                             radius: 20,
-                            backgroundColor: parseHexColor(cat.colorHex)
-                                .withValues(alpha: 0.14),
+                            backgroundColor: CategoryColors.resolveFill(
+                              cat.colorHex,
+                              theme.brightness,
+                            ).withValues(alpha: 0.14),
                             child: Icon(
                               categoryIconData(cat.icon),
-                              color: legibleIconColor(
-                                parseHexColor(cat.colorHex),
+                              color: CategoryColors.resolveIconColor(
+                                cat.colorHex,
                                 colors.surface,
                                 theme.brightness,
                               ),
@@ -813,13 +816,15 @@ class _QuickCategoryPickerSheet extends StatelessWidget {
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundColor: parseHexColor(c.colorHex)
-                              .withValues(alpha: 0.14),
+                          backgroundColor: CategoryColors.resolveFill(
+                            c.colorHex,
+                            theme.brightness,
+                          ).withValues(alpha: 0.14),
                           child: Icon(
                             categoryIconData(c.icon),
                             size: 20,
-                            color: legibleIconColor(
-                              parseHexColor(c.colorHex),
+                            color: CategoryColors.resolveIconColor(
+                              c.colorHex,
                               colors.surface,
                               theme.brightness,
                             ),

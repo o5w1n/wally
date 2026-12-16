@@ -10,6 +10,7 @@ import '../../data/db/wally_database.dart';
 import '../../domain/categoriser.dart';
 import '../../domain/sort_service.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens the To Sort bottom sheet for [txn] (FR-11, VIS-4, CLO-2, REV-1).
@@ -359,9 +360,10 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                         avatar: Icon(
                           categoryIconData(cat.icon),
                           size: 18,
-                          color: categoryIconColor(
-                            context,
-                            parseHexColor(cat.colorHex),
+                          color: CategoryColors.resolveIconColor(
+                            cat.colorHex,
+                            theme.cardTheme.color ?? theme.colorScheme.surface,
+                            theme.brightness,
                           ),
                         ),
                         label: Text(cat.name),
@@ -384,13 +386,16 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                   minVerticalPadding: 10,
                   leading: CircleAvatar(
                     radius: 20,
-                    backgroundColor: parseHexColor(cat.colorHex)
-                        .withValues(alpha: 0.14),
+                    backgroundColor: CategoryColors.resolveFill(
+                      cat.colorHex,
+                      theme.brightness,
+                    ).withValues(alpha: 0.14),
                     child: Icon(
                       categoryIconData(cat.icon),
-                      color: categoryIconColor(
-                        context,
-                        parseHexColor(cat.colorHex),
+                      color: CategoryColors.resolveIconColor(
+                        cat.colorHex,
+                        theme.cardTheme.color ?? theme.colorScheme.surface,
+                        theme.brightness,
                       ),
                     ),
                   ),

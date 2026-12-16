@@ -11,7 +11,7 @@ import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/shared/wally_mascot.dart';
-import 'package:wally_mobile/ui/spending/spending_palette.dart';
+import 'package:wally_mobile/ui/theme/category_colors.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_parser/wally_parser.dart';
 
@@ -187,7 +187,7 @@ void main() {
     );
   }
 
-  test('SpendingCategoryPalette assigns non-coral/non-amber tints and passes AA text contrast', () async {
+  test('CategoryColors resolves non-coral default tints, honours user-picked colourHex, and passes AA text contrast', () async {
     final cats = await db.categoryDao.watchActiveCategories().first;
     final spendCats = cats.where((c) => c.kind == CategoryKind.spend).toList();
 
@@ -196,7 +196,7 @@ void main() {
           ? const Color(0xFF2E2E2E)
           : WallyBrandPalette.light.paper;
       for (final cat in spendCats) {
-        final slice = SpendingCategoryPalette.sliceColorFor(cat, brightness);
+        final slice = CategoryColors.resolveFill(cat.colorHex, brightness);
         final hsl = HSLColor.fromColor(slice);
         final isCoral =
             hsl.saturation > 0.30 && (hsl.hue < 18 || hsl.hue > 342);
@@ -206,7 +206,7 @@ void main() {
           reason: '${cat.name} in $brightness must not use coral',
         );
 
-        final textColor = SpendingCategoryPalette.legibleTextColor(
+        final textColor = CategoryColors.legibleTextColor(
           slice,
           cardSurface,
           brightness,
@@ -217,6 +217,13 @@ void main() {
           reason: '${cat.name} in $brightness must meet 4.5:1 AA contrast',
         );
       }
+
+      // User-picked colour on a default category must override the seed mapping.
+      final customHex = '#64748B';
+      expect(
+        CategoryColors.resolveFill(customHex, brightness),
+        const Color(0xFF64748B),
+      );
     }
   });
 
@@ -260,8 +267,8 @@ void main() {
       expect(find.text('GH₵100.00'), findsOneWidget);
       expect(find.text('GH₵75.35'), findsOneWidget);
       expect(find.text('GH₵24.65'), findsOneWidget);
-      expect(find.text('75%'), findsOneWidget);
-      expect(find.text('25%'), findsOneWidget);
+      expect(find.text('75% of categorised spend'), findsOneWidget);
+      expect(find.text('25% of categorised spend'), findsOneWidget);
       expect(find.text('Today · GH₵75.35'), findsOneWidget);
 
       // 1st tap selects row + highlights left accent bar + updates donut centre.

@@ -8,6 +8,7 @@ import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
 /// Manage categories: add custom categories, edit, or hide (CUS-4, §7.1).
@@ -68,16 +69,21 @@ class CategoriesScreen extends ConsumerWidget {
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final cat = categories[index];
-          final color = parseHexColor(cat.colorHex);
+          final color = CategoryColors.resolveFill(
+            cat.colorHex,
+            theme.brightness,
+          );
+          final iconColor = CategoryColors.resolveIconColor(
+            cat.colorHex,
+            theme.cardTheme.color ?? theme.colorScheme.surface,
+            theme.brightness,
+          );
           return ListTile(
             key: ValueKey('category_row_${cat.id}'),
             minVerticalPadding: 10,
             leading: CircleAvatar(
               backgroundColor: color.withValues(alpha: 0.14),
-              child: Icon(
-                categoryIconData(cat.icon),
-                color: categoryIconColor(context, color),
-              ),
+              child: Icon(categoryIconData(cat.icon), color: iconColor),
             ),
             title: Text(cat.name),
             subtitle: Text(

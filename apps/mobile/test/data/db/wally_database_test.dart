@@ -225,90 +225,94 @@ void main() {
       );
 
       await pumpEventQueue();
-      expect(
-        emissions.last.map((e) => e.transaction.id).toList(),
-        <String>['txn-new-2', 'txn-new-1', 'txn-old'],
-      );
+      expect(emissions.last.map((e) => e.transaction.id).toList(), <String>[
+        'txn-new-2',
+        'txn-new-1',
+        'txn-old',
+      ]);
       expect(emissions.last.first.category.slug, 'income');
 
       await sub.cancel();
     });
 
-    test('watchCountByStatus and watchCountInNotSortedYet react accurately', () async {
-      final unrecognisedCounts = <int>[];
-      final toSortCounts = <int>[];
-      final activeCounts = <int>[];
+    test(
+      'watchCountByStatus and watchCountInNotSortedYet react accurately',
+      () async {
+        final unrecognisedCounts = <int>[];
+        final toSortCounts = <int>[];
+        final activeCounts = <int>[];
 
-      final sub1 = db.rawMessageDao
-          .watchCountByStatus(ParseStatus.unrecognised)
-          .listen(unrecognisedCounts.add);
-      final sub2 = db.transactionDao
-          .watchCountInNotSortedYet()
-          .listen(toSortCounts.add);
-      final sub3 = db.transactionDao
-          .watchActiveCount()
-          .listen(activeCounts.add);
+        final sub1 = db.rawMessageDao
+            .watchCountByStatus(ParseStatus.unrecognised)
+            .listen(unrecognisedCounts.add);
+        final sub2 = db.transactionDao.watchCountInNotSortedYet().listen(
+          toSortCounts.add,
+        );
+        final sub3 = db.transactionDao.watchActiveCount().listen(
+          activeCounts.add,
+        );
 
-      await pumpEventQueue();
-      expect(unrecognisedCounts.last, 0);
-      expect(toSortCounts.last, 0);
-      expect(activeCounts.last, 0);
+        await pumpEventQueue();
+        expect(unrecognisedCounts.last, 0);
+        expect(toSortCounts.last, 0);
+        expect(activeCounts.last, 0);
 
-      await db.rawMessageDao.insertRaw(
-        RawMessagesCompanion.insert(
-          id: 'raw-u1',
-          sender: 'MobileMoney',
-          body: 'Unknown format',
-          bodyHash: 'h1',
-          receivedAt: 1000,
-          parseStatus: ParseStatus.unrecognised,
+        await db.rawMessageDao.insertRaw(
+          RawMessagesCompanion.insert(
+            id: 'raw-u1',
+            sender: 'MobileMoney',
+            body: 'Unknown format',
+            bodyHash: 'h1',
+            receivedAt: 1000,
+            parseStatus: ParseStatus.unrecognised,
+            parserVersion: 1,
+          ),
+        );
+        await pumpEventQueue();
+        expect(unrecognisedCounts.last, 1);
+
+        await db.rawMessageDao.updateParseOutcome(
+          'raw-u1',
+          status: ParseStatus.dismissed,
           parserVersion: 1,
-        ),
-      );
-      await pumpEventQueue();
-      expect(unrecognisedCounts.last, 1);
+        );
+        await pumpEventQueue();
+        expect(unrecognisedCounts.last, 0);
 
-      await db.rawMessageDao.updateParseOutcome(
-        'raw-u1',
-        status: ParseStatus.dismissed,
-        parserVersion: 1,
-      );
-      await pumpEventQueue();
-      expect(unrecognisedCounts.last, 0);
+        await db.transactionDao.insertTransaction(
+          TransactionsCompanion.insert(
+            id: 'txn-sort-1',
+            provider: 'MTN_MOMO',
+            dedupKey: 'k-sort-1',
+            type: const Value(TransactionType.transferOut),
+            direction: Direction.outflow,
+            amountPesewas: 4500,
+            occurredAt: 1000,
+            categoryId: DefaultCategoryIds.notSortedYet,
+            source: TxnSource.smsLive,
+            createdAt: 1000,
+            updatedAt: 1000,
+          ),
+        );
+        await pumpEventQueue();
+        expect(toSortCounts.last, 1);
+        expect(activeCounts.last, 1);
 
-      await db.transactionDao.insertTransaction(
-        TransactionsCompanion.insert(
-          id: 'txn-sort-1',
-          provider: 'MTN_MOMO',
-          dedupKey: 'k-sort-1',
-          type: const Value(TransactionType.transferOut),
-          direction: Direction.outflow,
-          amountPesewas: 4500,
-          occurredAt: 1000,
-          categoryId: DefaultCategoryIds.notSortedYet,
-          source: TxnSource.smsLive,
-          createdAt: 1000,
-          updatedAt: 1000,
-        ),
-      );
-      await pumpEventQueue();
-      expect(toSortCounts.last, 1);
-      expect(activeCounts.last, 1);
+        await db.transactionDao.updateParsedFields(
+          'txn-sort-1',
+          const TransactionsCompanion(
+            categoryId: Value(DefaultCategoryIds.foodMarket),
+          ),
+        );
+        await pumpEventQueue();
+        expect(toSortCounts.last, 0);
+        expect(activeCounts.last, 1);
 
-      await db.transactionDao.updateParsedFields(
-        'txn-sort-1',
-        const TransactionsCompanion(
-          categoryId: Value(DefaultCategoryIds.foodMarket),
-        ),
-      );
-      await pumpEventQueue();
-      expect(toSortCounts.last, 0);
-      expect(activeCounts.last, 1);
-
-      await sub1.cancel();
-      await sub2.cancel();
-      await sub3.cancel();
-    });
+        await sub1.cancel();
+        await sub2.cancel();
+        await sub3.cancel();
+      },
+    );
 
     test('RawMessageDao lookup, TransactionDao userEdited guard, CategoryDao rules, and AppStateDao mutations', () async {
       await db.rawMessageDao.insertRaw(
@@ -322,8 +326,10 @@ void main() {
           parserVersion: 1,
         ),
       );
-      final foundRaw =
-          await db.rawMessageDao.findBySenderAndHash('MobileMoney', 'hash-a');
+      final foundRaw = await db.rawMessageDao.findBySenderAndHash(
+        'MobileMoney',
+        'hash-a',
+      );
       expect(foundRaw?.id, 'raw-a');
       expect(
         (await db.rawMessageDao.listByStatus(ParseStatus.unrecognised))
@@ -356,13 +362,16 @@ void main() {
           amountPesewas: Value(9999),
         ),
       );
-      final afterUpdate =
-          await db.transactionDao.findByDedupKey('MTN_MOMO|edited-1');
+      final afterUpdate = await db.transactionDao.findByDedupKey(
+        'MTN_MOMO|edited-1',
+      );
       expect(afterUpdate?.categoryId, DefaultCategoryIds.diningOut);
       expect(afterUpdate?.amountPesewas, 2000);
 
       // CategoryDao active rules exclude soft-deleted rows.
-      await db.into(db.categoryRules).insert(
+      await db
+          .into(db.categoryRules)
+          .insert(
             CategoryRulesCompanion.insert(
               id: 'rule-active',
               matchField: MatchField.counterpartyName,
@@ -371,7 +380,9 @@ void main() {
               createdAt: 1000,
             ),
           );
-      await db.into(db.categoryRules).insert(
+      await db
+          .into(db.categoryRules)
+          .insert(
             CategoryRulesCompanion.insert(
               id: 'rule-deleted',
               matchField: MatchField.counterpartyId,
@@ -417,7 +428,10 @@ void main() {
           updatedAt: 1700000000000,
         ),
       );
-      await db.budgetPlanDao.updatePlan(cycleStartDay: 15, budgetPesewas: 50000);
+      await db.budgetPlanDao.updatePlan(
+        cycleStartDay: 15,
+        budgetPesewas: 50000,
+      );
       await db.appStateDao.setOnboardingDone(true);
       await db.appStateDao.setAppLockEnabled(true);
 
@@ -486,30 +500,127 @@ void main() {
     }
 
     for (final from in [1, 2]) {
-      test('v$from -> v3 drops mascot_enabled and keeps every other app_state value', () async {
-        final upgraded = openAt(from);
-        addTearDown(upgraded.close);
+      test(
+        'v$from -> v4 drops mascot_enabled and keeps every other app_state value',
+        () async {
+          final upgraded = openAt(from);
+          addTearDown(upgraded.close);
 
-        final state = await upgraded.appStateDao.getState();
-        expect(state.onboardingDone, isTrue);
-        expect(state.smsPermissionState, SmsPermissionState.granted);
-        expect(state.lastInboxScanAt, 1700000000000);
-        expect(state.themeMode, 'dark');
-        expect(state.balanceBlur, isTrue);
-        expect(state.appLockEnabled, from >= 2);
+          final state = await upgraded.appStateDao.getState();
+          expect(state.onboardingDone, isTrue);
+          expect(state.smsPermissionState, SmsPermissionState.granted);
+          expect(state.lastInboxScanAt, 1700000000000);
+          expect(state.themeMode, 'dark');
+          expect(state.balanceBlur, isTrue);
+          expect(state.appLockEnabled, from >= 2);
 
-        final columns = await upgraded
-            .customSelect('PRAGMA table_info(app_state)')
-            .map((row) => row.read<String>('name'))
-            .get();
-        expect(columns, isNot(contains('mascot_enabled')));
-        expect(columns, contains('app_lock_enabled'));
-        expect(
-          (await upgraded.customSelect('PRAGMA user_version').getSingle())
-              .read<int>('user_version'),
-          3,
-        );
-      });
+          final columns = await upgraded
+              .customSelect('PRAGMA table_info(app_state)')
+              .map((row) => row.read<String>('name'))
+              .get();
+          expect(columns, isNot(contains('mascot_enabled')));
+          expect(columns, contains('app_lock_enabled'));
+          expect(
+            (await upgraded.customSelect('PRAGMA user_version').getSingle())
+                .read<int>('user_version'),
+            4,
+          );
+        },
+      );
     }
+
+    test('v3 -> v4 updates untouched v3 default category colours and preserves user-picked ones', () async {
+      final upgraded = WallyDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute('''
+              CREATE TABLE categories (
+                id TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                slug TEXT NOT NULL,
+                icon TEXT NOT NULL,
+                color_hex TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                exclude_from_totals INTEGER NOT NULL DEFAULT 0,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                deleted_at INTEGER NULL
+              )
+            ''');
+            const rows = [
+              // User customised Food & Market colour before v4 -> must stay #64748B.
+              (
+                DefaultCategoryIds.foodMarket,
+                'Food & Market',
+                'food_market',
+                '#64748B',
+                1,
+              ),
+              // Remaining v3 default seeds -> must upgrade to v4 palette.
+              (
+                DefaultCategoryIds.transportFuel,
+                'Transport & Fuel',
+                'transport_fuel',
+                '#3B82F6',
+                2,
+              ),
+              (
+                DefaultCategoryIds.utilitiesBills,
+                'Utilities & Bills',
+                'utilities_bills',
+                '#F59E0B',
+                3,
+              ),
+              (
+                DefaultCategoryIds.airtimeData,
+                'Airtime & Data',
+                'airtime_data',
+                '#8B5CF6',
+                4,
+              ),
+              (
+                DefaultCategoryIds.healthPharmacy,
+                'Health & Pharmacy',
+                'health_pharmacy',
+                '#EF4444',
+                6,
+              ),
+              (
+                DefaultCategoryIds.familyGifts,
+                'Family & Gifts',
+                'family_gifts',
+                '#E11D48',
+                10,
+              ),
+            ];
+            for (final (id, name, slug, hex, order) in rows) {
+              raw.execute(
+                "INSERT INTO categories (id, name, slug, icon, color_hex, kind, "
+                "exclude_from_totals, is_default, sort_order) "
+                "VALUES (?, ?, ?, 'category', ?, 'spend', 0, 1, ?)",
+                [id, name, slug, hex, order],
+              );
+            }
+            raw.userVersion = 3;
+          },
+        ),
+      );
+      addTearDown(upgraded.close);
+
+      final cats = await upgraded.categoryDao.watchActiveCategories().first;
+      final byId = {for (final c in cats) c.id: c.colorHex};
+
+      expect(byId[DefaultCategoryIds.foodMarket], '#64748B');
+      expect(byId[DefaultCategoryIds.transportFuel], '#F4B942');
+      expect(byId[DefaultCategoryIds.utilitiesBills], '#3B8296');
+      expect(byId[DefaultCategoryIds.airtimeData], '#8E6BBF');
+      expect(byId[DefaultCategoryIds.healthPharmacy], '#2F7D6E');
+      expect(byId[DefaultCategoryIds.familyGifts], '#C9956B');
+      expect(
+        (await upgraded.customSelect('PRAGMA user_version').getSingle())
+            .read<int>('user_version'),
+        4,
+      );
+    });
   });
 }
