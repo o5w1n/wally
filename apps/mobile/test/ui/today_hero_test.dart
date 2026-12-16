@@ -64,4 +64,44 @@ void main() {
       );
     });
   });
+
+  group('budgetPercentLeft', () {
+    test('uses exact integer arithmetic with half-up rounding', () {
+      expect(
+        budgetPercentLeft(remainingPesewas: 200000, budgetPesewas: 200000),
+        100,
+      );
+      expect(
+        budgetPercentLeft(remainingPesewas: 50000, budgetPesewas: 200000),
+        25,
+      );
+      expect(
+        budgetPercentLeft(remainingPesewas: 32000, budgetPesewas: 200000),
+        16,
+      );
+      expect(
+        budgetPercentLeft(remainingPesewas: 32500, budgetPesewas: 200000),
+        16,
+      );
+      expect(
+        budgetPercentLeft(remainingPesewas: 33000, budgetPesewas: 200000),
+        17,
+      );
+      expect(budgetPercentLeft(remainingPesewas: 0, budgetPesewas: 200000), 0);
+      expect(
+        budgetPercentLeft(remainingPesewas: -500, budgetPesewas: 200000),
+        0,
+      );
+    });
+  });
+
+  group('AccraCycle short date formatting', () {
+    test('formats calendar and custom payday cycles with short hyphen', () {
+      final dec = AccraCycle.forInstant(DateTime.utc(2026, 12, 22), 1);
+      expect(AccraCycle.formatShortDateRange(dec), '1 Dec - 31 Dec');
+
+      final payday = AccraCycle.forInstant(DateTime.utc(2026, 12, 22), 15);
+      expect(AccraCycle.formatShortDateRange(payday), '15 Dec - 14 Jan');
+    });
+  });
 }

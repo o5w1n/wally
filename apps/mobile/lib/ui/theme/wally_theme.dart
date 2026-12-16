@@ -190,7 +190,7 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
     warning: Color(0xFFB45309),
     warningContainer: Color(0xFFFEF3C7),
     onWarningContainer: Color(0xFF78350F),
-    mutedText: Color(0xFF475569),
+    mutedText: Color(0xFF545454),
   );
 
   static const dark = WallySemanticColors(
@@ -203,7 +203,7 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
     warning: Color(0xFFFBBF24),
     warningContainer: Color(0xFF78350F),
     onWarningContainer: Color(0xFFFEF3C7),
-    mutedText: Color(0xFF94A3B8),
+    mutedText: Color(0xFFD4E4DF),
   );
 
   @override
@@ -280,32 +280,59 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
 
 /// Application Material 3 light & dark themes.
 abstract final class WallyTheme {
-  static const Color _seed = Color(0xFF0E6F5C);
-
   static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seed,
-      brightness: Brightness.light,
-      surface: const Color(0xFFF8FAF9),
-    );
+    const brand = WallyBrandPalette.light;
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: brand.deepGreen,
+          brightness: Brightness.light,
+          surface: brand.surface,
+        ).copyWith(
+          primary: brand.deepGreen,
+          onPrimary: brand.paper,
+          surface: brand.surface,
+          onSurface: brand.ink,
+          onSurfaceVariant: brand.mutedInk,
+          outlineVariant: brand.subtleTrack,
+        );
     return ThemeData(
       useMaterial3: true,
       fontFamily: 'Montserrat',
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF8FAF9),
+      scaffoldBackgroundColor: brand.surface,
       cardTheme: const CardThemeData(
         elevation: 0,
-        color: Colors.white,
+        color: Color(0xFFFFFBF2),
         margin: EdgeInsets.zero,
       ),
+      dividerTheme: DividerThemeData(color: brand.subtleTrack, thickness: 1),
       // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
       badgeTheme: const BadgeThemeData(
         textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
       // A11Y-1: labels and field metadata at 14sp (Material uses 12sp).
-      navigationBarTheme: const NavigationBarThemeData(
-        labelTextStyle: WidgetStatePropertyAll(
-          TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: brand.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: brand.deepGreen.withValues(alpha: 0.14),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? brand.deepGreen
+                : brand.mutedInk,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 14,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? brand.deepGreen
+                : brand.mutedInk,
+          ),
         ),
       ),
       inputDecorationTheme: const InputDecorationTheme(
@@ -325,29 +352,58 @@ abstract final class WallyTheme {
   }
 
   static ThemeData dark() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seed,
-      brightness: Brightness.dark,
-      surface: const Color(0xFF121716),
-    );
+    const brand = WallyBrandPalette.dark;
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: brand.deepGreen,
+          brightness: Brightness.dark,
+          surface: brand.surface,
+        ).copyWith(
+          primary: brand.butter,
+          onPrimary: brand.charcoal,
+          surface: brand.surface,
+          onSurface: brand.ink,
+          onSurfaceVariant: brand.mutedInk,
+          outlineVariant: brand.subtleTrack,
+        );
     return ThemeData(
       useMaterial3: true,
       fontFamily: 'Montserrat',
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF0D1110),
+      scaffoldBackgroundColor: brand.surface,
       cardTheme: const CardThemeData(
         elevation: 0,
-        color: Color(0xFF171E1D),
+        color: Color(0xFF2E2E2E),
         margin: EdgeInsets.zero,
       ),
+      dividerTheme: DividerThemeData(color: brand.subtleTrack, thickness: 1),
       // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
       badgeTheme: const BadgeThemeData(
         textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
       // A11Y-1: labels and field metadata at 14sp (Material uses 12sp).
-      navigationBarTheme: const NavigationBarThemeData(
-        labelTextStyle: WidgetStatePropertyAll(
-          TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: brand.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: brand.butter.withValues(alpha: 0.18),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? brand.butter
+                : brand.mutedInk,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 14,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? brand.butter
+                : brand.mutedInk,
+          ),
         ),
       ),
       inputDecorationTheme: const InputDecorationTheme(

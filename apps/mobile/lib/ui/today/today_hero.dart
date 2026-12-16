@@ -21,6 +21,16 @@ TodayHeroTone todayHeroTone(SafeToSpendSnapshot? snapshot) {
   return TodayHeroTone.green;
 }
 
+/// Whole percentage of [budgetPesewas] left (0..100), integer arithmetic only.
+int budgetPercentLeft({
+  required int remainingPesewas,
+  required int budgetPesewas,
+}) {
+  if (budgetPesewas <= 0 || remainingPesewas <= 0) return 0;
+  if (remainingPesewas >= budgetPesewas) return 100;
+  return ((remainingPesewas * 100) + (budgetPesewas ~/ 2)) ~/ budgetPesewas;
+}
+
 /// Ink for each fill, AA on its background (§1 of the v3 motion spec).
 class _ToneInk {
   const _ToneInk({
@@ -37,33 +47,32 @@ class _ToneInk {
   final Color alert;
   final SystemUiOverlayStyle statusBar;
 
-  static const _paper = Color(0xFFFFFBF2);
-  static const _charcoal = Color(0xFF242424);
+  static const _brand = WallyBrandPalette.light;
   static const _alertRed = Color(0xFF991B1B);
 
   static _ToneInk of(TodayHeroTone tone) => switch (tone) {
     TodayHeroTone.green => _ToneInk(
-      fill: const Color(0xFF044035),
-      ink: _paper,
-      muted: const Color(0xFFD4E4DF),
-      alert: _paper,
+      fill: _brand.deepGreen,
+      ink: _brand.paper,
+      muted: _brand.onGreenMuted,
+      alert: _brand.paper,
       statusBar: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
       ),
     ),
     TodayHeroTone.butter => _ToneInk(
-      fill: const Color(0xFFFFD67C),
-      ink: _charcoal,
-      muted: const Color(0xFF3F3A2C),
+      fill: _brand.butter,
+      ink: _brand.charcoal,
+      muted: _brand.onButterMuted,
       alert: _alertRed,
       statusBar: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
       ),
     ),
     TodayHeroTone.blush => _ToneInk(
-      fill: const Color(0xFFFFE5E5),
-      ink: _charcoal,
-      muted: const Color(0xFF4A3838),
+      fill: _brand.blush,
+      ink: _brand.charcoal,
+      muted: _brand.onBlushMuted,
       alert: _alertRed,
       statusBar: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
@@ -84,12 +93,14 @@ class TodayHeroFrame extends StatelessWidget {
     required this.blur,
     required this.onToggleBlur,
     required this.child,
+    this.cycleDates,
   });
 
   final TodayHeroTone tone;
   final bool blur;
   final VoidCallback onToggleBlur;
   final Widget child;
+  final String? cycleDates;
 
   ThemeData _themeFor(ThemeData base, _ToneInk ink) {
     final semantic =
@@ -140,15 +151,33 @@ class TodayHeroFrame extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          'Today',
-                          style: base.textTheme.headlineSmall?.copyWith(
-                            color: ink.ink,
-                            fontWeight: FontWeight.w700,
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        runSpacing: 2,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'Today',
+                              style: base.textTheme.headlineSmall?.copyWith(
+                                color: ink.ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
-                        ),
+                          if (cycleDates != null)
+                            Text(
+                              cycleDates!,
+                              style: base.textTheme.bodyMedium?.copyWith(
+                                color: ink.muted,
+                                fontWeight: FontWeight.w500,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     IconButton(

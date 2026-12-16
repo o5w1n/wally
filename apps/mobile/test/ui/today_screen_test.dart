@@ -189,7 +189,7 @@ void main() {
       );
       expect(find.byKey(const ValueKey('today_cycle_strip')), findsOneWidget);
       expect(find.text('GH₵100'), findsOneWidget);
-      expect(find.text('10 days left'), findsOneWidget);
+      expect(find.text('/ day · 10 days left'), findsOneWidget);
       expect(find.text('GH₵2,500.00'), findsOneWidget);
       expect(find.textContaining('as of today at 09:00'), findsOneWidget);
 
@@ -240,7 +240,7 @@ void main() {
         find.text('Over budget by GH₵30.75 · GH₵0.75 in fees this cycle'),
         findsOneWidget,
       );
-      expect(find.text('1 To Sort'), findsOneWidget);
+      expect(find.text('1 to sort'), findsOneWidget);
 
       // Tapping "+" opens Quick-log without switching active tab.
       await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
@@ -515,6 +515,166 @@ void main() {
         find.byKey(const ValueKey('enable_capture_settings_button')),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'Today shows cycle dates in hero, Butter percent sub-line, hero To Sort pill, and MoMo balance row linking to Spending',
+    (tester) async {
+      await db.budgetPlanDao.updatePlan(budgetPesewas: 200000);
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-butter-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|butter1',
+          type: const Value(TransactionType.transferOut),
+          direction: Direction.outflow,
+          amountPesewas: 168000,
+          balanceAfterPesewas: const Value(164000),
+          counterpartyName: const Value('AMA MENSAH'),
+          occurredAt: DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch,
+          categoryId: DefaultCategoryIds.notSortedYet,
+          source: TxnSource.smsBackfill,
+          createdAt: DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch,
+          updatedAt: DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch,
+        ),
+      );
+      await db.rawMessageDao.insertRaw(
+        RawMessagesCompanion.insert(
+          id: 'raw-today-1',
+          sender: 'MobileMoney',
+          body: 'Unrecognised sample GHS 10.00.',
+          bodyHash: 'hash-today-1',
+          receivedAt: DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch,
+          parseStatus: ParseStatus.unrecognised,
+          parserVersion: 3,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      expect(find.text('1 Dec - 31 Dec'), findsOneWidget);
+      expect(find.byKey(const ValueKey('today_hero_butter')), findsOneWidget);
+      expect(
+        find.text('/ day · 16% of budget left · 10 days left'),
+        findsOneWidget,
+      );
+
+      final pill = find.byKey(const ValueKey('today_to_sort_badge'));
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('today_hero_butter')),
+          matching: pill,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('1 to sort'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('today_unrecognised_badge')),
+        findsOneWidget,
+      );
+
+      final balanceRow = find.byKey(const ValueKey('today_momo_balance_row'));
+      expect(balanceRow, findsOneWidget);
+      expect(
+        find.descendant(of: balanceRow, matching: find.text('GH₵1,640.00')),
+        findsOneWidget,
+      );
+
+      await tester.tap(balanceRow);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('spending_by_category_screen')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Calm celebration card appears when To Sort clears and when previous cycle ended under budget (including blur & reduced motion)',
+    (tester) async {
+      await db.budgetPlanDao.updatePlan(budgetPesewas: 240000);
+      final novTs = DateTime.utc(2026, 11, 20, 12, 0).millisecondsSinceEpoch;
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-nov-under',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|nov1',
+          type: const Value(TransactionType.billPayment),
+          direction: Direction.outflow,
+          amountPesewas: 221500,
+          counterpartyName: const Value('ECG'),
+          occurredAt: novTs,
+          categoryId: DefaultCategoryIds.utilitiesBills,
+          source: TxnSource.smsBackfill,
+          createdAt: novTs,
+          updatedAt: novTs,
+        ),
+      );
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+      await pumpApp(tester);
+
+      expect(
+        find.byKey(const ValueKey('today_celebration_card')),
+        findsOneWidget,
+      );
+      expect(find.text('November finished under budget'), findsOneWidget);
+      expect(find.text('You stayed GH₵185 under budget.'), findsOneWidget);
+
+      // Balance blur masks the saved amount on the celebration card too.
+      await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('You stayed under budget.'), findsOneWidget);
+
+      // Dismiss hides the celebration card for the session.
+      await tester.tap(find.byKey(const ValueKey('today_celebration_dismiss')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('today_celebration_card')),
+        findsNothing,
+      );
+
+      // Clearing the last To Sort item shows the "All sorted" celebration.
+      await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
+      await tester.pumpAndSettle();
+      final decTs = DateTime.utc(2026, 12, 22, 10, 0).millisecondsSinceEpoch;
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-clear-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|clear1',
+          type: const Value(TransactionType.transferOut),
+          direction: Direction.outflow,
+          amountPesewas: 2000,
+          counterpartyName: const Value('KWAME'),
+          occurredAt: decTs,
+          categoryId: DefaultCategoryIds.notSortedYet,
+          source: TxnSource.smsLive,
+          createdAt: decTs,
+          updatedAt: decTs,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 to sort'), findsOneWidget);
+
+      await db.transactionDao.updateParsedFields(
+        't-clear-1',
+        TransactionsCompanion(
+          categoryId: const Value(DefaultCategoryIds.foodMarket),
+          updatedAt: Value(decTs + 1000),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('today_celebration_card')),
+        findsOneWidget,
+      );
+      expect(find.text('All sorted'), findsOneWidget);
     },
   );
 }
