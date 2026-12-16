@@ -160,6 +160,7 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final steps = switch (_stage) {
       _Stage.ask => const <String>[],
@@ -178,77 +179,136 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
 
     return Padding(
       key: const ValueKey('enable_capture_sheet'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Turn on MoMo capture',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 8,
+        bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: brand.primaryFill.withValues(alpha: 0.14),
+                  child: Icon(
+                    Icons.sms_outlined,
+                    size: 20,
+                    color: legibleIconColor(
+                      brand.primaryFill,
+                      theme.cardTheme.color ?? theme.colorScheme.surface,
+                      theme.brightness,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Turn on MoMo capture',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Wally reads only MobileMoney messages, on this phone, to keep '
+              'your spending up to date. Nothing leaves your phone.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: semantic.mutedText,
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Wally reads only MobileMoney messages, on this phone, to keep '
-            'your spending up to date. Nothing leaves your phone.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.mutedText,
-            ),
-          ),
-          if (steps.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            for (var i = 0; i < steps.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+            if (steps.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              for (var i = 0; i < steps.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: brand.stepBadgeBg.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '${i + 1}. ',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: brand.primaryFill,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          TextSpan(
+                            text: steps[i],
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+            if (_status != null) ...[
+              const SizedBox(height: 8),
+              Semantics(
+                liveRegion: true,
                 child: Text(
-                  '${i + 1}. ${steps[i]}',
-                  style: theme.textTheme.bodyLarge,
+                  _status!,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.negative,
+                  ),
                 ),
               ),
-          ],
-          if (_status != null) ...[
+            ],
+            const SizedBox(height: 20),
+            if (_stage == _Stage.ask)
+              FilledButton(
+                key: const ValueKey('enable_capture_allow_button'),
+                onPressed: _allow,
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.primaryFill,
+                  foregroundColor: brand.onPrimaryFill,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                child: const Text('Allow SMS access'),
+              )
+            else
+              FilledButton(
+                key: const ValueKey('enable_capture_settings_button'),
+                onPressed: _openSettings,
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.primaryFill,
+                  foregroundColor: brand.onPrimaryFill,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                child: const Text('Open settings'),
+              ),
             const SizedBox(height: 8),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _status!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: semantic.negative,
-                ),
-              ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: const Text('Not now'),
             ),
           ],
-          const SizedBox(height: 20),
-          if (_stage == _Stage.ask)
-            FilledButton(
-              key: const ValueKey('enable_capture_allow_button'),
-              onPressed: _allow,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: const Text('Allow SMS access'),
-            )
-          else
-            FilledButton(
-              key: const ValueKey('enable_capture_settings_button'),
-              onPressed: _openSettings,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: const Text('Open settings'),
-            ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            child: const Text('Not now'),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -13,6 +13,7 @@ import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
+import 'detail_category_picker_sheet.dart';
 
 /// Opens the transaction detail, edit, and soft-delete sheet (FR-16, REV-1, REV-4).
 Future<void> showTransactionDetailSheet(
@@ -251,7 +252,7 @@ class _TransactionDetailSheetBodyState
       isScrollControlled: true,
       useSafeArea: true,
       sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
-      builder: (_) => _QuickCategoryPickerSheet(
+      builder: (_) => DetailCategoryPickerSheet(
         categories: selectable,
         currentCategoryId: currentCat.id,
       ),
@@ -515,7 +516,7 @@ class _TransactionDetailSheetBodyState
                       const SizedBox(height: 4),
                       _DetailRow(
                         label: 'Time (Accra)',
-                        value: AccraTime.formatDateTime(txn.occurredAt),
+                        value: AccraTime.formatReadableDateTime(txn.occurredAt),
                       ),
                       if (txn.feePesewas + txn.taxPesewas > 0)
                         _DetailRow(
@@ -690,6 +691,9 @@ class _TransactionDetailSheetBodyState
                         ? null
                         : () => _saveEdits(effectiveCashPool),
                     style: FilledButton.styleFrom(
+                      backgroundColor: WallyTheme.brandOf(context).primaryFill,
+                      foregroundColor: WallyTheme.brandOf(context)
+                          .onPrimaryFill,
                       shape: const StadiumBorder(),
                       minimumSize: const Size.fromHeight(48),
                     ),
@@ -752,104 +756,6 @@ class _DetailRow extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _QuickCategoryPickerSheet extends StatelessWidget {
-  const _QuickCategoryPickerSheet({
-    required this.categories,
-    required this.currentCategoryId,
-  });
-
-  final List<Category> categories;
-  final String currentCategoryId;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Cancel'),
-                ),
-                const Spacer(),
-                Text(
-                  'Move category',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                const SizedBox(width: 64),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (final c in categories)
-              InkWell(
-                key: ValueKey('detail_pick_category_${c.slug}'),
-                onTap: () => Navigator.of(context).pop(c),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 8,
-                      horizontal: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 20,
-                          backgroundColor: CategoryColors.resolveFill(
-                            c.colorHex,
-                            theme.brightness,
-                          ).withValues(alpha: 0.14),
-                          child: Icon(
-                            categoryIconData(c.icon),
-                            size: 20,
-                            color: CategoryColors.resolveIconColor(
-                              c.colorHex,
-                              colors.surface,
-                              theme.brightness,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            c.name,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontWeight: c.id == currentCategoryId
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        if (c.id == currentCategoryId)
-                          Icon(Icons.check, color: colors.primary, size: 20),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }

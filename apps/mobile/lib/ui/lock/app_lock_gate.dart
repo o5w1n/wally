@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../providers/app_providers.dart';
+import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
 
 /// Tracks whether the current foreground session has passed biometric/PIN unlock.
@@ -106,13 +107,15 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
   Widget build(BuildContext context) {
     final appState = ref.watch(appStateStreamProvider).asData?.value;
     final unlocked = ref.watch(appLockUnlockedProvider);
+    final brand = WallyTheme.brandOf(context);
 
-    // Until app_state loads we don't know whether lock is on, so show nothing.
+    // Until app_state loads we don't know whether lock is on, so show an
+    // opaque surface matching the theme with zero amounts rendered behind it.
     if (appState == null) {
-      return const ColoredBox(
-        key: ValueKey('app_lock_loading'),
-        color: Colors.transparent,
-        child: SizedBox.expand(),
+      return ColoredBox(
+        key: const ValueKey('app_lock_loading'),
+        color: brand.surface,
+        child: const SizedBox.expand(),
       );
     }
     if (!appState.appLockEnabled || unlocked) {
@@ -120,68 +123,68 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
     }
 
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final semantic = WallyTheme.semanticOf(context);
 
     return Scaffold(
       key: const ValueKey('app_lock_screen'),
+      backgroundColor: brand.surface,
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: CircleAvatar(
-                      radius: 32,
-                      backgroundColor: colors.primaryContainer,
-                      child: Icon(
-                        Icons.lock_outline,
-                        size: 32,
-                        color: colors.onPrimaryContainer,
+          child: SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(
+                      child: WallyMascot(mood: WallyMood.hiding, size: 112),
+                    ),
+                    const SizedBox(height: 20),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Wally is locked',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Wally is locked',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Use your fingerprint or screen lock to view your MoMo ledger.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: semantic.mutedText,
-                    ),
-                  ),
-                  if (_errorMessage != null) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
                     Text(
-                      _errorMessage!,
+                      'Use your fingerprint or screen lock to view your MoMo ledger.',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: semantic.negative,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: semantic.mutedText,
                       ),
+                    ),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        _errorMessage!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: semantic.negative,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      key: const ValueKey('app_lock_unlock_button'),
+                      onPressed: _authenticating ? null : _unlock,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: brand.primaryFill,
+                        foregroundColor: brand.onPrimaryFill,
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      child: const Text('Unlock Wally'),
                     ),
                   ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    key: const ValueKey('app_lock_unlock_button'),
-                    onPressed: _authenticating ? null : _unlock,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                    child: const Text('Unlock Wally'),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

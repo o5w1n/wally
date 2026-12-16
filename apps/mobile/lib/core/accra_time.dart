@@ -50,6 +50,11 @@ abstract final class AccraTime {
     return '${dt.day} ${_months[dt.month - 1]} ${dt.year}';
   }
 
+  /// Returns [utcMs] formatted as `11 Dec 2026 at 14:30` in UTC+0.
+  static String formatReadableDateTime(int utcMs) {
+    return '${formatShortDate(utcMs)} at ${formatTime(utcMs)}';
+  }
+
   /// Returns a human label (`Today`, `Yesterday`, or `Fri, 11 Dec`) in Accra time.
   static String formatDayHeader(int utcMs, {DateTime? nowUtc}) {
     final dt = DateTime.fromMillisecondsSinceEpoch(utcMs, isUtc: true);
