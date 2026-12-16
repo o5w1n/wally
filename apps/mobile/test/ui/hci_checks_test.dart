@@ -468,7 +468,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nav_today')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('today_unrecognised_badge')));
+      // Scroll first, then a raw tap: settling after the tap would hide
+      // the very animation this test guards against.
+      final badge = find.byKey(const ValueKey('today_unrecognised_badge'));
+      await tester.ensureVisible(badge);
+      await tester.pumpAndSettle();
+      await tester.tap(badge);
       await tester.pump();
       await tester.pump();
       final controller =
