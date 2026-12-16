@@ -17,6 +17,7 @@ import '../shared/enable_capture_sheet.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../theme/wally_theme.dart';
+import 'today_wally.dart';
 
 /// Text scale at which multi-column strips stack vertically (A11Y-5).
 const double _stackedTextScale = 1.5;
@@ -116,6 +117,10 @@ class TodayScreen extends ConsumerWidget {
                 latestBalance: latestBalance,
                 blur: blur,
                 nowUtc: nowUtc,
+                toSortCount: toSortCount,
+                latestOccurredAtMs: transactions.isEmpty
+                    ? null
+                    : transactions.first.transaction.occurredAt,
                 onSetBudget: () => showBudgetEditorSheet(context),
               ),
             ),
@@ -343,6 +348,8 @@ class _TodayHeroCard extends StatelessWidget {
     required this.latestBalance,
     required this.blur,
     required this.nowUtc,
+    required this.toSortCount,
+    required this.latestOccurredAtMs,
     required this.onSetBudget,
   });
 
@@ -350,7 +357,18 @@ class _TodayHeroCard extends StatelessWidget {
   final Transaction? latestBalance;
   final bool blur;
   final DateTime nowUtc;
+  final int toSortCount;
+  final int? latestOccurredAtMs;
   final VoidCallback onSetBudget;
+
+  Widget _wally(SafeToSpendSnapshot snapshot) => TodayWally(
+    blur: blur,
+    isOverBudget: snapshot.isOverBudget,
+    overByPesewas: snapshot.overByPesewas,
+    toSortCount: toSortCount,
+    latestOccurredAtMs: latestOccurredAtMs,
+    nowUtc: nowUtc,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -371,45 +389,48 @@ class _TodayHeroCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              MergeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'MoMo balance',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: semantic.mutedText,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (latestBalance?.balanceAfterPesewas != null) ...[
-                      WallyMoneyText(
-                        latestBalance!.balanceAfterPesewas!,
-                        blurred: blur,
-                        style: theme.textTheme.displaySmall?.copyWith(
-                          fontSize: 38,
-                          height: 1.15,
+              _HeroWithWally(
+                wally: _wally(snapshot),
+                child: MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'MoMo balance',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: semantic.mutedText,
                           fontWeight: FontWeight.w700,
-                          color: colors.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'as of ${AccraTime.formatRelativeDateTime(latestBalance!.occurredAt, nowUtc: nowUtc)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: semantic.mutedText,
+                      const SizedBox(height: 8),
+                      if (latestBalance?.balanceAfterPesewas != null) ...[
+                        WallyMoneyText(
+                          latestBalance!.balanceAfterPesewas!,
+                          blurred: blur,
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            fontSize: 38,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                            color: colors.onSurface,
+                          ),
                         ),
-                      ),
-                    ] else
-                      Text(
-                        'No MoMo balance yet',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: semantic.mutedText,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(height: 4),
+                        Text(
+                          'as of ${AccraTime.formatRelativeDateTime(latestBalance!.occurredAt, nowUtc: nowUtc)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: semantic.mutedText,
+                          ),
                         ),
-                      ),
-                  ],
+                      ] else
+                        Text(
+                          'No MoMo balance yet',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: semantic.mutedText,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -429,103 +450,180 @@ class _TodayHeroCard extends StatelessWidget {
 
     final isOver = snapshot.isOverBudget;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    // A11Y-7: TalkBack reads the card as one phrase.
-    return MergeSemantics(
-      child: Card(
-        key: const ValueKey('today_safe_to_spend_card'),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    Text(
-                      'Safe-to-Spend today',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: isOver ? semantic.negative : semantic.positive,
-                        fontWeight: FontWeight.w700,
+    // A11Y-7: TalkBack reads the card as one phrase; Wally is his own image.
+    return Card(
+      key: const ValueKey('today_safe_to_spend_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: _HeroWithWally(
+          wally: _wally(snapshot),
+          reserveTop: true,
+          child: MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(
+                    right: _HeroWithWally.sideInset(context),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              'Safe-to-Spend today',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: isOver
+                                    ? semantic.negative
+                                    : semantic.positive,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '${snapshot.daysLeft} ${snapshot.daysLeft == 1 ? 'day' : 'days'} left',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: semantic.mutedText,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${snapshot.daysLeft} ${snapshot.daysLeft == 1 ? 'day' : 'days'} left',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: semantic.mutedText,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                      const SizedBox(height: 8),
+                      AnimatedSwitcher(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : WallyMotion.heroTick,
+                        switchInCurve: WallyMotion.easeOut,
+                        switchOutCurve: WallyMotion.easeOut,
+                        // Keyed on the amount only: hiding amounts is a privacy action
+                        // and must swap instantly, never crossfade the real figure.
+                        child: Align(
+                          key: ValueKey(snapshot.safeTodayPesewas),
+                          alignment: Alignment.centerLeft,
+                          child: WallyMoneyText(
+                            snapshot.safeTodayPesewas,
+                            blurred: blur,
+                            trimZeroDecimals: !isOver,
+                            style: theme.textTheme.displaySmall?.copyWith(
+                              fontSize: 40,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              color: isOver
+                                  ? semantic.negative
+                                  : colors.onSurface,
+                            ),
+                          ),
+                        ),
                       ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (isOver)
+                  Text(
+                    blur
+                        ? 'Over budget · Fees masked'
+                        : 'Over budget by ${Money.formatGhs(snapshot.overByPesewas)} · ${Money.formatGhs(snapshot.totals.fees)} in fees this cycle',
+                    semanticsLabel: blur
+                        ? null
+                        : 'Over budget by ${spokenCedis(snapshot.overByPesewas)}, '
+                              '${spokenCedis(snapshot.totals.fees)} in fees this cycle',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: semantic.negative,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              AnimatedSwitcher(
-                duration: reduceMotion ? Duration.zero : WallyMotion.heroTick,
-                switchInCurve: WallyMotion.easeOut,
-                switchOutCurve: WallyMotion.easeOut,
-                // Keyed on the amount only: hiding amounts is a privacy action
-                // and must swap instantly, never crossfade the real figure.
-                child: Align(
-                  key: ValueKey(snapshot.safeTodayPesewas),
-                  alignment: Alignment.centerLeft,
-                  child: WallyMoneyText(
-                    snapshot.safeTodayPesewas,
-                    blurred: blur,
-                    trimZeroDecimals: !isOver,
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontSize: 40,
-                      height: 1.15,
-                      fontWeight: FontWeight.w700,
-                      color: isOver ? semantic.negative : colors.onSurface,
+                  )
+                else
+                  Text(
+                    blur
+                        ? 'Budget remaining masked'
+                        : '${Money.formatGhs(snapshot.remainingPesewas)} left of ${Money.formatGhs(snapshot.budgetPesewas!)}',
+                    semanticsLabel: blur
+                        ? null
+                        : '${spokenCedis(snapshot.remainingPesewas)} left of '
+                              '${spokenCedis(snapshot.budgetPesewas!)}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: semantic.mutedText,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
+                const SizedBox(height: 16),
+                const Divider(height: 1),
+                const SizedBox(height: 12),
+                _HeroBalanceFooter(
+                  latestBalance: latestBalance,
+                  blur: blur,
+                  nowUtc: nowUtc,
                 ),
-              ),
-              const SizedBox(height: 8),
-              if (isOver)
-                Text(
-                  blur
-                      ? 'Over budget · Fees masked'
-                      : 'Over budget by ${Money.formatGhs(snapshot.overByPesewas)} · ${Money.formatGhs(snapshot.totals.fees)} in fees this cycle',
-                  semanticsLabel: blur
-                      ? null
-                      : 'Over budget by ${spokenCedis(snapshot.overByPesewas)}, '
-                            '${spokenCedis(snapshot.totals.fees)} in fees this cycle',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.negative,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                )
-              else
-                Text(
-                  blur
-                      ? 'Budget remaining masked'
-                      : '${Money.formatGhs(snapshot.remainingPesewas)} left of ${Money.formatGhs(snapshot.budgetPesewas!)}',
-                  semanticsLabel: blur
-                      ? null
-                      : '${spokenCedis(snapshot.remainingPesewas)} left of '
-                            '${spokenCedis(snapshot.budgetPesewas!)}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.mutedText,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-              _HeroBalanceFooter(
-                latestBalance: latestBalance,
-                blur: blur,
-                nowUtc: nowUtc,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// MAS-2: Wally sits top-right, clear of the hero text, and drops below it
+/// once text is scaled up so nothing ever overlaps.
+class _HeroWithWally extends StatelessWidget {
+  const _HeroWithWally({
+    required this.wally,
+    required this.child,
+    this.reserveTop = false,
+  });
+
+  static const double _slot = 84;
+  static const double _gap = 8;
+
+  final Widget wally;
+  final Widget child;
+
+  /// Keeps only the top rows clear (the footer runs full width underneath).
+  final bool reserveTop;
+
+  static bool _isStacked(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
+
+  /// Right inset the hero's top rows keep so they never run under Wally.
+  static double sideInset(BuildContext context) =>
+      _isStacked(context) ? 0 : _slot + _gap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isStacked(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          child,
+          Align(alignment: Alignment.centerRight, child: wally),
+        ],
+      );
+    }
+    if (!reserveTop) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: child),
+          const SizedBox(width: _gap),
+          wally,
+        ],
+      );
+    }
+    return Stack(
+      children: [
+        child,
+        Positioned(top: 0, right: 0, child: wally),
+      ],
     );
   }
 }
