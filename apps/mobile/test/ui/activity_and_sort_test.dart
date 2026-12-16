@@ -9,6 +9,7 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_mobile/ui/shared/wally_mascot.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 class _FakeSmsBridge implements SmsBridge {
@@ -532,20 +533,30 @@ void main() {
       );
       expect(find.text('Dec 2026'), findsOneWidget);
       expect(find.text('GH₵100.00'), findsOneWidget);
-      expect(find.text('75%'), findsOneWidget);
-      expect(find.text('25%'), findsOneWidget);
+      expect(find.text('75% of categorised spend'), findsOneWidget);
+      expect(find.text('25% of categorised spend'), findsOneWidget);
 
       // Switch to previous cycle (Nov 2026).
       await tester.tap(find.byKey(const ValueKey('spending_prev_cycle')));
       await tester.pumpAndSettle();
       expect(find.text('Nov 2026'), findsOneWidget);
       expect(find.text('GH₵50.00'), findsWidgets);
-      expect(find.text('100%'), findsOneWidget);
+      expect(find.text('100% of categorised spend'), findsOneWidget);
 
-      // Switch back to Dec 2026 and drill down into Food & Market.
+      // Switch back to Dec 2026, select Food & Market on 1st tap, then drill
+      // down into Activity on 2nd tap (Wave 3 slice/row select -> drill-down).
       await tester.tap(find.byKey(const ValueKey('spending_next_cycle')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('spending_cat_food_market')));
+      final foodRow = find.byKey(const ValueKey('spending_cat_food_market'));
+      await tester.ensureVisible(foodRow);
+      await tester.pumpAndSettle();
+      await tester.tap(foodRow);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('spending_cat_accent_food_market')),
+        findsOneWidget,
+      );
+      await tester.tap(foodRow);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('activity_screen')), findsOneWidget);
@@ -558,6 +569,122 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Activity header band, overlapping cycle switcher, and standalone Wally empty states',
+    (tester) async {
+      final novTs = DateTime.utc(2026, 11, 15, 10).millisecondsSinceEpoch;
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-nov-only',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-nov-only',
+          direction: Direction.outflow,
+          amountPesewas: 4000,
+          note: const Value('November trotro'),
+          occurredAt: novTs,
+          categoryId: DefaultCategoryIds.transportFuel,
+          source: TxnSource.manual,
+          createdAt: novTs,
+          updatedAt: novTs,
+        ),
+      );
+
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_activity')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('activity_header_band')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('activity_cycle_card')), findsOneWidget);
+      expect(find.text('1 Dec - 31 Dec'), findsOneWidget);
+      expect(find.text('0 transactions'), findsOneWidget);
+      expect(find.text('No transactions in this cycle'), findsOneWidget);
+      expect(
+        tester
+            .widget<WallyMascot>(
+              find.byKey(const ValueKey('activity_empty_wally')),
+            )
+            .mood,
+        WallyMood.content,
+      );
+
+      // Switch to previous cycle (November) -> sees November transaction.
+      await tester.tap(find.byKey(const ValueKey('activity_prev_cycle')));
+      await tester.pumpAndSettle();
+      expect(find.text('1 Nov - 30 Nov'), findsOneWidget);
+      expect(find.text('1 transaction'), findsOneWidget);
+      expect(find.byKey(const ValueKey('txn_row_t-nov-only')), findsOneWidget);
+
+      // Empty To Sort shows standalone Wally celebrating.
+      await tester.tap(find.text('To Sort'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<WallyMascot>(
+              find.byKey(const ValueKey('to_sort_empty_wally')),
+            )
+            .mood,
+        WallyMood.celebrating,
+      );
+
+      // Empty Unrecognised shows standalone Wally content.
+      await tester.tap(find.text('Unrecognised'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<WallyMascot>(
+              find.byKey(const ValueKey('unrecognised_empty_wally')),
+            )
+            .mood,
+        WallyMood.content,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Activity renders brand new empty state and reduced-motion rows cleanly',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_activity')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No transactions yet'), findsOneWidget);
+      expect(find.text('Quick-log spending'), findsOneWidget);
+
+      final decTs = DateTime.utc(2026, 12, 22, 10).millisecondsSinceEpoch;
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 't-rm-1',
+          provider: 'MANUAL',
+          dedupKey: 'manual|t-rm-1',
+          direction: Direction.outflow,
+          amountPesewas: 2500,
+          note: const Value('Kenkey'),
+          occurredAt: decTs,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.manual,
+          createdAt: decTs,
+          updatedAt: decTs,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('txn_row_t-rm-1')), findsOneWidget);
     },
   );
 }

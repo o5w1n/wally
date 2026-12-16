@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
@@ -190,7 +191,7 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
     warning: Color(0xFFB45309),
     warningContainer: Color(0xFFFEF3C7),
     onWarningContainer: Color(0xFF78350F),
-    mutedText: Color(0xFF475569),
+    mutedText: Color(0xFF545454),
   );
 
   static const dark = WallySemanticColors(
@@ -203,7 +204,7 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
     warning: Color(0xFFFBBF24),
     warningContainer: Color(0xFF78350F),
     onWarningContainer: Color(0xFFFEF3C7),
-    mutedText: Color(0xFF94A3B8),
+    mutedText: Color(0xFFD4E4DF),
   );
 
   @override
@@ -280,32 +281,59 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
 
 /// Application Material 3 light & dark themes.
 abstract final class WallyTheme {
-  static const Color _seed = Color(0xFF0E6F5C);
-
   static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seed,
-      brightness: Brightness.light,
-      surface: const Color(0xFFF8FAF9),
-    );
+    const brand = WallyBrandPalette.light;
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: brand.deepGreen,
+          brightness: Brightness.light,
+          surface: brand.surface,
+        ).copyWith(
+          primary: brand.deepGreen,
+          onPrimary: brand.paper,
+          surface: brand.surface,
+          onSurface: brand.ink,
+          onSurfaceVariant: brand.mutedInk,
+          outlineVariant: brand.subtleTrack,
+        );
     return ThemeData(
       useMaterial3: true,
       fontFamily: 'Montserrat',
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF8FAF9),
+      scaffoldBackgroundColor: brand.surface,
       cardTheme: const CardThemeData(
         elevation: 0,
-        color: Colors.white,
+        color: Color(0xFFFFFBF2),
         margin: EdgeInsets.zero,
       ),
+      dividerTheme: DividerThemeData(color: brand.subtleTrack, thickness: 1),
       // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
       badgeTheme: const BadgeThemeData(
         textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
       // A11Y-1: labels and field metadata at 14sp (Material uses 12sp).
-      navigationBarTheme: const NavigationBarThemeData(
-        labelTextStyle: WidgetStatePropertyAll(
-          TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: brand.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: brand.deepGreen.withValues(alpha: 0.14),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? brand.deepGreen
+                : brand.mutedInk,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 14,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? brand.deepGreen
+                : brand.mutedInk,
+          ),
         ),
       ),
       inputDecorationTheme: const InputDecorationTheme(
@@ -319,35 +347,72 @@ abstract final class WallyTheme {
       // low-end phones (MOB-3).
       splashFactory: InkRipple.splashFactory,
       // Every sheet shows it can be dragged away.
-      bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
+      bottomSheetTheme: BottomSheetThemeData(
+        showDragHandle: true,
+        backgroundColor: brand.paper,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: brand.subtleBorder.withValues(alpha: 0.45),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
       extensions: const [WallySemanticColors.light, WallyBrandPalette.light],
     );
   }
 
   static ThemeData dark() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seed,
-      brightness: Brightness.dark,
-      surface: const Color(0xFF121716),
-    );
+    const brand = WallyBrandPalette.dark;
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: brand.deepGreen,
+          brightness: Brightness.dark,
+          surface: brand.surface,
+        ).copyWith(
+          primary: brand.butter,
+          onPrimary: brand.charcoal,
+          surface: brand.surface,
+          onSurface: brand.ink,
+          onSurfaceVariant: brand.mutedInk,
+          outlineVariant: brand.subtleTrack,
+        );
     return ThemeData(
       useMaterial3: true,
       fontFamily: 'Montserrat',
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF0D1110),
+      scaffoldBackgroundColor: brand.surface,
       cardTheme: const CardThemeData(
         elevation: 0,
-        color: Color(0xFF171E1D),
+        color: Color(0xFF2E2E2E),
         margin: EdgeInsets.zero,
       ),
+      dividerTheme: DividerThemeData(color: brand.subtleTrack, thickness: 1),
       // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
       badgeTheme: const BadgeThemeData(
         textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
       // A11Y-1: labels and field metadata at 14sp (Material uses 12sp).
-      navigationBarTheme: const NavigationBarThemeData(
-        labelTextStyle: WidgetStatePropertyAll(
-          TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: brand.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: brand.butter.withValues(alpha: 0.18),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? brand.butter
+                : brand.mutedInk,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 14,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? brand.butter
+                : brand.mutedInk,
+          ),
         ),
       ),
       inputDecorationTheme: const InputDecorationTheme(
@@ -361,7 +426,15 @@ abstract final class WallyTheme {
       // low-end phones (MOB-3).
       splashFactory: InkRipple.splashFactory,
       // Every sheet shows it can be dragged away.
-      bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),
+      bottomSheetTheme: BottomSheetThemeData(
+        showDragHandle: true,
+        backgroundColor: const Color(0xFF2E2E2E),
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: brand.subtleBorder.withValues(alpha: 0.45),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
       extensions: const [WallySemanticColors.dark, WallyBrandPalette.dark],
     );
   }
@@ -427,9 +500,18 @@ class WallyMoneyText extends StatelessWidget {
   }
 }
 
-/// Measured motion constants from the UX design brief (§5, A11Y-4).
+/// Measured motion constants from the UX design brief (§5, `motion-spec.md` §4, A11Y-4).
 abstract final class WallyMotion {
-  static const Duration heroTick = Duration(milliseconds: 150);
+  static const Duration heroCountUp = Duration(milliseconds: 550);
+  static const Duration heroTick = heroCountUp;
+  static const Duration filterPill = Duration(milliseconds: 180);
+  static const Duration pressDown = Duration(milliseconds: 90);
+  static const Duration pressUp = Duration(milliseconds: 180);
+  static const SpringDescription pressSpring = SpringDescription(
+    mass: 1,
+    stiffness: 450,
+    damping: 26,
+  );
   static const Duration sheetTransition = Duration(milliseconds: 240);
   static const Duration sheetReverseTransition = Duration(milliseconds: 200);
   static const Duration undoWindow = Duration(seconds: 5);
@@ -488,6 +570,7 @@ void showWallyUndoSnackBarWithMessenger(
       action: SnackBarAction(
         label: 'Undo',
         onPressed: () async {
+          HapticFeedback.lightImpact();
           final outcome = await onUndo();
           if (outcome == UndoResult.stale) {
             messenger.hideCurrentSnackBar();

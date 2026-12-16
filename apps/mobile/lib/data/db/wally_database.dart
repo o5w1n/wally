@@ -18,8 +18,7 @@ export 'daos/app_state_dao.dart' show AppStateDao;
 export 'daos/budget_plan_dao.dart' show BudgetPlanDao;
 export 'daos/category_dao.dart' show CategoryDao;
 export 'daos/raw_message_dao.dart' show RawMessageDao;
-export 'daos/transaction_dao.dart'
-    show TransactionDao, TransactionWithCategory;
+export 'daos/transaction_dao.dart' show TransactionDao, TransactionWithCategory;
 
 part 'wally_database.g.dart';
 
@@ -50,24 +49,54 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (Migrator m) async {
-          await m.createAll();
-          await seedDefaults();
-        },
-        onUpgrade: (Migrator m, int from, int to) async {
-          if (from < 2) {
-            await m.addColumn(appState, appState.appLockEnabled);
-          }
-          if (from < 3) {
-            // Mascot dropped from V1: rebuilds app_state without mascot_enabled.
-            await m.alterTable(TableMigration(appState));
-          }
-        },
+    onCreate: (Migrator m) async {
+      await m.createAll();
+      await seedDefaults();
+    },
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 2) {
+        await m.addColumn(appState, appState.appLockEnabled);
+      }
+      if (from < 3) {
+        // Mascot dropped from V1: rebuilds app_state without mascot_enabled.
+        await m.alterTable(TableMigration(appState));
+      }
+      if (from < 4) {
+        await _migrateDefaultCategoryColorsToV4();
+      }
+    },
+  );
+
+  static const List<(String id, String oldHex, String newHex)>
+  _v4DefaultColorRewrites = [
+    (DefaultCategoryIds.foodMarket, '#10B981', '#044035'),
+    (DefaultCategoryIds.transportFuel, '#3B82F6', '#F4B942'),
+    (DefaultCategoryIds.utilitiesBills, '#F59E0B', '#3B8296'),
+    (DefaultCategoryIds.airtimeData, '#8B5CF6', '#8E6BBF'),
+    (DefaultCategoryIds.healthPharmacy, '#EF4444', '#2F7D6E'),
+    (DefaultCategoryIds.familyGifts, '#E11D48', '#C9956B'),
+  ];
+
+  /// Updates the 6 default categories whose palette changed in v4, leaving any
+  /// category whose `color_hex` was already changed by the user untouched.
+  Future<void> _migrateDefaultCategoryColorsToV4() async {
+    final table = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'categories'",
+    ).getSingleOrNull();
+    if (table == null) return;
+
+    for (final (id, oldHex, newHex) in _v4DefaultColorRewrites) {
+      await customStatement(
+        'UPDATE categories SET color_hex = ? '
+        'WHERE id = ? AND UPPER(color_hex) = ?',
+        [newHex, id, oldHex.toUpperCase()],
       );
+    }
+  }
 
   /// Idempotently seeds the 17 default categories and single-row
   /// `budget_plan` / `app_state` records.

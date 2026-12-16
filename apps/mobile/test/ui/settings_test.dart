@@ -7,6 +7,7 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_mobile/ui/theme/wally_theme.dart';
 
 class _FakeSmsBridge implements SmsBridge {
   int openInboxCalls = 0;
@@ -125,8 +126,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nav_settings')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('settings_screen')), findsOneWidget);
-      expect(find.text('Budget & Ledger'), findsOneWidget);
-      expect(find.text('Capture & Display'), findsOneWidget);
+      expect(find.text('Budget & cycle'), findsOneWidget);
+      expect(find.text('Monthly budget'), findsOneWidget);
+      expect(find.text('Capture & display'), findsOneWidget);
 
       // Theme picker sheet -> persisted to app_state and reflected in subtitle.
       await tester.scrollUntilVisible(
@@ -161,8 +163,23 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('settings_categories_tile')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('categories_screen')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav_quick_log')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.add),
+        ),
+        findsNothing,
+      );
 
-      await tester.tap(find.byKey(const ValueKey('add_category_button')));
+      final addCategoryButton = find.byKey(
+        const ValueKey('add_category_button'),
+      );
+      await tester.scrollUntilVisible(addCategoryButton, 200);
+      await tester.ensureVisible(addCategoryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('+ Add category'), findsOneWidget);
+      await tester.tap(addCategoryButton);
       await tester.pumpAndSettle();
 
       // F-6: TalkBack names every icon and colour choice, and the selection.
@@ -194,13 +211,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Coffee'), 200);
       expect(find.text('Coffee'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('categories_add_row')),
+        200,
+      );
+      expect(find.text('+ Add category'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      // Privacy & Security + Your Data headers + Privacy screen.
-      await tester.scrollUntilVisible(find.text('Privacy & Security'), 200);
-      expect(find.text('Privacy & Security'), findsOneWidget);
+      // Privacy & security + Data headers + Privacy screen.
+      await tester.scrollUntilVisible(find.text('Privacy & security'), 200);
+      expect(find.text('Privacy & security'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('settings_privacy_tile')),
         200,
@@ -209,13 +231,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('settings_privacy_tile')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('privacy_screen')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav_quick_log')), findsNothing);
       expect(find.textContaining('no internet permission'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(find.text('Your Data'), 200);
-      expect(find.text('Your Data'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Data'), 200);
+      expect(find.text('Data'), findsOneWidget);
 
       // Re-scan inbox triggers full scan & shows outcome SnackBar.
       final callsBefore = bridge.openInboxCalls;
@@ -227,6 +250,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(bridge.openInboxCalls, greaterThan(callsBefore));
       expect(find.textContaining('Up to date:'), findsOneWidget);
+
+      // Budget editor save button uses Butter in dark mode (set earlier above).
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_budget_tile')),
+        -200,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings_budget_tile')));
+      await tester.pumpAndSettle();
+      final saveBudgetBtn = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('budget_editor_save_button')),
+      );
+      expect(
+        saveBudgetBtn.style?.backgroundColor?.resolve({}),
+        WallyBrandPalette.dark.primaryFill,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

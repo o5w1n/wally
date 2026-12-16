@@ -65,6 +65,21 @@ abstract final class AccraCycle {
     'Dec',
   ];
 
+  static const List<String> _fullMonths = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
   /// Computes the active cycle containing [nowUtc] for [cycleStartDay] (`1..28`).
   static AccraCycleRange forInstant(DateTime nowUtc, int cycleStartDay) {
     return forOffset(nowUtc, cycleStartDay, 0);
@@ -130,5 +145,32 @@ abstract final class AccraCycle {
     return '${start.day} ${_months[start.month - 1]} – '
         '${endInclusive.day} ${_months[endInclusive.month - 1]} '
         '${endInclusive.year}';
+  }
+
+  /// Formats [cycle] as a compact date range (`1 Dec - 31 Dec`), short hyphen only.
+  static String formatShortDateRange(AccraCycleRange cycle) {
+    final start = DateTime.fromMillisecondsSinceEpoch(
+      cycle.range.startUtcMs,
+      isUtc: true,
+    );
+    final endInclusive = DateTime.fromMillisecondsSinceEpoch(
+      cycle.range.endUtcMs,
+      isUtc: true,
+    ).subtract(const Duration(days: 1));
+    return '${start.day} ${_months[start.month - 1]} - '
+        '${endInclusive.day} ${_months[endInclusive.month - 1]}';
+  }
+
+  /// Title prefix for a completed cycle celebration (e.g. `November` or `Last cycle`).
+  static String formatPreviousCycleTitle(
+    AccraCycleRange cycle,
+    int cycleStartDay,
+  ) {
+    if (cycleStartDay != 1) return 'Last cycle';
+    final start = DateTime.fromMillisecondsSinceEpoch(
+      cycle.range.startUtcMs,
+      isUtc: true,
+    );
+    return _fullMonths[start.month - 1];
   }
 }

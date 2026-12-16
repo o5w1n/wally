@@ -9,6 +9,7 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 class _FakeSmsBridge implements SmsBridge {
@@ -224,14 +225,20 @@ void main() {
   );
 
   testWidgets(
-    'Bottom navigation highlights Log action with distinct pill affordance',
+    'Bottom navigation uses 3 tabs with a floating + button for Quick-log',
     (tester) async {
       await pumpApp(tester);
 
-      final navLog = find.byKey(const ValueKey('nav_quick_log'));
-      final navPill = find.byKey(const ValueKey('nav_quick_log_pill'));
-      expect(navLog, findsOneWidget);
-      expect(find.descendant(of: navLog, matching: navPill), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav_today')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav_activity')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav_settings')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nav_quick_log_pill')), findsNothing);
+
+      final fabFinder = find.byKey(const ValueKey('nav_quick_log'));
+      expect(fabFinder, findsOneWidget);
+      final fab = tester.widget<FloatingActionButton>(fabFinder);
+      expect(fab.backgroundColor, WallyBrandPalette.light.deepGreen);
+      expect(fab.foregroundColor, WallyBrandPalette.light.paper);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

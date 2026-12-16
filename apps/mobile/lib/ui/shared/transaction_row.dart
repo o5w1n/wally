@@ -3,6 +3,7 @@ import 'package:wally_parser/wally_parser.dart';
 
 import '../../core/accra_time.dart';
 import '../../data/db/wally_database.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
 /// Text scale at which the amount moves under the title instead of beside it
@@ -39,7 +40,12 @@ class TransactionRow extends StatelessWidget {
     final cat = item.category;
     final isInflow = txn.direction == Direction.inflow;
     final feeTotal = showFee ? txn.feePesewas + txn.taxPesewas : 0;
-    final catColor = parseHexColor(cat.colorHex);
+    final catColor = CategoryColors.resolveFill(cat.colorHex, theme.brightness);
+    final iconColor = CategoryColors.resolveIconColor(
+      cat.colorHex,
+      theme.scaffoldBackgroundColor,
+      theme.brightness,
+    );
     final stacked =
         MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
     final when = AccraTime.formatRelativeDateTime(
@@ -88,10 +94,7 @@ class TransactionRow extends StatelessWidget {
               children: [
                 CircleAvatar(
                   backgroundColor: catColor.withValues(alpha: 0.14),
-                  child: Icon(
-                    categoryIconData(cat.icon),
-                    color: categoryIconColor(context, catColor),
-                  ),
+                  child: Icon(categoryIconData(cat.icon), color: iconColor),
                 ),
                 const SizedBox(width: 16),
                 Expanded(

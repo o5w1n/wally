@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,12 +10,14 @@ import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../lock/app_lock_gate.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'budget_editor_sheet.dart';
 import 'categories_screen.dart';
 import 'privacy_screen.dart';
+import 'settings_sheets.dart';
 
-/// Settings screen: Budget & Cycle, Categories, Appearance, Capture, Privacy (§8.1 #5).
+/// Settings screen: Budget & cycle, Capture & display, Privacy & security, Data (§8.1 #5).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key, this.showDebugToolsOverride});
 
@@ -119,6 +122,7 @@ class SettingsScreen extends ConsumerWidget {
     WidgetRef ref,
     String format,
   ) async {
+    HapticFeedback.lightImpact();
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final file = await ref
@@ -204,7 +208,10 @@ class SettingsScreen extends ConsumerWidget {
 
     if (action == _DeleteDialogAction.exportBackup) {
       if (context.mounted) {
-        await _showExportSheet(context, ref);
+        await showExportLedgerSheet(
+          context,
+          onExport: (format) => _onExport(context, ref, format),
+        );
       }
       return;
     }
@@ -236,189 +243,18 @@ class SettingsScreen extends ConsumerWidget {
     };
   }
 
-  Future<void> _showThemePickerSheet(
-    BuildContext context,
-    WidgetRef ref,
-    String currentMode,
-  ) {
-    return showModalBottomSheet<void>(
-      useRootNavigator: true,
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
-      builder: (sheetContext) {
-        final theme = Theme.of(sheetContext);
-        final colors = theme.colorScheme;
-        final options = const <(String, String, IconData)>[
-          ('system', 'System', Icons.brightness_auto_outlined),
-          ('light', 'Light', Icons.light_mode_outlined),
-          ('dark', 'Dark', Icons.dark_mode_outlined),
-        ];
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 16,
-            bottom: 24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(sheetContext).pop(),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
-                    Text(
-                      'Theme',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                for (final (value, label, icon) in options)
-                  InkWell(
-                    key: ValueKey('settings_theme_option_$value'),
-                    onTap: () {
-                      ref
-                          .read(databaseProvider)
-                          .appStateDao
-                          .setThemeMode(value);
-                      Navigator.of(sheetContext).pop();
-                    },
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 8,
-                          horizontal: 4,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(icon, color: colors.onSurfaceVariant),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text(
-                                label,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  fontWeight: value == currentMode
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            if (value == currentMode)
-                              Icon(
-                                Icons.check,
-                                color: colors.primary,
-                                size: 20,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _showExportSheet(BuildContext parentContext, WidgetRef ref) {
-    return showModalBottomSheet<void>(
-      useRootNavigator: true,
-      context: parentContext,
-      isScrollControlled: true,
-      useSafeArea: true,
-      sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(parentContext),
-      builder: (sheetContext) {
-        final theme = Theme.of(sheetContext);
-        return Padding(
-          key: const ValueKey('settings_export_sheet'),
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 16,
-            bottom: 24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(sheetContext).pop(),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
-                    Text(
-                      'Export ledger',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ListTile(
-                  key: const ValueKey('settings_export_csv_tile'),
-                  leading: const Icon(Icons.table_chart_outlined),
-                  title: const Text('Export ledger (CSV)'),
-                  subtitle: const Text(
-                    'Spreadsheet backup for Excel or Sheets',
-                  ),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _onExport(parentContext, ref, 'csv');
-                  },
-                ),
-                ListTile(
-                  key: const ValueKey('settings_export_json_tile'),
-                  leading: const Icon(Icons.data_object),
-                  title: const Text('Export ledger (JSON)'),
-                  subtitle: const Text('Full structured ledger backup'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _onExport(parentContext, ref, 'json');
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appState = ref.watch(appStateStreamProvider).asData?.value;
     final budgetPlan = ref.watch(budgetPlanStreamProvider).asData?.value;
     final scanState = ref.watch(scanProgressProvider);
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
+    final topInset = MediaQuery.paddingOf(context).top;
+    const headerBrand = WallyBrandPalette.light;
+    final canvas = theme.scaffoldBackgroundColor;
+    final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
 
     final permissionGranted =
         appState?.smsPermissionState == SmsPermissionState.granted;
@@ -427,152 +263,273 @@ class SettingsScreen extends ConsumerWidget {
         ? '${Money.formatGhs(budgetPlan!.budgetPesewas!)} · Day ${budgetPlan.cycleStartDay}'
         : 'Not set · Cycle starts day ${budgetPlan?.cycleStartDay ?? 1}';
 
-    return Scaffold(
-      key: const ValueKey('settings_screen'),
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
+    final headerBand = ColoredBox(
+      key: const ValueKey('settings_header_band'),
+      color: headerBrand.deepGreen,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _SectionHeader('Budget & Ledger'),
-          ListTile(
-            key: const ValueKey('settings_budget_tile'),
-            leading: const Icon(Icons.savings_outlined),
-            title: const Text('Budget & Cycle'),
-            subtitle: Text(
-              budgetText,
-              style: const TextStyle(
-                fontFeatures: [FontFeature.tabularFigures()],
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 14),
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Settings',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: headerBrand.paper,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showBudgetEditorSheet(context),
           ),
-          ListTile(
-            key: const ValueKey('settings_categories_tile'),
-            leading: const Icon(Icons.category_outlined),
-            title: const Text('Categories'),
-            subtitle: const Text('Add, rename, or hide categories'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()),
+          Container(
+            height: 16,
+            decoration: BoxDecoration(
+              color: canvas,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
             ),
           ),
-          const Divider(),
-          const _SectionHeader('Capture & Display'),
-          ListTile(
-            key: const ValueKey('settings_capture_status_tile'),
-            leading: Icon(
-              permissionGranted
-                  ? Icons.check_circle_outline
-                  : Icons.warning_amber_rounded,
-              color: permissionGranted ? semantic.positive : semantic.warning,
-            ),
-            title: Text(
-              permissionGranted ? 'MoMo capture is on' : 'MoMo capture is off',
-            ),
-            subtitle: Text(
+        ],
+      ),
+    );
+
+    final listChildren = <Widget>[
+      if (largeText) headerBand,
+      const _SectionHeader('Budget & cycle'),
+      _SettingsNavRow(
+        key: const ValueKey('settings_budget_tile'),
+        icon: Icons.savings_outlined,
+        tint: const Color(0xFF044035),
+        title: 'Monthly budget',
+        subtitle: budgetText,
+        tabularSubtitle: true,
+        onTap: () => showBudgetEditorSheet(context),
+      ),
+      const Divider(height: 1, indent: 72),
+      _SettingsNavRow(
+        key: const ValueKey('settings_categories_tile'),
+        icon: Icons.category_outlined,
+        tint: const Color(0xFF3B8296),
+        title: 'Categories',
+        subtitle: 'Add, rename, or hide categories',
+        onTap: () => Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()),
+        ),
+      ),
+      const Divider(height: 1),
+      const _SectionHeader('Capture & display'),
+      ListTile(
+        key: const ValueKey('settings_capture_status_tile'),
+        minVerticalPadding: 10,
+        leading: _TintedRowIcon(
+          icon: permissionGranted
+              ? Icons.check_circle_outline
+              : Icons.warning_amber_rounded,
+          tint: permissionGranted ? semantic.positive : semantic.warning,
+        ),
+        title: Text(
+          permissionGranted ? 'MoMo capture is on' : 'MoMo capture is off',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
               permissionGranted
                   ? 'Reading MobileMoney messages locally'
                   : 'Turn on SMS access to capture MoMo alerts automatically',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: semantic.mutedText,
+              ),
             ),
-            trailing: permissionGranted
-                ? null
-                : FilledButton.tonal(
-                    onPressed: () => _onEnableSmsCapture(
-                      context,
-                      ref,
-                      appState?.smsPermissionState,
-                    ),
-                    child: const Text('Turn on'),
-                  ),
-          ),
-          ListTile(
-            key: const ValueKey('settings_rescan_tile'),
-            leading: const Icon(Icons.refresh),
-            title: const Text('Re-scan inbox'),
-            subtitle: Text(
-              scanState.isScanning
-                  ? 'Scanning: ${scanState.done} of ${scanState.total}'
-                  : 'Re-check your MoMo inbox for missed messages',
-            ),
-            enabled: !scanState.isScanning,
-            onTap: () => _onRescanInbox(context, ref),
-          ),
-          ListTile(
-            key: const ValueKey('settings_theme_tile'),
-            leading: const Icon(Icons.palette_outlined),
-            title: const Text('Theme'),
-            subtitle: Text(_themeLabel(themeMode)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showThemePickerSheet(context, ref, themeMode),
-          ),
-          const Divider(),
-          const _SectionHeader('Privacy & Security'),
-          SwitchListTile.adaptive(
-            key: const ValueKey('settings_app_lock_switch'),
-            secondary: const Icon(Icons.fingerprint),
-            title: const Text('App lock'),
-            subtitle: const Text('Require fingerprint or screen lock to open'),
-            value: appState?.appLockEnabled ?? false,
-            onChanged: (val) => _onToggleAppLock(context, ref, val),
-          ),
-          SwitchListTile.adaptive(
-            key: const ValueKey('settings_balance_blur_switch'),
-            secondary: const Icon(Icons.visibility_off_outlined),
-            title: const Text('Blur balances'),
-            subtitle: const Text('Hide GH₵ amounts on Today and Activity'),
-            value: appState?.balanceBlur ?? false,
-            onChanged: (val) {
-              ref.read(databaseProvider).appStateDao.setBalanceBlur(val);
-            },
-          ),
-          ListTile(
-            key: const ValueKey('settings_privacy_tile'),
-            leading: const Icon(Icons.lock_outline),
-            title: const Text('How Wally protects your data'),
-            subtitle: const Text('What Wally reads and stores on your phone'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
-            ),
-          ),
-          const Divider(),
-          const _SectionHeader('Your Data'),
-          ListTile(
-            key: const ValueKey('settings_export_tile'),
-            leading: const Icon(Icons.ios_share_outlined),
-            title: const Text('Export ledger'),
-            subtitle: const Text('Share a CSV or JSON backup'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showExportSheet(context, ref),
-          ),
-          const SizedBox(height: 16),
-          const Divider(height: 1),
-          const SizedBox(height: 8),
-          ListTile(
-            key: const ValueKey('settings_delete_all_tile'),
-            leading: Icon(
-              Icons.delete_forever_outlined,
-              color: semantic.negative,
-            ),
-            title: Text(
-              'Delete all data',
-              style: TextStyle(color: semantic.negative),
-            ),
-            subtitle: const Text('Erase Wally database on this phone'),
-            onTap: () => _onDeleteAllData(context, ref),
-          ),
-          if (_showDebugTools) ...[
-            const Divider(),
-            const _SectionHeader('Developer'),
-            ListTile(
-              key: const ValueKey('settings_debug_paste_tile'),
-              leading: const Icon(Icons.bug_report_outlined),
-              title: const Text('Paste SMS (Debug)'),
-              onTap: () => context.push('/debug/paste-sms'),
-            ),
+            if (!permissionGranted && largeText) ...[
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                onPressed: () => _onEnableSmsCapture(
+                  context,
+                  ref,
+                  appState?.smsPermissionState,
+                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                child: const Text('Turn on'),
+              ),
+            ],
           ],
-          const SizedBox(height: 24),
-        ],
+        ),
+        trailing: permissionGranted || largeText
+            ? null
+            : FilledButton.tonal(
+                onPressed: () => _onEnableSmsCapture(
+                  context,
+                  ref,
+                  appState?.smsPermissionState,
+                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+                child: const Text('Turn on'),
+              ),
+      ),
+      const Divider(height: 1, indent: 72),
+      _SettingsNavRow(
+        key: const ValueKey('settings_rescan_tile'),
+        icon: Icons.refresh,
+        tint: const Color(0xFF2F7D6E),
+        title: 'Re-scan inbox',
+        subtitle: scanState.isScanning
+            ? 'Scanning: ${scanState.done} of ${scanState.total}'
+            : 'Re-check your MoMo inbox for missed messages',
+        enabled: !scanState.isScanning,
+        showChevron: false,
+        onTap: () => _onRescanInbox(context, ref),
+      ),
+      const Divider(height: 1, indent: 72),
+      _SettingsNavRow(
+        key: const ValueKey('settings_theme_tile'),
+        icon: Icons.palette_outlined,
+        tint: const Color(0xFF8E6BBF),
+        title: 'Theme',
+        subtitle: _themeLabel(themeMode),
+        onTap: () => showThemePickerSheet(context, ref, themeMode),
+      ),
+      const Divider(height: 1),
+      const _SectionHeader('Privacy & security'),
+      SwitchListTile.adaptive(
+        key: const ValueKey('settings_app_lock_switch'),
+        secondary: const _TintedRowIcon(
+          icon: Icons.fingerprint,
+          tint: Color(0xFF4C6B8A),
+        ),
+        title: Text(
+          'App lock',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          'Require fingerprint or screen lock to open',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: semantic.mutedText,
+          ),
+        ),
+        value: appState?.appLockEnabled ?? false,
+        onChanged: (val) {
+          HapticFeedback.selectionClick();
+          _onToggleAppLock(context, ref, val);
+        },
+      ),
+      const Divider(height: 1, indent: 72),
+      SwitchListTile.adaptive(
+        key: const ValueKey('settings_balance_blur_switch'),
+        secondary: const _TintedRowIcon(
+          icon: Icons.visibility_off_outlined,
+          tint: Color(0xFF64748B),
+        ),
+        title: Text(
+          'Blur balances',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          'Hide GH₵ amounts on Today and Activity',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: semantic.mutedText,
+          ),
+        ),
+        value: appState?.balanceBlur ?? false,
+        onChanged: (val) {
+          HapticFeedback.selectionClick();
+          ref.read(databaseProvider).appStateDao.setBalanceBlur(val);
+        },
+      ),
+      const Divider(height: 1, indent: 72),
+      _SettingsNavRow(
+        key: const ValueKey('settings_privacy_tile'),
+        icon: Icons.lock_outline,
+        tint: const Color(0xFF044035),
+        title: 'How Wally protects your data',
+        subtitle: 'What Wally reads and stores on your phone',
+        onTap: () => Navigator.of(
+          context,
+          rootNavigator: true,
+        ).push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen())),
+      ),
+      const Divider(height: 1),
+      const _SectionHeader('Data'),
+      _SettingsNavRow(
+        key: const ValueKey('settings_export_tile'),
+        icon: Icons.ios_share_outlined,
+        tint: const Color(0xFF3B8296),
+        title: 'Export ledger',
+        subtitle: 'Share a CSV or JSON backup',
+        onTap: () => showExportLedgerSheet(
+          context,
+          onExport: (format) => _onExport(context, ref, format),
+        ),
+      ),
+      const Divider(height: 1, indent: 72),
+      ListTile(
+        key: const ValueKey('settings_delete_all_tile'),
+        minVerticalPadding: 10,
+        leading: _TintedRowIcon(
+          icon: Icons.delete_forever_outlined,
+          tint: semantic.negative,
+        ),
+        title: Text(
+          'Delete all data',
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: semantic.negative,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          'Erase Wally database on this phone',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: semantic.mutedText,
+          ),
+        ),
+        onTap: () => _onDeleteAllData(context, ref),
+      ),
+      if (_showDebugTools) ...[
+        const Divider(height: 1),
+        const _SectionHeader('Developer'),
+        _SettingsNavRow(
+          key: const ValueKey('settings_debug_paste_tile'),
+          icon: Icons.bug_report_outlined,
+          tint: brand.subtleBorder,
+          title: 'Paste SMS (Debug)',
+          subtitle: 'Feed a test message directly to the parser',
+          onTap: () => context.push('/debug/paste-sms'),
+        ),
+      ],
+    ];
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        key: const ValueKey('settings_screen'),
+        body: largeText
+            ? ListView(
+                padding: const EdgeInsets.only(bottom: 96),
+                children: listChildren,
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  headerBand,
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: 96),
+                      children: listChildren,
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -588,15 +545,104 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        title,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.primary,
-          fontWeight: FontWeight.w700,
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+        child: Text(
+          title,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _TintedRowIcon extends StatelessWidget {
+  const _TintedRowIcon({required this.icon, required this.tint});
+
+  final IconData icon;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hex =
+        '#${(tint.toARGB32() & 0x00FFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    final resolvedTint = CategoryColors.resolveFill(
+      hex,
+      theme.brightness,
+      fallback: tint,
+    );
+    final rowSurface = Color.alphaBlend(
+      resolvedTint.withValues(alpha: 0.14),
+      theme.cardTheme.color ?? theme.scaffoldBackgroundColor,
+    );
+    final iconColor = theme.brightness == Brightness.dark
+        ? CategoryColors.legibleTextColor(
+            resolvedTint,
+            rowSurface,
+            theme.brightness,
+          )
+        : legibleIconColor(resolvedTint, rowSurface, theme.brightness);
+    return CircleAvatar(
+      radius: 20,
+      backgroundColor: resolvedTint.withValues(alpha: 0.14),
+      child: Icon(icon, size: 20, color: iconColor),
+    );
+  }
+}
+
+class _SettingsNavRow extends StatelessWidget {
+  const _SettingsNavRow({
+    super.key,
+    required this.icon,
+    required this.tint,
+    required this.title,
+    required this.subtitle,
+    this.tabularSubtitle = false,
+    this.enabled = true,
+    this.showChevron = true,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color tint;
+  final String title;
+  final String subtitle;
+  final bool tabularSubtitle;
+  final bool enabled;
+  final bool showChevron;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = WallyTheme.semanticOf(context);
+    return ListTile(
+      minVerticalPadding: 10,
+      enabled: enabled,
+      leading: _TintedRowIcon(icon: icon, tint: tint),
+      title: Text(
+        title,
+        style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: semantic.mutedText,
+          fontFeatures: tabularSubtitle
+              ? const [FontFeature.tabularFigures()]
+              : null,
+        ),
+      ),
+      trailing: showChevron
+          ? Icon(Icons.chevron_right, color: semantic.mutedText)
+          : null,
+      onTap: enabled ? onTap : null,
     );
   }
 }

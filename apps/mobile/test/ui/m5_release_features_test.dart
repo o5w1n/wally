@@ -12,6 +12,8 @@ import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/lock/app_lock_gate.dart';
+import 'package:wally_mobile/ui/shared/wally_mascot.dart';
+import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 class _FakeSmsBridge implements SmsBridge {
@@ -266,6 +268,12 @@ void main() {
 
       expect(find.byKey(const ValueKey('app_lock_screen')), findsOneWidget);
       expect(find.byKey(const ValueKey('today_screen')), findsNothing);
+      final lockScaffold = tester.widget<Scaffold>(
+        find.byKey(const ValueKey('app_lock_screen')),
+      );
+      expect(lockScaffold.backgroundColor, WallyBrandPalette.light.paper);
+      final mascot = tester.widget<WallyMascot>(find.byType(WallyMascot));
+      expect(mascot.mood, WallyMood.hiding);
 
       await tester.tap(find.byKey(const ValueKey('app_lock_unlock_button')));
       await tester.pumpAndSettle();

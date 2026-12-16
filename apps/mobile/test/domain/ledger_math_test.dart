@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wally_mobile/core/accra_time.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
 import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
@@ -54,54 +55,78 @@ void main() {
   group('AccraCycle', () {
     test('handles day 1, last day, and year rollover', () {
       final dec1 = AccraCycle.forInstant(DateTime.utc(2026, 12, 1, 9), 1);
-      expect(dec1.range.startUtcMs, DateTime.utc(2026, 12, 1).millisecondsSinceEpoch);
-      expect(dec1.range.endUtcMs, DateTime.utc(2027, 1, 1).millisecondsSinceEpoch);
+      expect(
+        dec1.range.startUtcMs,
+        DateTime.utc(2026, 12, 1).millisecondsSinceEpoch,
+      );
+      expect(
+        dec1.range.endUtcMs,
+        DateTime.utc(2027, 1, 1).millisecondsSinceEpoch,
+      );
       expect(dec1.daysLeft, 31);
 
-      final dec31 = AccraCycle.forInstant(DateTime.utc(2026, 12, 31, 23, 59), 1);
+      final dec31 = AccraCycle.forInstant(
+        DateTime.utc(2026, 12, 31, 23, 59),
+        1,
+      );
       expect(dec31.range, dec1.range);
       expect(dec31.daysLeft, 1);
 
       final dec28 = AccraCycle.forInstant(DateTime.utc(2026, 12, 28), 25);
-      expect(dec28.range.startUtcMs, DateTime.utc(2026, 12, 25).millisecondsSinceEpoch);
-      expect(dec28.range.endUtcMs, DateTime.utc(2027, 1, 25).millisecondsSinceEpoch);
+      expect(
+        dec28.range.startUtcMs,
+        DateTime.utc(2026, 12, 25).millisecondsSinceEpoch,
+      );
+      expect(
+        dec28.range.endUtcMs,
+        DateTime.utc(2027, 1, 25).millisecondsSinceEpoch,
+      );
       expect(dec28.daysLeft, 28);
     });
 
-    test('handles cycleStartDay 28 across February in non-leap and leap years', () {
-      final feb27NonLeap = AccraCycle.forInstant(DateTime.utc(2026, 2, 27), 28);
-      expect(
-        feb27NonLeap.range.startUtcMs,
-        DateTime.utc(2026, 1, 28).millisecondsSinceEpoch,
-      );
-      expect(
-        feb27NonLeap.range.endUtcMs,
-        DateTime.utc(2026, 2, 28).millisecondsSinceEpoch,
-      );
-      expect(feb27NonLeap.daysLeft, 1);
+    test(
+      'handles cycleStartDay 28 across February in non-leap and leap years',
+      () {
+        final feb27NonLeap = AccraCycle.forInstant(
+          DateTime.utc(2026, 2, 27),
+          28,
+        );
+        expect(
+          feb27NonLeap.range.startUtcMs,
+          DateTime.utc(2026, 1, 28).millisecondsSinceEpoch,
+        );
+        expect(
+          feb27NonLeap.range.endUtcMs,
+          DateTime.utc(2026, 2, 28).millisecondsSinceEpoch,
+        );
+        expect(feb27NonLeap.daysLeft, 1);
 
-      final feb28NonLeap = AccraCycle.forInstant(DateTime.utc(2026, 2, 28), 28);
-      expect(
-        feb28NonLeap.range.startUtcMs,
-        DateTime.utc(2026, 2, 28).millisecondsSinceEpoch,
-      );
-      expect(
-        feb28NonLeap.range.endUtcMs,
-        DateTime.utc(2026, 3, 28).millisecondsSinceEpoch,
-      );
-      expect(feb28NonLeap.daysLeft, 28);
+        final feb28NonLeap = AccraCycle.forInstant(
+          DateTime.utc(2026, 2, 28),
+          28,
+        );
+        expect(
+          feb28NonLeap.range.startUtcMs,
+          DateTime.utc(2026, 2, 28).millisecondsSinceEpoch,
+        );
+        expect(
+          feb28NonLeap.range.endUtcMs,
+          DateTime.utc(2026, 3, 28).millisecondsSinceEpoch,
+        );
+        expect(feb28NonLeap.daysLeft, 28);
 
-      final feb29Leap = AccraCycle.forInstant(DateTime.utc(2024, 2, 29), 28);
-      expect(
-        feb29Leap.range.startUtcMs,
-        DateTime.utc(2024, 2, 28).millisecondsSinceEpoch,
-      );
-      expect(
-        feb29Leap.range.endUtcMs,
-        DateTime.utc(2024, 3, 28).millisecondsSinceEpoch,
-      );
-      expect(feb29Leap.daysLeft, 28);
-    });
+        final feb29Leap = AccraCycle.forInstant(DateTime.utc(2024, 2, 29), 28);
+        expect(
+          feb29Leap.range.startUtcMs,
+          DateTime.utc(2024, 2, 28).millisecondsSinceEpoch,
+        );
+        expect(
+          feb29Leap.range.endUtcMs,
+          DateTime.utc(2024, 3, 28).millisecondsSinceEpoch,
+        );
+        expect(feb29Leap.daysLeft, 28);
+      },
+    );
   });
 
   group('LedgerTotals & Cash Pool', () {
@@ -124,8 +149,14 @@ void main() {
       );
 
       final ledger = LedgerTotals(db);
-      final novRange = AccraCycle.forInstant(DateTime.utc(2026, 11, 28), 1).range;
-      final decRange = AccraCycle.forInstant(DateTime.utc(2026, 12, 2), 1).range;
+      final novRange = AccraCycle.forInstant(
+        DateTime.utc(2026, 11, 28),
+        1,
+      ).range;
+      final decRange = AccraCycle.forInstant(
+        DateTime.utc(2026, 12, 2),
+        1,
+      ).range;
 
       final novTotals = await ledger.computePeriod(novRange);
       expect(novTotals.cashWithdrawnPeriod, 50000);
@@ -140,50 +171,53 @@ void main() {
       expect(decTotals.cashPoolRemaining, 45000);
     });
 
-    test('excludes Transfers amounts from totals while keeping their fees', () async {
-      await insertTxn(
-        id: 'bank-out',
-        direction: Direction.outflow,
-        amountPesewas: 100000,
-        feePesewas: 500,
-        taxPesewas: 100,
-        categoryId: DefaultCategoryIds.transfers,
-        occurredAtUtcMs: DateTime.utc(2026, 12, 5).millisecondsSinceEpoch,
-      );
-      await insertTxn(
-        id: 'bank-in',
-        direction: Direction.inflow,
-        amountPesewas: 100000,
-        categoryId: DefaultCategoryIds.transfers,
-        occurredAtUtcMs: DateTime.utc(2026, 12, 6).millisecondsSinceEpoch,
-      );
-      await insertTxn(
-        id: 'salary',
-        direction: Direction.inflow,
-        amountPesewas: 250000,
-        categoryId: DefaultCategoryIds.income,
-        occurredAtUtcMs: DateTime.utc(2026, 12, 7).millisecondsSinceEpoch,
-      );
-      // Soft-deleted row should contribute 0.
-      await insertTxn(
-        id: 'deleted-spend',
-        direction: Direction.outflow,
-        amountPesewas: 99999,
-        feePesewas: 500,
-        categoryId: DefaultCategoryIds.foodMarket,
-        occurredAtUtcMs: DateTime.utc(2026, 12, 8).millisecondsSinceEpoch,
-        deletedAt: DateTime.utc(2026, 12, 8, 1).millisecondsSinceEpoch,
-      );
+    test(
+      'excludes Transfers amounts from totals while keeping their fees',
+      () async {
+        await insertTxn(
+          id: 'bank-out',
+          direction: Direction.outflow,
+          amountPesewas: 100000,
+          feePesewas: 500,
+          taxPesewas: 100,
+          categoryId: DefaultCategoryIds.transfers,
+          occurredAtUtcMs: DateTime.utc(2026, 12, 5).millisecondsSinceEpoch,
+        );
+        await insertTxn(
+          id: 'bank-in',
+          direction: Direction.inflow,
+          amountPesewas: 100000,
+          categoryId: DefaultCategoryIds.transfers,
+          occurredAtUtcMs: DateTime.utc(2026, 12, 6).millisecondsSinceEpoch,
+        );
+        await insertTxn(
+          id: 'salary',
+          direction: Direction.inflow,
+          amountPesewas: 250000,
+          categoryId: DefaultCategoryIds.income,
+          occurredAtUtcMs: DateTime.utc(2026, 12, 7).millisecondsSinceEpoch,
+        );
+        // Soft-deleted row should contribute 0.
+        await insertTxn(
+          id: 'deleted-spend',
+          direction: Direction.outflow,
+          amountPesewas: 99999,
+          feePesewas: 500,
+          categoryId: DefaultCategoryIds.foodMarket,
+          occurredAtUtcMs: DateTime.utc(2026, 12, 8).millisecondsSinceEpoch,
+          deletedAt: DateTime.utc(2026, 12, 8, 1).millisecondsSinceEpoch,
+        );
 
-      final range = AccraCycle.forInstant(DateTime.utc(2026, 12, 7), 1).range;
-      final totals = await LedgerTotals(db).computePeriod(range);
+        final range = AccraCycle.forInstant(DateTime.utc(2026, 12, 7), 1).range;
+        final totals = await LedgerTotals(db).computePeriod(range);
 
-      expect(totals.categorizedSpend, 0);
-      expect(totals.fees, 600);
-      expect(totals.totalOutflow, 600);
-      expect(totals.moneyIn, 250000);
-      expect(totals.net, 249400);
-    });
+        expect(totals.categorizedSpend, 0);
+        expect(totals.fees, 600);
+        expect(totals.totalOutflow, 600);
+        expect(totals.moneyIn, 250000);
+        expect(totals.net, 249400);
+      },
+    );
   });
 
   group('SafeToSpend', () {
@@ -200,7 +234,11 @@ void main() {
       );
 
       final noBudget = SafeToSpend.compute(
-        plan: const BudgetPlanData(id: 1, cycleStartDay: 1, budgetPesewas: null),
+        plan: const BudgetPlanData(
+          id: 1,
+          cycleStartDay: 1,
+          budgetPesewas: null,
+        ),
         nowUtc: DateTime.utc(2026, 12, 22),
         totals: totals,
       );
@@ -208,7 +246,11 @@ void main() {
       expect(noBudget.daysLeft, 10);
 
       final underBudget = SafeToSpend.compute(
-        plan: const BudgetPlanData(id: 1, cycleStartDay: 1, budgetPesewas: 30500),
+        plan: const BudgetPlanData(
+          id: 1,
+          cycleStartDay: 1,
+          budgetPesewas: 30500,
+        ),
         nowUtc: DateTime.utc(2026, 12, 22),
         totals: totals,
       );
@@ -219,7 +261,11 @@ void main() {
       expect(underBudget.isOverBudget, isFalse);
 
       final overBudget = SafeToSpend.compute(
-        plan: const BudgetPlanData(id: 1, cycleStartDay: 1, budgetPesewas: 8000),
+        plan: const BudgetPlanData(
+          id: 1,
+          cycleStartDay: 1,
+          budgetPesewas: 8000,
+        ),
         nowUtc: DateTime.utc(2026, 12, 22),
         totals: totals,
       );
@@ -229,5 +275,10 @@ void main() {
       expect(overBudget.overByPesewas, 2500);
       expect(overBudget.isOverBudget, isTrue);
     });
+  });
+
+  test('AccraTime.formatReadableDateTime formats as 13 Dec 2026 at 01:36', () {
+    final ts = DateTime.utc(2026, 12, 13, 1, 36).millisecondsSinceEpoch;
+    expect(AccraTime.formatReadableDateTime(ts), '13 Dec 2026 at 01:36');
   });
 }

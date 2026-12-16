@@ -3,6 +3,7 @@ import 'package:wally_parser/wally_parser.dart';
 
 import '../data/db/tables.dart';
 import '../data/db/wally_database.dart';
+import 'accra_cycle.dart';
 
 /// Per-category `categorized_spend` row for Spending by category (spec §8.1 #6).
 @immutable
@@ -32,8 +33,95 @@ class CategorySpendingSummary {
   final List<CategorySpendItem> items;
 }
 
+/// Single Accra calendar day categorised spend total (exact int pesewas).
+@immutable
+class DailySpendPoint {
+  const DailySpendPoint({
+    required this.dayStartUtcMs,
+    required this.amountPesewas,
+    required this.isToday,
+  });
+
+  final int dayStartUtcMs;
+  final int amountPesewas;
+  final bool isToday;
+}
+
 /// Computes read-only `categorized_spend` breakdown in exact integer pesewas.
 abstract final class CategorySpending {
+  static const int _daysInBarWindow = 14;
+
+  static bool _isCategorizedSpendRow(TransactionWithCategory row) {
+    final txn = row.transaction;
+    final cat = row.category;
+    if (txn.deletedAt != null) return false;
+    if (txn.direction != Direction.outflow) return false;
+    if (cat.kind == CategoryKind.cash || cat.excludeFromTotals) return false;
+    return true;
+  }
+
+  /// Computes categorised daily spend for a 14-day window within [cycle] (Africa/Accra).
+  static List<DailySpendPoint> computeDailySpend14Days(
+    List<TransactionWithCategory> rows, {
+    required AccraCycleRange cycle,
+    required DateTime nowUtc,
+  }) {
+    final cycleStart = DateTime.fromMillisecondsSinceEpoch(
+      cycle.range.startUtcMs,
+      isUtc: true,
+    );
+    final cycleLastDay = DateTime.fromMillisecondsSinceEpoch(
+      cycle.range.endUtcMs,
+      isUtc: true,
+    ).subtract(const Duration(days: 1));
+    final accraNow = nowUtc.toUtc();
+    final today = DateTime.utc(accraNow.year, accraNow.month, accraNow.day);
+
+    final inCycleToday =
+        !today.isBefore(cycleStart) && !today.isAfter(cycleLastDay);
+    final anchorEnd = inCycleToday ? today : cycleLastDay;
+    final daysFromStart = anchorEnd.difference(cycleStart).inDays;
+    final windowStart = daysFromStart >= (_daysInBarWindow - 1)
+        ? anchorEnd.subtract(const Duration(days: _daysInBarWindow - 1))
+        : cycleStart;
+
+    final totalCycleDays = cycleLastDay.difference(windowStart).inDays + 1;
+    final dayCount = totalCycleDays < _daysInBarWindow
+        ? (totalCycleDays < 1 ? 1 : totalCycleDays)
+        : _daysInBarWindow;
+
+    final windowStartMs = windowStart.millisecondsSinceEpoch;
+    final todayMs = today.millisecondsSinceEpoch;
+    final buckets = List<int>.filled(dayCount, 0);
+
+    for (final row in rows) {
+      if (!_isCategorizedSpendRow(row)) continue;
+      final occurredAt = row.transaction.occurredAt;
+      if (occurredAt < windowStartMs ||
+          occurredAt < cycle.range.startUtcMs ||
+          occurredAt >= cycle.range.endUtcMs) {
+        continue;
+      }
+      final dayIndex =
+          (occurredAt - windowStartMs) ~/ Duration.millisecondsPerDay;
+      if (dayIndex >= 0 && dayIndex < buckets.length) {
+        buckets[dayIndex] += row.transaction.amountPesewas;
+      }
+    }
+
+    return List<DailySpendPoint>.unmodifiable([
+      for (var i = 0; i < buckets.length; i++)
+        () {
+          final dayMs = windowStartMs + i * Duration.millisecondsPerDay;
+          return DailySpendPoint(
+            dayStartUtcMs: dayMs,
+            amountPesewas: buckets[i],
+            isToday: dayMs == todayMs,
+          );
+        }(),
+    ]);
+  }
+
   static CategorySpendingSummary computeFromRows(
     List<TransactionWithCategory> rows,
   ) {
@@ -41,11 +129,9 @@ abstract final class CategorySpending {
     var total = 0;
 
     for (final row in rows) {
+      if (!_isCategorizedSpendRow(row)) continue;
       final txn = row.transaction;
       final cat = row.category;
-      if (txn.deletedAt != null) continue;
-      if (txn.direction != Direction.outflow) continue;
-      if (cat.kind == CategoryKind.cash || cat.excludeFromTotals) continue;
 
       total += txn.amountPesewas;
       final existing = buckets[cat.id];

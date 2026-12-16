@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -8,6 +9,8 @@ import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/wally_motion_widgets.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
 /// Manage categories: add custom categories, edit, or hide (CUS-4, §7.1).
@@ -23,8 +26,7 @@ class CategoriesScreen extends ConsumerWidget {
   }
 
   Future<void> _openCategoryEditor(
-    BuildContext context,
-    WidgetRef ref, {
+    BuildContext context, {
     Category? existing,
   }) async {
     await showModalBottomSheet<void>(
@@ -47,51 +49,159 @@ class CategoriesScreen extends ConsumerWidget {
         ref.watch(activeCategoriesStreamProvider).asData?.value ??
         const <Category>[];
     final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
+    final topInset = MediaQuery.paddingOf(context).top;
+    const headerBrand = WallyBrandPalette.light;
+    final canvas = theme.scaffoldBackgroundColor;
 
-    return Scaffold(
-      key: const ValueKey('categories_screen'),
-      appBar: AppBar(
-        title: const Text('Categories'),
-        actions: [
-          IconButton(
-            key: const ValueKey('add_category_button'),
-            tooltip: 'Add category',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: const Icon(Icons.add),
-            onPressed: () => _openCategoryEditor(context, ref),
-          ),
-        ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
       ),
-      body: ListView.separated(
-        itemCount: categories.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (context, index) {
-          final cat = categories[index];
-          final color = parseHexColor(cat.colorHex);
-          return ListTile(
-            key: ValueKey('category_row_${cat.id}'),
-            minVerticalPadding: 10,
-            leading: CircleAvatar(
-              backgroundColor: color.withValues(alpha: 0.14),
-              child: Icon(
-                categoryIconData(cat.icon),
-                color: categoryIconColor(context, color),
+      child: Scaffold(
+        key: const ValueKey('categories_screen'),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ColoredBox(
+              color: headerBrand.deepGreen,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(4, topInset + 4, 8, 8),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Back',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          icon: Icon(
+                            Icons.arrow_back,
+                            color: headerBrand.paper,
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              'Categories',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                color: headerBrand.paper,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: canvas,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            title: Text(cat.name),
-            subtitle: Text(
-              cat.excludeFromTotals
-                  ? 'Excluded from totals'
-                  : 'Counted in totals',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: semantic.mutedText,
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.only(bottom: 32),
+                itemCount: categories.length + 1,
+                separatorBuilder: (_, _) =>
+                    const Divider(height: 1, indent: 72),
+                itemBuilder: (context, index) {
+                  if (index == categories.length) {
+                    return ListTile(
+                      key: const ValueKey('add_category_button'),
+                      minVerticalPadding: 12,
+                      leading: CircleAvatar(
+                        key: const ValueKey('categories_add_row'),
+                        radius: 20,
+                        backgroundColor: brand.primaryFill.withValues(
+                          alpha: 0.14,
+                        ),
+                        child: Icon(
+                          Icons.add,
+                          size: 20,
+                          color: legibleIconColor(
+                            brand.primaryFill,
+                            canvas,
+                            theme.brightness,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        '+ Add category',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: brand.primaryFill,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right,
+                        color: semantic.mutedText,
+                      ),
+                      onTap: () => _openCategoryEditor(context),
+                    );
+                  }
+
+                  final cat = categories[index];
+                  final color = CategoryColors.resolveFill(
+                    cat.colorHex,
+                    theme.brightness,
+                  );
+                  final iconColor = CategoryColors.resolveIconColor(
+                    cat.colorHex,
+                    canvas,
+                    theme.brightness,
+                  );
+                  return ListTile(
+                    key: ValueKey('category_row_${cat.id}'),
+                    minVerticalPadding: 10,
+                    leading: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: color.withValues(alpha: 0.14),
+                      child: Icon(
+                        categoryIconData(cat.icon),
+                        size: 20,
+                        color: iconColor,
+                      ),
+                    ),
+                    title: Text(
+                      cat.name,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      cat.excludeFromTotals
+                          ? 'Excluded from totals'
+                          : 'Counted in totals',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: semantic.mutedText,
+                      ),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right,
+                      color: semantic.mutedText,
+                    ),
+                    onTap: () => _openCategoryEditor(context, existing: cat),
+                  );
+                },
               ),
             ),
-            trailing: const Icon(Icons.edit_outlined),
-            onTap: () => _openCategoryEditor(context, ref, existing: cat),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
@@ -125,14 +235,14 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
     'category': 'Shapes',
   };
 
-  /// Swatch hex to the colour name TalkBack reads (A11Y-2).
+  /// Swatch hex to the colour name TalkBack reads (A11Y-2, CON-4 non-coral).
   static const Map<String, String> _colorChoices = {
     '#10B981': 'Green',
-    '#3B82F6': 'Blue',
-    '#F59E0B': 'Amber',
-    '#8B5CF6': 'Violet',
-    '#EC4899': 'Pink',
-    '#EF4444': 'Red',
+    '#044035': 'Deep green',
+    '#F4B942': 'Gold',
+    '#3B8296': 'Ocean',
+    '#8E6BBF': 'Lavender',
+    '#C9956B': 'Sand',
     '#0D9488': 'Teal',
     '#64748B': 'Slate',
   };
@@ -175,6 +285,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
     if (_saving || name.isEmpty) return;
     setState(() => _saving = true);
     try {
+      HapticFeedback.lightImpact();
       final dao = ref.read(databaseProvider).categoryDao;
       final existing = widget.existing;
       if (existing == null) {
@@ -228,6 +339,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final name = _nameController.text.trim();
     final canSave = name.isNotEmpty;
@@ -236,7 +348,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 16,
+        top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
@@ -244,22 +356,24 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: const Text('Cancel'),
                 ),
-                const Spacer(),
                 Text(
                   widget.existing == null ? 'New category' : 'Edit category',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Spacer(),
-                const SizedBox(width: 64),
+                const SizedBox(width: 48),
               ],
             ),
             const SizedBox(height: 12),
@@ -295,7 +409,10 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                       semanticLabel: '$label icon',
                     ),
                     selected: _icon == iconName,
-                    onSelected: (_) => setState(() => _icon = iconName),
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _icon = iconName);
+                    },
                   ),
               ],
             ),
@@ -317,14 +434,20 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                     key: ValueKey('category_color_$hex'),
                     button: true,
                     inMutuallyExclusiveGroup: true,
-                    selected: _colorHex == hex,
+                    selected: _colorHex.toUpperCase() == hex.toUpperCase(),
                     label: '$colorName colour',
                     excludeSemantics: true,
-                    onTap: () => setState(() => _colorHex = hex),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _colorHex = hex);
+                    },
                     child: Tooltip(
                       message: colorName,
                       child: InkWell(
-                        onTap: () => setState(() => _colorHex = hex),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _colorHex = hex);
+                        },
                         borderRadius: BorderRadius.circular(24),
                         child: Container(
                           width: 48,
@@ -332,14 +455,14 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                           decoration: BoxDecoration(
                             color: parseHexColor(hex),
                             shape: BoxShape.circle,
-                            border: _colorHex == hex
+                            border: _colorHex.toUpperCase() == hex.toUpperCase()
                                 ? Border.all(
                                     color: theme.colorScheme.onSurface,
                                     width: 3,
                                   )
                                 : null,
                           ),
-                          child: _colorHex == hex
+                          child: _colorHex.toUpperCase() == hex.toUpperCase()
                               ? const Icon(Icons.check, color: Colors.white)
                               : null,
                         ),
@@ -356,7 +479,10 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                 'Turn off to exclude this category from spending totals',
               ),
               value: !_excludeFromTotals,
-              onChanged: (val) => setState(() => _excludeFromTotals = !val),
+              onChanged: (val) {
+                HapticFeedback.selectionClick();
+                setState(() => _excludeFromTotals = !val);
+              },
             ),
             if (!canSave) ...[
               const SizedBox(height: 6),
@@ -368,14 +494,19 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               ),
             ],
             const SizedBox(height: 16),
-            FilledButton(
-              key: const ValueKey('category_save_button'),
-              onPressed: _saving || !canSave ? null : _save,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: Text(
-                widget.existing == null ? 'Create category' : 'Save category',
+            WallyTactilePress(
+              child: FilledButton(
+                key: const ValueKey('category_save_button'),
+                onPressed: _saving || !canSave ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: brand.primaryFill,
+                  foregroundColor: brand.onPrimaryFill,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                child: Text(
+                  widget.existing == null ? 'Create category' : 'Save category',
+                ),
               ),
             ),
             if (widget.existing != null && !widget.isSystemProtected) ...[

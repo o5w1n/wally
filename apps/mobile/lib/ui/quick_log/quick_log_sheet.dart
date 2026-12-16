@@ -3,14 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
-import '../../core/accra_time.dart';
 import '../../data/db/default_categories.dart';
 import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../domain/transaction_mutation_service.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/wally_motion_widgets.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
-import 'amount_input_formatter.dart';
+import 'quick_log_category_picker.dart';
+import 'quick_log_manual_form.dart';
 
 /// Opens the text-first Quick-log & Manual entry bottom sheet (FR-13, FR-14, ERR-1..5).
 Future<void> showQuickLogSheet(BuildContext context) {
@@ -136,7 +138,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       isScrollControlled: true,
       useSafeArea: true,
       sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
-      builder: (_) => _QuickLogCategoryPickerSheet(
+      builder: (_) => QuickLogCategoryPickerSheet(
         categories: selectable,
         currentCategoryId: currentCategoryId,
       ),
@@ -213,7 +215,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       _errorText = null;
     });
     try {
-      HapticFeedback.selectionClick();
+      HapticFeedback.lightImpact();
       await ref
           .read(transactionMutationServiceProvider)
           .createManualOrQuickLog(
@@ -286,35 +288,17 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
         draft.amountPesewas != null &&
         draft.amountPesewas! > cashPoolRemaining;
 
-    final manualParsedAmount = Money.tryParsePesewas(
-      _manualAmountController.text.trim(),
-    );
-    final manualAmountValid =
-        manualParsedAmount != null && manualParsedAmount > 0;
-    final manualExceedsPool =
-        _manualDrawFromCashPool &&
-        _manualDirection == Direction.outflow &&
-        manualParsedAmount != null &&
-        manualParsedAmount > cashPoolRemaining;
-    final manualCanSave = manualAmountValid && !manualExceedsPool;
     final selectableCategories = categories
         .where((c) => c.id != DefaultCategoryIds.notSortedYet)
         .toList();
     final quickManualCategories = _quickManualCategories(selectableCategories);
-    final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    final amountFontSize = largeText ? 28.0 : 36.0;
-    final prefixFontSize = largeText ? 18.0 : 22.0;
     final nowUtc = ref.read(clockProvider)();
-    final manualDateLabel = AccraTime.formatDayHeader(
-      _manualOccurredAtUtcMs,
-      nowUtc: nowUtc,
-    );
 
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 16,
+        top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
@@ -341,6 +325,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                 TextButton(
                   key: const ValueKey('quick_log_mode_toggle'),
                   onPressed: () {
+                    HapticFeedback.selectionClick();
                     if (_manualMode) {
                       setState(() {
                         _manualMode = false;
@@ -447,21 +432,22 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                                       children: [
                                         CircleAvatar(
                                           radius: 16,
-                                          backgroundColor: parseHexColor(
-                                            quickCategory.colorHex,
-                                          ).withValues(alpha: 0.14),
+                                          backgroundColor:
+                                              CategoryColors.resolveFill(
+                                                quickCategory.colorHex,
+                                                theme.brightness,
+                                              ).withValues(alpha: 0.14),
                                           child: Icon(
                                             categoryIconData(
                                               quickCategory.icon,
                                             ),
                                             size: 16,
-                                            color: legibleIconColor(
-                                              parseHexColor(
-                                                quickCategory.colorHex,
-                                              ),
-                                              colors.surface,
-                                              theme.brightness,
-                                            ),
+                                            color:
+                                                CategoryColors.resolveIconColor(
+                                                  quickCategory.colorHex,
+                                                  colors.surface,
+                                                  theme.brightness,
+                                                ),
                                           ),
                                         ),
                                         const SizedBox(width: 12),
@@ -512,6 +498,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                               ),
                               value: quickDrawFromCash,
                               onChanged: (val) {
+                                HapticFeedback.selectionClick();
                                 setState(() {
                                   _overrideDrawFromCashPool = val;
                                   _errorText = null;
@@ -545,32 +532,38 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                FilledButton(
-                  key: const ValueKey('quick_log_confirm_button'),
-                  onPressed: _busy || quickExceedsPool
-                      ? null
-                      : () => _saveTransaction(
-                          amountPesewas: draft.amountPesewas!,
-                          direction: draft.direction,
-                          categoryId: quickCategoryId,
-                          occurredAtUtcMs: ref
-                              .read(clockProvider)()
-                              .millisecondsSinceEpoch,
-                          note: draft.note.isEmpty
-                              ? quickText.trim()
-                              : draft.note,
-                          drawFromCashPool: quickDrawFromCash,
-                          source: TxnSource.quickLog,
-                          cashPoolRemaining: cashPoolRemaining,
-                        ),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  child: Text(
-                    'Save ${Money.formatGhs(draft.amountPesewas!)} '
-                    '${draft.direction == Direction.outflow ? 'expense' : 'income'}',
-                    style: const TextStyle(
-                      fontFeatures: [FontFeature.tabularFigures()],
+                WallyTactilePress(
+                  child: FilledButton(
+                    key: const ValueKey('quick_log_confirm_button'),
+                    onPressed: _busy || quickExceedsPool
+                        ? null
+                        : () => _saveTransaction(
+                            amountPesewas: draft.amountPesewas!,
+                            direction: draft.direction,
+                            categoryId: quickCategoryId,
+                            occurredAtUtcMs: ref
+                                .read(clockProvider)()
+                                .millisecondsSinceEpoch,
+                            note: draft.note.isEmpty
+                                ? quickText.trim()
+                                : draft.note,
+                            drawFromCashPool: quickDrawFromCash,
+                            source: TxnSource.quickLog,
+                            cashPoolRemaining: cashPoolRemaining,
+                          ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: WallyTheme.brandOf(context).primaryFill,
+                      foregroundColor: WallyTheme.brandOf(context)
+                          .onPrimaryFill,
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size.fromHeight(50),
+                    ),
+                    child: Text(
+                      'Save ${Money.formatGhs(draft.amountPesewas!)} '
+                      '${draft.direction == Direction.outflow ? 'expense' : 'income'}',
+                      style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ),
@@ -601,22 +594,23 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   ),
                 ],
               ],
-            ] else ...[
-              SegmentedButton<Direction>(
-                segments: const [
-                  ButtonSegment<Direction>(
-                    value: Direction.outflow,
-                    label: Text('Expense'),
-                  ),
-                  ButtonSegment<Direction>(
-                    value: Direction.inflow,
-                    label: Text('Income'),
-                  ),
-                ],
-                selected: {_manualDirection},
-                onSelectionChanged: (selection) {
+            ] else
+              QuickLogManualForm(
+                amountController: _manualAmountController,
+                noteController: _manualNoteController,
+                direction: _manualDirection,
+                selectedCategoryId: _manualCategoryId,
+                quickCategories: quickManualCategories,
+                hasCategories: selectableCategories.isNotEmpty,
+                occurredAtUtcMs: _manualOccurredAtUtcMs,
+                nowUtc: nowUtc,
+                cashPoolRemaining: cashPoolRemaining,
+                drawFromCashPool: _manualDrawFromCashPool,
+                busy: _busy,
+                errorText: _errorText,
+                onDirectionChanged: (dir) {
                   setState(() {
-                    _manualDirection = selection.first;
+                    _manualDirection = dir;
                     if (_manualDirection == Direction.inflow) {
                       _manualDrawFromCashPool = false;
                       _manualCategoryId = DefaultCategoryIds.income;
@@ -626,312 +620,34 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                     _errorText = null;
                   });
                 },
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                key: const ValueKey('manual_amount_field'),
-                controller: _manualAmountController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [AmountInputFormatter()],
-                style: theme.textTheme.displaySmall?.copyWith(
-                  fontSize: amountFontSize,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-                decoration: InputDecoration(
-                  labelText: 'Amount (GH₵)',
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  labelStyle: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.mutedText,
-                  ),
-                  floatingLabelStyle: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.mutedText,
-                  ),
-                  prefixText: 'GH₵ ',
-                  prefixStyle: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: prefixFontSize,
-                    fontWeight: FontWeight.w600,
-                    color: semantic.mutedText,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                  hintText: '0.00',
-                  hintStyle: theme.textTheme.displaySmall?.copyWith(
-                    fontSize: amountFontSize,
-                    fontWeight: FontWeight.w600,
-                    color: semantic.mutedText,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                  border: const UnderlineInputBorder(),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                ),
-                onChanged: (_) => setState(() => _errorText = null),
-              ),
-              const SizedBox(height: 14),
-              if (selectableCategories.isNotEmpty) ...[
-                Text(
-                  'Category',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.mutedText,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SingleChildScrollView(
-                  key: const ValueKey('manual_category_strip'),
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final c in quickManualCategories) ...[
-                        ChoiceChip(
-                          key: ValueKey('manual_cat_chip_${c.slug}'),
-                          materialTapTargetSize: MaterialTapTargetSize.padded,
-                          avatar: Icon(
-                            categoryIconData(c.icon),
-                            size: 18,
-                            color: c.id == _manualCategoryId
-                                ? colors.onSecondaryContainer
-                                : legibleIconColor(
-                                    parseHexColor(c.colorHex),
-                                    colors.surface,
-                                    theme.brightness,
-                                  ),
-                          ),
-                          label: Text(c.name),
-                          selected: c.id == _manualCategoryId,
-                          onSelected: (_) =>
-                              setState(() => _manualCategoryId = c.id),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      ActionChip(
-                        key: const ValueKey('manual_cat_all_button'),
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        avatar: Icon(
-                          Icons.grid_view_outlined,
-                          size: 18,
-                          color: colors.onSurfaceVariant,
-                        ),
-                        label: const Text('All'),
-                        onPressed: () async {
-                          final chosen = await _pickCategory(
-                            categories,
-                            _manualCategoryId,
-                          );
-                          if (chosen != null && mounted) {
-                            setState(() => _manualCategoryId = chosen.id);
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(
-                  hint: 'Change date',
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('manual_date_pill'),
-                    onPressed: _pickManualDate,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      shape: const StadiumBorder(),
-                    ),
-                    icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                    label: Text(manualDateLabel),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                key: const ValueKey('manual_note_field'),
-                controller: _manualNoteController,
-                decoration: const InputDecoration(
-                  labelText: 'Note',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (_manualDirection == Direction.outflow &&
-                  cashPoolRemaining > 0) ...[
-                const SizedBox(height: 8),
-                SwitchListTile.adaptive(
-                  key: const ValueKey('manual_cash_pool_switch'),
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Paid from cash I withdrew'),
-                  subtitle: Text(
-                    'Cash pool available: ${Money.formatGhs(cashPoolRemaining)}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: semantic.mutedText,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  value: _manualDrawFromCashPool,
-                  onChanged: (val) {
-                    setState(() {
-                      _manualDrawFromCashPool = val;
-                      _errorText = null;
-                    });
-                  },
-                ),
-              ],
-              if (!manualAmountValid) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Enter an amount above GH₵0.00',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: semantic.mutedText,
-                  ),
-                ),
-              ] else if (manualExceedsPool) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Amount exceeds Cash pool (${Money.formatGhs(cashPoolRemaining)})',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.negative,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ] else if (_errorText != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _errorText!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.negative,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(
-                key: const ValueKey('manual_save_button'),
-                onPressed: _busy || !manualCanSave
-                    ? null
-                    : () => _saveTransaction(
-                        amountPesewas: manualParsedAmount,
-                        direction: _manualDirection,
-                        categoryId: _manualCategoryId,
-                        occurredAtUtcMs: _manualOccurredAtUtcMs,
-                        note: _manualNoteController.text,
-                        drawFromCashPool: _manualDrawFromCashPool,
-                        source: TxnSource.manual,
-                        cashPoolRemaining: cashPoolRemaining,
-                      ),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: Text(
-                  manualCanSave
-                      ? 'Save ${Money.formatGhs(manualParsedAmount)} '
-                            '${_manualDirection == Direction.outflow ? 'expense' : 'income'}'
-                      : 'Save ${_manualDirection == Direction.outflow ? 'expense' : 'income'}',
-                  style: const TextStyle(
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickLogCategoryPickerSheet extends StatelessWidget {
-  const _QuickLogCategoryPickerSheet({
-    required this.categories,
-    required this.currentCategoryId,
-  });
-
-  final List<Category> categories;
-  final String currentCategoryId;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Cancel'),
-                ),
-                const Spacer(),
-                Text(
-                  'Choose category',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                const SizedBox(width: 64),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (final c in categories)
-              InkWell(
-                key: ValueKey('quick_log_pick_category_${c.slug}'),
-                onTap: () => Navigator.of(context).pop(c),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 8,
-                      horizontal: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor: parseHexColor(c.colorHex)
-                              .withValues(alpha: 0.14),
-                          child: Icon(
-                            categoryIconData(c.icon),
-                            size: 18,
-                            color: legibleIconColor(
-                              parseHexColor(c.colorHex),
-                              colors.surface,
-                              theme.brightness,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            c.name,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontWeight: c.id == currentCategoryId
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        if (c.id == currentCategoryId)
-                          Icon(Icons.check, color: colors.primary, size: 20),
-                      ],
-                    ),
-                  ),
+                onAmountChanged: () => setState(() => _errorText = null),
+                onCategorySelected: (id) =>
+                    setState(() => _manualCategoryId = id),
+                onOpenAllCategories: () async {
+                  final chosen = await _pickCategory(
+                    categories,
+                    _manualCategoryId,
+                  );
+                  if (chosen != null && mounted) {
+                    setState(() => _manualCategoryId = chosen.id);
+                  }
+                },
+                onPickDate: _pickManualDate,
+                onDrawFromCashPoolChanged: (val) {
+                  setState(() {
+                    _manualDrawFromCashPool = val;
+                    _errorText = null;
+                  });
+                },
+                onSave: (amountPesewas) => _saveTransaction(
+                  amountPesewas: amountPesewas,
+                  direction: _manualDirection,
+                  categoryId: _manualCategoryId,
+                  occurredAtUtcMs: _manualOccurredAtUtcMs,
+                  note: _manualNoteController.text,
+                  drawFromCashPool: _manualDrawFromCashPool,
+                  source: TxnSource.manual,
+                  cashPoolRemaining: cashPoolRemaining,
                 ),
               ),
           ],

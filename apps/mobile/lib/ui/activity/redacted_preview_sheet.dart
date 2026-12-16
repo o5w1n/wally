@@ -111,7 +111,7 @@ class _RedactedPreviewSheetBodyState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final redacted = AlertRedactor().redactWithRanges(widget.raw.body);
 
@@ -156,9 +156,8 @@ class _RedactedPreviewSheetBodyState
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: colors.outlineVariant),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: brand.subtleTrack),
               ),
               child: Text.rich(
                 TextSpan(
@@ -199,6 +198,7 @@ class _RedactedPreviewSheetBodyState
               key: const ValueKey('share_redacted_button'),
               onPressed: _busy ? null : () => _onShare(redacted.text),
               style: FilledButton.styleFrom(
+                shape: const StadiumBorder(),
                 minimumSize: const Size.fromHeight(48),
               ),
               icon: const Icon(Icons.share_outlined),
@@ -209,6 +209,7 @@ class _RedactedPreviewSheetBodyState
               key: const ValueKey('dismiss_unrecognised_button'),
               onPressed: _busy ? null : _onDismiss,
               style: OutlinedButton.styleFrom(
+                shape: const StadiumBorder(),
                 minimumSize: const Size.fromHeight(48),
               ),
               child: const Text('Dismiss message'),
