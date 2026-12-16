@@ -543,10 +543,20 @@ void main() {
       expect(find.text('GH₵50.00'), findsWidgets);
       expect(find.text('100%'), findsOneWidget);
 
-      // Switch back to Dec 2026 and drill down into Food & Market.
+      // Switch back to Dec 2026, select Food & Market on 1st tap, then drill
+      // down into Activity on 2nd tap (Wave 3 slice/row select -> drill-down).
       await tester.tap(find.byKey(const ValueKey('spending_next_cycle')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('spending_cat_food_market')));
+      final foodRow = find.byKey(const ValueKey('spending_cat_food_market'));
+      await tester.ensureVisible(foodRow);
+      await tester.pumpAndSettle();
+      await tester.tap(foodRow);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('spending_cat_accent_food_market')),
+        findsOneWidget,
+      );
+      await tester.tap(foodRow);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('activity_screen')), findsOneWidget);

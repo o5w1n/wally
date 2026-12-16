@@ -12,6 +12,7 @@ class WallyCycleSwitcher extends StatelessWidget {
     this.onNext,
     this.prevKey,
     this.nextKey,
+    this.onDarkBand = false,
   });
 
   final String label;
@@ -20,12 +21,24 @@ class WallyCycleSwitcher extends StatelessWidget {
   final VoidCallback? onNext;
   final Key? prevKey;
   final Key? nextKey;
+  final bool onDarkBand;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
+    const darkBandBrand = WallyBrandPalette.light;
+    final activeChevronColor = onDarkBand
+        ? darkBandBrand.paper
+        : brand.primaryFill;
+    final disabledChevronColor = onDarkBand
+        ? darkBandBrand.paper.withValues(alpha: 0.35)
+        : semantic.mutedText.withValues(alpha: 0.4);
+    final labelColor = onDarkBand ? darkBandBrand.paper : null;
+    final subtitleColor = onDarkBand
+        ? darkBandBrand.onGreenMuted
+        : semantic.mutedText;
 
     return Row(
       children: [
@@ -33,7 +46,7 @@ class WallyCycleSwitcher extends StatelessWidget {
           key: prevKey,
           tooltip: 'Previous cycle',
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: Icon(Icons.chevron_left, color: brand.primaryFill),
+          icon: Icon(Icons.chevron_left, color: activeChevronColor),
           onPressed: onPrevious,
         ),
         Expanded(
@@ -46,6 +59,7 @@ class WallyCycleSwitcher extends StatelessWidget {
                   label,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
+                    color: labelColor,
                     fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -56,7 +70,7 @@ class WallyCycleSwitcher extends StatelessWidget {
                     subtitle!,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: semantic.mutedText,
+                      color: subtitleColor,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -71,9 +85,7 @@ class WallyCycleSwitcher extends StatelessWidget {
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: Icon(
             Icons.chevron_right,
-            color: onNext != null
-                ? brand.primaryFill
-                : semantic.mutedText.withValues(alpha: 0.4),
+            color: onNext != null ? activeChevronColor : disabledChevronColor,
           ),
           onPressed: onNext,
         ),
