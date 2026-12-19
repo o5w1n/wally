@@ -4,7 +4,7 @@ Android-only, MTN MoMo-only, fully offline personal spending tracker for Ghana (
 
 ## Definition of Done
 
-This overrides any global npm/Next.js defaults:
+This overrides any global npm/Next.js defaults. `bash scripts/check.sh` runs all of these; it's what the pre-push hook and CI run, so it must pass before you call work done. Review against `REVIEW.md` before saying a branch is ready to merge.
 - `dart analyze` passes with zero issues in every touched Dart package.
 - `dart test` passes in every touched Dart package.
 - From Milestone 2 onward, `flutter analyze` and `flutter test` in `apps/mobile` pass with zero issues.
