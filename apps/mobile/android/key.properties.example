@@ -1,0 +1,7 @@
+# Copy to key.properties (same folder) and fill in. key.properties is
+# gitignored; never commit it or the keystore.
+# Use forward slashes in storeFile, even on Windows.
+storeFile=C:/Users/YOU/wally-upload.jks
+storePassword=
+keyAlias=wally
+keyPassword=
