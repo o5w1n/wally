@@ -59,11 +59,45 @@ class _FakeSmsBridge implements SmsBridge {
   Future<void> scheduleDailyCatchUp() async {}
 
   @override
+  Future<bool> checkNotificationPermission() async => true;
+
+  @override
+  Future<bool> requestNotificationPermission() async => true;
+
+  @override
+  Future<bool> openNotificationSettings() async => true;
+
+  @override
   Future<void> postToSortNotification({
     required String txnId,
     required String amountFormatted,
     String? counterpartyName,
+    bool hideAmounts = false,
+    List<NotificationCategoryOption> suggestions = const [],
   }) async {}
+
+  @override
+  Future<void> postSortedConfirmationNotification({
+    required String categoryName,
+    required NotificationUndoSnapshot undoSnapshot,
+  }) async {}
+
+  @override
+  Future<void> cancelToSortNotification(String txnId) async {}
+
+  @override
+  Future<PendingNotificationAction?> consumePendingNotificationAction() async =>
+      null;
+
+  @override
+  Future<void> completeNotificationAction({
+    required bool success,
+    bool databaseChanged = false,
+    String? txnId,
+  }) async {}
+
+  @override
+  Stream<String?> get externalDatabaseChanges => const Stream.empty();
 
   @override
   Future<String?> consumeInitialSortTxnId() async => null;

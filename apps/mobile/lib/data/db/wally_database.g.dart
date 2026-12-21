@@ -3276,6 +3276,35 @@ class $AppStateTable extends AppState
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _notificationPermissionAskedMeta =
+      const VerificationMeta('notificationPermissionAsked');
+  @override
+  late final GeneratedColumn<bool> notificationPermissionAsked =
+      GeneratedColumn<bool>(
+        'notification_permission_asked',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("notification_permission_asked" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
+  static const VerificationMeta _notificationSortUsedMeta =
+      const VerificationMeta('notificationSortUsed');
+  @override
+  late final GeneratedColumn<bool> notificationSortUsed = GeneratedColumn<bool>(
+    'notification_sort_used',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("notification_sort_used" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3285,6 +3314,8 @@ class $AppStateTable extends AppState
     themeMode,
     balanceBlur,
     appLockEnabled,
+    notificationPermissionAsked,
+    notificationSortUsed,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3343,6 +3374,24 @@ class $AppStateTable extends AppState
         ),
       );
     }
+    if (data.containsKey('notification_permission_asked')) {
+      context.handle(
+        _notificationPermissionAskedMeta,
+        notificationPermissionAsked.isAcceptableOrUnknown(
+          data['notification_permission_asked']!,
+          _notificationPermissionAskedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notification_sort_used')) {
+      context.handle(
+        _notificationSortUsedMeta,
+        notificationSortUsed.isAcceptableOrUnknown(
+          data['notification_sort_used']!,
+          _notificationSortUsedMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3382,6 +3431,14 @@ class $AppStateTable extends AppState
         DriftSqlType.bool,
         data['${effectivePrefix}app_lock_enabled'],
       )!,
+      notificationPermissionAsked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}notification_permission_asked'],
+      )!,
+      notificationSortUsed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}notification_sort_used'],
+      )!,
     );
   }
 
@@ -3404,6 +3461,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
   final String themeMode;
   final bool balanceBlur;
   final bool appLockEnabled;
+  final bool notificationPermissionAsked;
+  final bool notificationSortUsed;
   const AppStateData({
     required this.id,
     required this.onboardingDone,
@@ -3412,6 +3471,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     required this.themeMode,
     required this.balanceBlur,
     required this.appLockEnabled,
+    required this.notificationPermissionAsked,
+    required this.notificationSortUsed,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3429,6 +3490,10 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     map['theme_mode'] = Variable<String>(themeMode);
     map['balance_blur'] = Variable<bool>(balanceBlur);
     map['app_lock_enabled'] = Variable<bool>(appLockEnabled);
+    map['notification_permission_asked'] = Variable<bool>(
+      notificationPermissionAsked,
+    );
+    map['notification_sort_used'] = Variable<bool>(notificationSortUsed);
     return map;
   }
 
@@ -3443,6 +3508,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       themeMode: Value(themeMode),
       balanceBlur: Value(balanceBlur),
       appLockEnabled: Value(appLockEnabled),
+      notificationPermissionAsked: Value(notificationPermissionAsked),
+      notificationSortUsed: Value(notificationSortUsed),
     );
   }
 
@@ -3461,6 +3528,12 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       themeMode: serializer.fromJson<String>(json['themeMode']),
       balanceBlur: serializer.fromJson<bool>(json['balanceBlur']),
       appLockEnabled: serializer.fromJson<bool>(json['appLockEnabled']),
+      notificationPermissionAsked: serializer.fromJson<bool>(
+        json['notificationPermissionAsked'],
+      ),
+      notificationSortUsed: serializer.fromJson<bool>(
+        json['notificationSortUsed'],
+      ),
     );
   }
   @override
@@ -3476,6 +3549,10 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       'themeMode': serializer.toJson<String>(themeMode),
       'balanceBlur': serializer.toJson<bool>(balanceBlur),
       'appLockEnabled': serializer.toJson<bool>(appLockEnabled),
+      'notificationPermissionAsked': serializer.toJson<bool>(
+        notificationPermissionAsked,
+      ),
+      'notificationSortUsed': serializer.toJson<bool>(notificationSortUsed),
     };
   }
 
@@ -3487,6 +3564,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     String? themeMode,
     bool? balanceBlur,
     bool? appLockEnabled,
+    bool? notificationPermissionAsked,
+    bool? notificationSortUsed,
   }) => AppStateData(
     id: id ?? this.id,
     onboardingDone: onboardingDone ?? this.onboardingDone,
@@ -3497,6 +3576,9 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     themeMode: themeMode ?? this.themeMode,
     balanceBlur: balanceBlur ?? this.balanceBlur,
     appLockEnabled: appLockEnabled ?? this.appLockEnabled,
+    notificationPermissionAsked:
+        notificationPermissionAsked ?? this.notificationPermissionAsked,
+    notificationSortUsed: notificationSortUsed ?? this.notificationSortUsed,
   );
   AppStateData copyWithCompanion(AppStateCompanion data) {
     return AppStateData(
@@ -3517,6 +3599,12 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       appLockEnabled: data.appLockEnabled.present
           ? data.appLockEnabled.value
           : this.appLockEnabled,
+      notificationPermissionAsked: data.notificationPermissionAsked.present
+          ? data.notificationPermissionAsked.value
+          : this.notificationPermissionAsked,
+      notificationSortUsed: data.notificationSortUsed.present
+          ? data.notificationSortUsed.value
+          : this.notificationSortUsed,
     );
   }
 
@@ -3529,7 +3617,9 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           ..write('lastInboxScanAt: $lastInboxScanAt, ')
           ..write('themeMode: $themeMode, ')
           ..write('balanceBlur: $balanceBlur, ')
-          ..write('appLockEnabled: $appLockEnabled')
+          ..write('appLockEnabled: $appLockEnabled, ')
+          ..write('notificationPermissionAsked: $notificationPermissionAsked, ')
+          ..write('notificationSortUsed: $notificationSortUsed')
           ..write(')'))
         .toString();
   }
@@ -3543,6 +3633,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     themeMode,
     balanceBlur,
     appLockEnabled,
+    notificationPermissionAsked,
+    notificationSortUsed,
   );
   @override
   bool operator ==(Object other) =>
@@ -3554,7 +3646,10 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           other.lastInboxScanAt == this.lastInboxScanAt &&
           other.themeMode == this.themeMode &&
           other.balanceBlur == this.balanceBlur &&
-          other.appLockEnabled == this.appLockEnabled);
+          other.appLockEnabled == this.appLockEnabled &&
+          other.notificationPermissionAsked ==
+              this.notificationPermissionAsked &&
+          other.notificationSortUsed == this.notificationSortUsed);
 }
 
 class AppStateCompanion extends UpdateCompanion<AppStateData> {
@@ -3565,6 +3660,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
   final Value<String> themeMode;
   final Value<bool> balanceBlur;
   final Value<bool> appLockEnabled;
+  final Value<bool> notificationPermissionAsked;
+  final Value<bool> notificationSortUsed;
   const AppStateCompanion({
     this.id = const Value.absent(),
     this.onboardingDone = const Value.absent(),
@@ -3573,6 +3670,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.themeMode = const Value.absent(),
     this.balanceBlur = const Value.absent(),
     this.appLockEnabled = const Value.absent(),
+    this.notificationPermissionAsked = const Value.absent(),
+    this.notificationSortUsed = const Value.absent(),
   });
   AppStateCompanion.insert({
     this.id = const Value.absent(),
@@ -3582,6 +3681,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.themeMode = const Value.absent(),
     this.balanceBlur = const Value.absent(),
     this.appLockEnabled = const Value.absent(),
+    this.notificationPermissionAsked = const Value.absent(),
+    this.notificationSortUsed = const Value.absent(),
   });
   static Insertable<AppStateData> custom({
     Expression<int>? id,
@@ -3591,6 +3692,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Expression<String>? themeMode,
     Expression<bool>? balanceBlur,
     Expression<bool>? appLockEnabled,
+    Expression<bool>? notificationPermissionAsked,
+    Expression<bool>? notificationSortUsed,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3601,6 +3704,10 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
       if (themeMode != null) 'theme_mode': themeMode,
       if (balanceBlur != null) 'balance_blur': balanceBlur,
       if (appLockEnabled != null) 'app_lock_enabled': appLockEnabled,
+      if (notificationPermissionAsked != null)
+        'notification_permission_asked': notificationPermissionAsked,
+      if (notificationSortUsed != null)
+        'notification_sort_used': notificationSortUsed,
     });
   }
 
@@ -3612,6 +3719,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Value<String>? themeMode,
     Value<bool>? balanceBlur,
     Value<bool>? appLockEnabled,
+    Value<bool>? notificationPermissionAsked,
+    Value<bool>? notificationSortUsed,
   }) {
     return AppStateCompanion(
       id: id ?? this.id,
@@ -3621,6 +3730,9 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
       themeMode: themeMode ?? this.themeMode,
       balanceBlur: balanceBlur ?? this.balanceBlur,
       appLockEnabled: appLockEnabled ?? this.appLockEnabled,
+      notificationPermissionAsked:
+          notificationPermissionAsked ?? this.notificationPermissionAsked,
+      notificationSortUsed: notificationSortUsed ?? this.notificationSortUsed,
     );
   }
 
@@ -3652,6 +3764,16 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     if (appLockEnabled.present) {
       map['app_lock_enabled'] = Variable<bool>(appLockEnabled.value);
     }
+    if (notificationPermissionAsked.present) {
+      map['notification_permission_asked'] = Variable<bool>(
+        notificationPermissionAsked.value,
+      );
+    }
+    if (notificationSortUsed.present) {
+      map['notification_sort_used'] = Variable<bool>(
+        notificationSortUsed.value,
+      );
+    }
     return map;
   }
 
@@ -3664,7 +3786,9 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
           ..write('lastInboxScanAt: $lastInboxScanAt, ')
           ..write('themeMode: $themeMode, ')
           ..write('balanceBlur: $balanceBlur, ')
-          ..write('appLockEnabled: $appLockEnabled')
+          ..write('appLockEnabled: $appLockEnabled, ')
+          ..write('notificationPermissionAsked: $notificationPermissionAsked, ')
+          ..write('notificationSortUsed: $notificationSortUsed')
           ..write(')'))
         .toString();
   }
@@ -5286,6 +5410,8 @@ typedef $$AppStateTableCreateCompanionBuilder = AppStateCompanion Function({
   Value<String> themeMode,
   Value<bool> balanceBlur,
   Value<bool> appLockEnabled,
+  Value<bool> notificationPermissionAsked,
+  Value<bool> notificationSortUsed,
 });
 typedef $$AppStateTableUpdateCompanionBuilder = AppStateCompanion Function({
   Value<int> id,
@@ -5295,6 +5421,8 @@ typedef $$AppStateTableUpdateCompanionBuilder = AppStateCompanion Function({
   Value<String> themeMode,
   Value<bool> balanceBlur,
   Value<bool> appLockEnabled,
+  Value<bool> notificationPermissionAsked,
+  Value<bool> notificationSortUsed,
 });
 
 class $$AppStateTableFilterComposer
@@ -5339,6 +5467,16 @@ class $$AppStateTableFilterComposer
 
   ColumnFilters<bool> get appLockEnabled => $composableBuilder(
     column: $table.appLockEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notificationPermissionAsked => $composableBuilder(
+    column: $table.notificationPermissionAsked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notificationSortUsed => $composableBuilder(
+    column: $table.notificationSortUsed,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5386,6 +5524,16 @@ class $$AppStateTableOrderingComposer
     column: $table.appLockEnabled,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get notificationPermissionAsked => $composableBuilder(
+    column: $table.notificationPermissionAsked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get notificationSortUsed => $composableBuilder(
+    column: $table.notificationSortUsed,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppStateTableAnnotationComposer
@@ -5426,6 +5574,16 @@ class $$AppStateTableAnnotationComposer
 
   GeneratedColumn<bool> get appLockEnabled => $composableBuilder(
     column: $table.appLockEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get notificationPermissionAsked => $composableBuilder(
+    column: $table.notificationPermissionAsked,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get notificationSortUsed => $composableBuilder(
+    column: $table.notificationSortUsed,
     builder: (column) => column,
   );
 }
@@ -5469,6 +5627,8 @@ class $$AppStateTableTableManager
                 Value<String> themeMode = const Value.absent(),
                 Value<bool> balanceBlur = const Value.absent(),
                 Value<bool> appLockEnabled = const Value.absent(),
+                Value<bool> notificationPermissionAsked = const Value.absent(),
+                Value<bool> notificationSortUsed = const Value.absent(),
               }) => AppStateCompanion(
                 id: id,
                 onboardingDone: onboardingDone,
@@ -5477,6 +5637,8 @@ class $$AppStateTableTableManager
                 themeMode: themeMode,
                 balanceBlur: balanceBlur,
                 appLockEnabled: appLockEnabled,
+                notificationPermissionAsked: notificationPermissionAsked,
+                notificationSortUsed: notificationSortUsed,
               ),
           createCompanionCallback:
               ({
@@ -5488,6 +5650,8 @@ class $$AppStateTableTableManager
                 Value<String> themeMode = const Value.absent(),
                 Value<bool> balanceBlur = const Value.absent(),
                 Value<bool> appLockEnabled = const Value.absent(),
+                Value<bool> notificationPermissionAsked = const Value.absent(),
+                Value<bool> notificationSortUsed = const Value.absent(),
               }) => AppStateCompanion.insert(
                 id: id,
                 onboardingDone: onboardingDone,
@@ -5496,6 +5660,8 @@ class $$AppStateTableTableManager
                 themeMode: themeMode,
                 balanceBlur: balanceBlur,
                 appLockEnabled: appLockEnabled,
+                notificationPermissionAsked: notificationPermissionAsked,
+                notificationSortUsed: notificationSortUsed,
               ),
           withReferenceMapper: (p0) => p0
               .map(

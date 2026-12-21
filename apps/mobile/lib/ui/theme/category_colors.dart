@@ -80,3 +80,30 @@ abstract final class CategoryColors {
     return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
   }
 }
+
+/// Swatch hex to the colour name TalkBack reads (A11Y-2, CON-4 non-coral).
+const Map<String, String> categoryColorPalette = {
+  '#10B981': 'Green',
+  '#044035': 'Deep green',
+  '#F4B942': 'Gold',
+  '#3B8296': 'Ocean',
+  '#8E6BBF': 'Lavender',
+  '#C9956B': 'Sand',
+  '#0D9488': 'Teal',
+  '#64748B': 'Slate',
+};
+
+/// Generic icon used when creating a category quickly from the sort sheet (§7.5).
+const String defaultCustomCategoryIcon = 'category';
+
+/// Returns the first colour in [categoryColorPalette] not currently used in
+/// [usedHexes], falling back to the first palette swatch.
+String pickUnusedCategoryColor(Iterable<String> usedHexes) {
+  final normalized = usedHexes.map((hex) => hex.trim().toUpperCase()).toSet();
+  for (final hex in categoryColorPalette.keys) {
+    if (!normalized.contains(hex.toUpperCase())) {
+      return hex;
+    }
+  }
+  return categoryColorPalette.keys.first;
+}

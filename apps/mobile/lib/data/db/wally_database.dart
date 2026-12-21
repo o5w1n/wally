@@ -49,7 +49,7 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -62,14 +62,26 @@ class WallyDatabase extends _$WallyDatabase {
         await m.addColumn(appState, appState.appLockEnabled);
       }
       if (from < 3) {
-        // Mascot dropped from V1: rebuilds app_state without mascot_enabled.
-        await m.alterTable(TableMigration(appState));
+        // Mascot dropped from V1: rebuilds app_state without mascot_enabled,
+        // defaulting v6 notification columns that did not exist yet.
+        await m.alterTable(
+          TableMigration(
+            appState,
+            newColumns: [
+              appState.notificationPermissionAsked,
+              appState.notificationSortUsed,
+            ],
+          ),
+        );
       }
       if (from < 4) {
         await _migrateDefaultCategoryColorsToV4();
       }
       if (from < 5) {
         await _renameQueueCategoryToV5();
+      }
+      if (from < 6) {
+        await _addAppStateNotificationColumnsToV6(m);
       }
     },
   );
@@ -108,6 +120,25 @@ class WallyDatabase extends _$WallyDatabase {
     );
   }
 
+  /// Adds v6 notification prompt/shortcut flags to `app_state` if absent
+  /// (older upgrades may already have rebuilt `app_state` via TableMigration).
+  Future<void> _addAppStateNotificationColumnsToV6(Migrator m) async {
+    final table = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'app_state'",
+    ).getSingleOrNull();
+    if (table == null) return;
+
+    final cols = await customSelect('PRAGMA table_info(app_state)').get();
+    final existingNames = cols.map((row) => row.read<String>('name')).toSet();
+
+    if (!existingNames.contains('notification_permission_asked')) {
+      await m.addColumn(appState, appState.notificationPermissionAsked);
+    }
+    if (!existingNames.contains('notification_sort_used')) {
+      await m.addColumn(appState, appState.notificationSortUsed);
+    }
+  }
+
   Future<bool> _hasCategoriesTable() async {
     final table = await customSelect(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'categories'",
@@ -143,6 +174,8 @@ class WallyDatabase extends _$WallyDatabase {
           themeMode: Value('system'),
           balanceBlur: Value(false),
           appLockEnabled: Value(false),
+          notificationPermissionAsked: Value(false),
+          notificationSortUsed: Value(false),
         ),
         mode: InsertMode.insertOrIgnore,
       );

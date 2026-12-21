@@ -54,4 +54,16 @@ class AppStateDao extends DatabaseAccessor<WallyDatabase>
       AppStateCompanion(appLockEnabled: Value(enabled)),
     );
   }
+
+  Future<void> setNotificationPermissionAsked(bool asked) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(notificationPermissionAsked: Value(asked)),
+    );
+  }
+
+  Future<void> setNotificationSortUsed(bool used) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(notificationSortUsed: Value(used)),
+    );
+  }
 }

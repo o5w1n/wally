@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../core/display_name.dart';
 import '../core/logger.dart';
 import '../data/db/default_categories.dart';
 import '../data/db/tables.dart';
 import '../data/db/wally_database.dart';
 import '../domain/body_hash.dart';
+import '../domain/sort_service.dart';
 import 'ingestion_pipeline.dart';
 import 'method_channel_sms_bridge.dart';
 import 'sms_bridge.dart';
@@ -78,10 +80,38 @@ Future<bool> runHeadlessLiveDrain({
               txn.deletedAt == null &&
               txn.type == TransactionType.transferOut &&
               txn.categoryId == DefaultCategoryIds.notSortedYet) {
+            final appState = await db.appStateDao.getState();
+            final suggestedIds = await SortService(db).suggestedCategoryIds(txn);
+            final categories = await db.categoryDao.listActiveCategories();
+            final byId = {
+              for (final cat in categories)
+                if (cat.id != DefaultCategoryIds.notSortedYet &&
+                    (cat.kind == CategoryKind.spend ||
+                        cat.kind == CategoryKind.transfer ||
+                        cat.kind == CategoryKind.cash))
+                  cat.id: cat,
+            };
+            final suggestions = <NotificationCategoryOption>[];
+            final seenIds = <String>{};
+            for (final id in suggestedIds) {
+              if (!seenIds.add(id)) continue;
+              final cat = byId[id];
+              if (cat == null) continue;
+              suggestions.add(
+                NotificationCategoryOption(id: cat.id, name: cat.name),
+              );
+              if (suggestions.length >= 3) break;
+            }
+            final rawName = txn.counterpartyName?.trim();
+            final formattedName = rawName != null && rawName.isNotEmpty
+                ? displayName(rawName)
+                : null;
             await bridge.postToSortNotification(
               txnId: txn.id,
               amountFormatted: Money.formatGhs(txn.amountPesewas),
-              counterpartyName: txn.counterpartyName,
+              counterpartyName: formattedName,
+              hideAmounts: appState.balanceBlur,
+              suggestions: suggestions,
             );
           }
         }

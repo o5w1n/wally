@@ -10,6 +10,7 @@ import '../ui/activity/activity_screen.dart';
 import '../ui/debug/paste_sms_screen.dart';
 import '../ui/onboarding/disclosure_screen.dart';
 import '../ui/onboarding/first_scan_screen.dart';
+import '../ui/onboarding/notification_prompt_screen.dart';
 import '../ui/onboarding/onboarding_budget_screen.dart';
 import '../ui/onboarding/restricted_settings_screen.dart';
 import '../ui/onboarding/splash_screen.dart';
@@ -58,6 +59,11 @@ GoRouter createWallyRouter({
       }
 
       if (appState.smsPermissionState == SmsPermissionState.granted) {
+        if (!appState.notificationPermissionAsked) {
+          return location == '/onboarding/notifications'
+              ? null
+              : '/onboarding/notifications';
+        }
         if (location != '/onboarding/scanning' &&
             location != '/onboarding/budget') {
           return '/onboarding/scanning';
@@ -124,6 +130,10 @@ GoRouter createWallyRouter({
       GoRoute(
         path: '/onboarding/restricted',
         builder: (context, state) => const RestrictedSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding/notifications',
+        builder: (context, state) => const NotificationPromptScreen(),
       ),
       GoRoute(
         path: '/onboarding/scanning',

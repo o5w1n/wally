@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
 import 'package:wally_mobile/data/db/tables.dart';
@@ -5,12 +6,19 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/ingestion_pipeline.dart';
 import 'package:wally_mobile/ingest/live_drain_entrypoint.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
+import 'package:wally_parser/wally_parser.dart';
 
 class _RecordingSmsBridge implements SmsBridge {
   List<PendingSmsRecord> pending = [];
   int ackCalls = 0;
-  final List<({String txnId, String amountFormatted, String? counterpartyName})>
-      notifications = [];
+  final List<
+      ({
+        String txnId,
+        String amountFormatted,
+        String? counterpartyName,
+        bool hideAmounts,
+        List<NotificationCategoryOption> suggestions,
+      })> notifications = [];
 
   @override
   Future<bool> checkPermission() async => true;
@@ -21,6 +29,15 @@ class _RecordingSmsBridge implements SmsBridge {
 
   @override
   Future<bool> openAppSettings() async => true;
+
+  @override
+  Future<bool> checkNotificationPermission() async => true;
+
+  @override
+  Future<bool> requestNotificationPermission() async => true;
+
+  @override
+  Future<bool> openNotificationSettings() async => true;
 
   @override
   Future<int> openInboxCursor({
@@ -54,16 +71,43 @@ class _RecordingSmsBridge implements SmsBridge {
     required String txnId,
     required String amountFormatted,
     String? counterpartyName,
+    bool hideAmounts = false,
+    List<NotificationCategoryOption> suggestions = const [],
   }) async {
     notifications.add((
       txnId: txnId,
       amountFormatted: amountFormatted,
       counterpartyName: counterpartyName,
+      hideAmounts: hideAmounts,
+      suggestions: suggestions,
     ));
   }
 
   @override
+  Future<void> postSortedConfirmationNotification({
+    required String categoryName,
+    required NotificationUndoSnapshot undoSnapshot,
+  }) async {}
+
+  @override
+  Future<void> cancelToSortNotification(String txnId) async {}
+
+  @override
   Future<String?> consumeInitialSortTxnId() async => null;
+
+  @override
+  Future<PendingNotificationAction?> consumePendingNotificationAction() async =>
+      null;
+
+  @override
+  Future<void> completeNotificationAction({
+    required bool success,
+    bool databaseChanged = false,
+    String? txnId,
+  }) async {}
+
+  @override
+  Stream<String?> get externalDatabaseChanges => const Stream.empty();
 
   @override
   Future<void> shareText({required String text, String? subject}) async {}
@@ -150,7 +194,9 @@ void main() {
       expect(bridge.ackCalls, 1);
       expect(bridge.notifications, hasLength(1));
       expect(bridge.notifications.single.amountFormatted, 'GH₵45.00');
-      expect(bridge.notifications.single.counterpartyName, 'KWAME BOATENG');
+      expect(bridge.notifications.single.counterpartyName, 'Kwame Boateng');
+      expect(bridge.notifications.single.hideAmounts, isFalse);
+      expect(bridge.notifications.single.suggestions, isEmpty);
     },
   );
 
@@ -206,6 +252,95 @@ void main() {
       expect(ok, isFalse);
       expect(bridge.ackCalls, 0);
       expect(bridge.notifications, isEmpty);
+    },
+  );
+
+  test(
+    'runHeadlessLiveDrain passes hideAmounts and up to 3 deduped suggestions',
+    () async {
+      await db.appStateDao.setBalanceBlur(true);
+      // Seed prior sorted transactions so suggestedCategoryIds returns 3 categories.
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'seed-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'manual|seed-1',
+          direction: Direction.outflow,
+          amountPesewas: 2000,
+          counterpartyName: const Value('KWAME BOATENG'),
+          occurredAt: 1790000000100,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.smsLive,
+          createdAt: 1790000000100,
+          updatedAt: 1790000000100,
+        ),
+      );
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'seed-2',
+          provider: 'MTN_MOMO',
+          dedupKey: 'manual|seed-2',
+          direction: Direction.outflow,
+          amountPesewas: 1500,
+          occurredAt: 1790000000200,
+          categoryId: DefaultCategoryIds.transportFuel,
+          source: TxnSource.smsLive,
+          createdAt: 1790000000200,
+          updatedAt: 1790000000200,
+        ),
+      );
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'seed-3',
+          provider: 'MTN_MOMO',
+          dedupKey: 'manual|seed-3',
+          direction: Direction.outflow,
+          amountPesewas: 1000,
+          occurredAt: 1790000000300,
+          categoryId: DefaultCategoryIds.diningOut,
+          source: TxnSource.smsLive,
+          createdAt: 1790000000300,
+          updatedAt: 1790000000300,
+        ),
+      );
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'seed-4',
+          provider: 'MTN_MOMO',
+          dedupKey: 'manual|seed-4',
+          direction: Direction.outflow,
+          amountPesewas: 500,
+          occurredAt: 1790000000400,
+          categoryId: DefaultCategoryIds.shopping,
+          source: TxnSource.smsLive,
+          createdAt: 1790000000400,
+          updatedAt: 1790000000400,
+        ),
+      );
+
+      bridge.pending = const [
+        PendingSmsRecord(
+          address: 'MobileMoney',
+          body: transferOutSms,
+          receivedAtUtcMs: 1790000001000,
+        ),
+      ];
+
+      final ok = await runHeadlessLiveDrain(
+        db: db,
+        bridge: bridge,
+        pipeline: IngestionPipeline(db: db),
+      );
+
+      expect(ok, isTrue);
+      expect(bridge.notifications, hasLength(1));
+      final posted = bridge.notifications.single;
+      expect(posted.hideAmounts, isTrue);
+      expect(posted.counterpartyName, 'Kwame Boateng');
+      expect(posted.suggestions, hasLength(3));
+      expect(posted.suggestions.map((s) => s.id).toSet(), hasLength(3));
+      expect(posted.suggestions.first.id, DefaultCategoryIds.foodMarket);
+      expect(posted.suggestions.first.name, 'Food & Market');
     },
   );
 }

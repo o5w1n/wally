@@ -250,6 +250,31 @@ final onboardingSplashCompletedProvider =
       OnboardingSplashNotifier.new,
     );
 
+/// Current OS/channel notification permission status (`null` before first check).
+class NotificationPermissionNotifier extends Notifier<bool?> {
+  @override
+  bool? build() => null;
+
+  Future<bool> refresh() async {
+    final allowed =
+        await ref.read(smsBridgeProvider).checkNotificationPermission();
+    if (ref.mounted) {
+      state = allowed;
+    }
+    return allowed;
+  }
+
+  void setKnown(bool allowed) {
+    state = allowed;
+  }
+}
+
+/// Notification permission state checked at startup, resume, and after prompts.
+final notificationPermissionProvider =
+    NotifierProvider<NotificationPermissionNotifier, bool?>(
+      NotificationPermissionNotifier.new,
+    );
+
 /// Current scan progress and latest scan summary.
 final scanProgressProvider =
     NotifierProvider<ScanProgressNotifier, ScanProgressState>(
