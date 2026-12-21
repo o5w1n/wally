@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../../core/accra_time.dart';
@@ -9,16 +13,19 @@ import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../domain/categoriser.dart';
 import '../../domain/sort_service.dart';
+import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_sheet.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
-/// Opens the To Sort bottom sheet for [txn] (FR-11, VIS-4, CLO-2, REV-1).
+/// Opens the To Sort bottom sheet for [txn] (FR-11, FR-12c, VIS-4, CLO-2, REV-1).
 Future<void> showSortSheet(
   BuildContext context, {
   required Transaction txn,
+  bool openedFromNotification = false,
 }) async {
   final parentMessenger = ScaffoldMessenger.maybeOf(context);
   final sortService = ProviderScope.containerOf(
@@ -33,6 +40,7 @@ Future<void> showSortSheet(
     context: context,
     builder: (sheetContext) => _SortSheetBody(
       txn: txn,
+      openedFromNotification: openedFromNotification,
       onSingleSorted: (token, categoryName) {
         pendingSingleSortToken = token;
         pendingCategoryName = categoryName;
@@ -65,11 +73,13 @@ Future<void> showSortSheet(
 class _SortSheetBody extends ConsumerStatefulWidget {
   const _SortSheetBody({
     required this.txn,
+    required this.openedFromNotification,
     required this.onSingleSorted,
     required this.onComplete,
   });
 
   final Transaction txn;
+  final bool openedFromNotification;
   final void Function(SortUndoToken token, String categoryName) onSingleSorted;
   final void Function({required SortUndoToken token, required String message})
   onComplete;
@@ -84,11 +94,40 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
   Category? _chosenCategory;
   int _matchingPastCount = 0;
   bool _busy = false;
+  bool _sortingLocally = false;
+  bool _autoClosed = false;
+  StreamSubscription<Transaction?>? _txnWatchSub;
 
   @override
   void initState() {
     super.initState();
     _loadSuggestions();
+    if (widget.txn.categoryId == DefaultCategoryIds.notSortedYet) {
+      _txnWatchSub = ref
+          .read(databaseProvider)
+          .transactionDao
+          .watchById(widget.txn.id)
+          .listen((latest) {
+            if (!mounted ||
+                _autoClosed ||
+                _initialToken != null ||
+                _sortingLocally) {
+              return;
+            }
+            if (latest == null ||
+                latest.deletedAt != null ||
+                latest.categoryId != DefaultCategoryIds.notSortedYet) {
+              _autoClosed = true;
+              Navigator.of(context).pop();
+            }
+          });
+    }
+  }
+
+  @override
+  void dispose() {
+    _txnWatchSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadSuggestions() async {
@@ -116,11 +155,18 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _sortingLocally = true;
     });
     try {
       HapticFeedback.lightImpact();
       final service = ref.read(sortServiceProvider);
       final token = await service.sort(widget.txn.id, cat.id);
+      unawaited(
+        ref
+            .read(smsBridgeProvider)
+            .cancelToSortNotification(widget.txn.id)
+            .catchError((_) {}),
+      );
       if (!mounted) return;
 
       if (!_hasCounterparty) {
@@ -136,6 +182,9 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
         _chosenCategory = cat;
         _matchingPastCount = pastCount;
       });
+    } catch (_) {
+      _sortingLocally = false;
+      rethrow;
     } finally {
       if (mounted) {
         setState(() {
@@ -185,12 +234,29 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
     widget.onComplete(token: token, message: 'Sorted as ${cat.name}');
   }
 
+  Future<void> _onTapNewCategory(List<Category> activeCategories) async {
+    if (_busy) return;
+    HapticFeedback.selectionClick();
+    final result = await showWallySheet<_NewCategoryResult>(
+      context: context,
+      builder: (_) =>
+          _QuickNewCategorySheet(activeCategories: activeCategories),
+    );
+    if (!mounted || result == null) return;
+    await _onTapCategory(result.category);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final nowUtc = ref.watch(clockProvider)();
+    final appState = ref.watch(appStateStreamProvider).asData?.value;
+    final showNotificationHint =
+        widget.openedFromNotification &&
+        !(appState?.notificationSortUsed ?? false) &&
+        _chosenCategory == null;
     final categoriesAsync = ref.watch(activeCategoriesStreamProvider);
     final allCategories = categoriesAsync.asData?.value ?? const <Category>[];
 
@@ -239,6 +305,18 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
             ),
             title: 'To sort',
           ),
+          if (showNotificationHint)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Next time, tap a category right in the notification',
+                key: const ValueKey('sort_notification_hint'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: semantic.mutedText,
+                ),
+              ),
+            ),
           Flexible(
             child: SingleChildScrollView(
               child: Column(
@@ -349,7 +427,11 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                         final rest = selectable
                             .where((c) => !guesses.contains(c))
                             .toList();
-                        Widget grid(List<Category> cats, bool isGuess) => Wrap(
+                        Widget grid(
+                          List<Category> cats,
+                          bool isGuess, {
+                          bool includeAddTile = false,
+                        }) => Wrap(
                           spacing: gap,
                           runSpacing: 8,
                           children: [
@@ -366,6 +448,16 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                                       : () => _onTapCategory(cat),
                                 ),
                               ),
+                            if (includeAddTile)
+                              SizedBox(
+                                width: tileWidth,
+                                child: _NewCategoryTile(
+                                  horizontal: columns == 1,
+                                  onTap: _busy
+                                      ? null
+                                      : () => _onTapNewCategory(allCategories),
+                                ),
+                              ),
                           ],
                         );
                         return Column(
@@ -375,7 +467,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                               grid(guesses, true),
                               const SizedBox(height: 8),
                             ],
-                            grid(rest, false),
+                            grid(rest, false, includeAddTile: true),
                           ],
                         );
                       },
@@ -401,8 +493,12 @@ int _sortColumns(
   final style = _SortTile.labelStyle(Theme.of(context));
   final scaler = MediaQuery.textScalerOf(context);
   var widest = 0.0;
-  for (final category in categories) {
-    for (final word in category.name.split(' ')) {
+  final labels = [
+    ...categories.map((c) => c.name),
+    'New category',
+  ];
+  for (final label in labels) {
+    for (final word in label.split(' ')) {
       final painter = TextPainter(
         text: TextSpan(text: word, style: style),
         textDirection: TextDirection.ltr,
@@ -490,4 +586,386 @@ class _SortTile extends StatelessWidget {
 
   static TextStyle? labelStyle(ThemeData theme) => theme.textTheme.bodyMedium
       ?.copyWith(fontWeight: FontWeight.w500, height: 1.25);
+}
+
+class _NewCategoryTile extends StatelessWidget {
+  const _NewCategoryTile({
+    required this.horizontal,
+    required this.onTap,
+  });
+
+  final bool horizontal;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    Widget disc(double size) => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: brand.ink.withValues(alpha: 0.06),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(Icons.add, size: size * 0.46, color: brand.primaryFill),
+    );
+    final labelStyle = _SortTile.labelStyle(
+      theme,
+    )?.copyWith(color: brand.primaryFill);
+
+    return Semantics(
+      button: true,
+      label: 'New category',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        key: const ValueKey('sort_new_category_tile'),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: horizontal
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      disc(44),
+                      const SizedBox(width: 16),
+                      Expanded(child: Text('New category', style: labelStyle)),
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    _SortTile.stackPadding,
+                    12,
+                    _SortTile.stackPadding,
+                    10,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      disc(52),
+                      const SizedBox(height: 8),
+                      Text(
+                        'New category',
+                        textAlign: TextAlign.center,
+                        style: labelStyle,
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+sealed class _NewCategoryResult {
+  const _NewCategoryResult(this.category);
+  final Category category;
+}
+
+class _CreatedCategory extends _NewCategoryResult {
+  const _CreatedCategory(super.category);
+}
+
+class _UseExistingCategory extends _NewCategoryResult {
+  const _UseExistingCategory(super.category);
+}
+
+class _QuickNewCategorySheet extends ConsumerStatefulWidget {
+  const _QuickNewCategorySheet({required this.activeCategories});
+
+  final List<Category> activeCategories;
+
+  @override
+  ConsumerState<_QuickNewCategorySheet> createState() =>
+      _QuickNewCategorySheetState();
+}
+
+class _QuickNewCategorySheetState
+    extends ConsumerState<_QuickNewCategorySheet> {
+  static const int _maxNameLength = 24;
+
+  late final TextEditingController _nameController;
+  late String _colorHex;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController();
+    _colorHex = pickUnusedCategoryColor(
+      widget.activeCategories.map((c) => c.colorHex),
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Category? _findDuplicate(String trimmed) {
+    if (trimmed.isEmpty) return null;
+    final target = trimmed.toLowerCase();
+    for (final cat in widget.activeCategories) {
+      if (cat.name.trim().toLowerCase() == target) {
+        return cat;
+      }
+    }
+    return null;
+  }
+
+  bool _isSortable(Category cat) {
+    return cat.id != DefaultCategoryIds.notSortedYet &&
+        (cat.kind == CategoryKind.spend ||
+            cat.kind == CategoryKind.transfer ||
+            cat.kind == CategoryKind.cash);
+  }
+
+  String _slugify(String name) {
+    final cleaned = name
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return cleaned.isEmpty
+        ? 'custom_${DateTime.now().millisecondsSinceEpoch}'
+        : cleaned;
+  }
+
+  Future<void> _save() async {
+    final name = _nameController.text.trim();
+    if (_saving ||
+        name.isEmpty ||
+        name.length > _maxNameLength ||
+        _findDuplicate(name) != null) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      HapticFeedback.lightImpact();
+      final id = 'cat_${const Uuid().v7()}';
+      final companion = CategoriesCompanion.insert(
+        id: id,
+        name: name,
+        slug: _slugify(name),
+        icon: defaultCustomCategoryIcon,
+        colorHex: _colorHex,
+        kind: CategoryKind.spend,
+        excludeFromTotals: const Value(false),
+        isDefault: const Value(false),
+        sortOrder: const Value(50),
+      );
+      await ref.read(databaseProvider).categoryDao.insertCategory(companion);
+      final created = Category(
+        id: id,
+        name: name,
+        slug: companion.slug.value,
+        icon: defaultCustomCategoryIcon,
+        colorHex: _colorHex,
+        kind: CategoryKind.spend,
+        excludeFromTotals: false,
+        isDefault: false,
+        sortOrder: 50,
+      );
+      if (mounted) {
+        Navigator.of(context).pop(_CreatedCategory(created));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    final semantic = WallyTheme.semanticOf(context);
+    final trimmed = _nameController.text.trim();
+    final duplicate = _findDuplicate(trimmed);
+    final isDuplicate = duplicate != null;
+    final canSave =
+        trimmed.isNotEmpty && trimmed.length <= _maxNameLength && !isDuplicate;
+
+    final previewCategory = Category(
+      id: '_preview',
+      name: trimmed.isEmpty ? 'New category' : trimmed,
+      slug: '_preview',
+      icon: defaultCustomCategoryIcon,
+      colorHex: _colorHex,
+      kind: CategoryKind.spend,
+      excludeFromTotals: false,
+      isDefault: false,
+      sortOrder: 50,
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        key: const ValueKey('sort_new_category_sheet'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WallySheetHeader(
+            leading: WallySheetDismissButton(
+              label: 'Cancel',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: 'New category',
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 12),
+                  Center(
+                    child: CategoryDisc(category: previewCategory, size: 56),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const ValueKey('new_category_name_field'),
+                    controller: _nameController,
+                    autofocus: true,
+                    maxLength: _maxNameLength,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(_maxNameLength),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Category name',
+                      hintText: 'e.g. Salon',
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) {
+                      if (canSave) _save();
+                    },
+                  ),
+                  if (isDuplicate) ...[
+                    const SizedBox(height: 8),
+                    if (_isSortable(duplicate))
+                      TextButton(
+                        key: const ValueKey('new_category_use_existing_button'),
+                        onPressed: () => Navigator.of(
+                          context,
+                        ).pop(_UseExistingCategory(duplicate)),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          foregroundColor: brand.primaryFill,
+                        ),
+                        child: Text('Use ${duplicate.name} instead'),
+                      )
+                    else
+                      Text(
+                        'A category named ${duplicate.name} already exists',
+                        key: const ValueKey('new_category_duplicate_error'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: semantic.negative,
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'Colour',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: semantic.mutedText,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final MapEntry(key: hex, value: colorName)
+                          in categoryColorPalette.entries)
+                        Builder(
+                          builder: (context) {
+                            final selected =
+                                _colorHex.toUpperCase() == hex.toUpperCase();
+                            final fill = CategoryColors.resolveFill(
+                              hex,
+                              theme.brightness,
+                            );
+                            return Semantics(
+                              key: ValueKey('new_category_color_$hex'),
+                              button: true,
+                              inMutuallyExclusiveGroup: true,
+                              selected: selected,
+                              label: '$colorName colour',
+                              excludeSemantics: true,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _colorHex = hex);
+                              },
+                              child: Tooltip(
+                                message: colorName,
+                                child: InkWell(
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _colorHex = hex);
+                                  },
+                                  borderRadius: BorderRadius.circular(24),
+                                  child: Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: fill,
+                                      shape: BoxShape.circle,
+                                      border: selected
+                                          ? Border.all(
+                                              color:
+                                                  theme.colorScheme.onSurface,
+                                              width: 3,
+                                            )
+                                          : null,
+                                    ),
+                                    child: selected
+                                        ? Icon(
+                                            Icons.check,
+                                            color: discGlyphColor(fill),
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  WallyTactilePress(
+                    child: FilledButton(
+                      key: const ValueKey('new_category_save_button'),
+                      onPressed: _saving || !canSave ? null : _save,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: brand.primaryFill,
+                        foregroundColor: brand.onPrimaryFill,
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size.fromHeight(50),
+                      ),
+                      child: const Text('Create & sort'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

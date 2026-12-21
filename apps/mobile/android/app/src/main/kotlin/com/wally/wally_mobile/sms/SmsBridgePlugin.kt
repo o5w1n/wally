@@ -22,6 +22,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicReference
@@ -37,6 +38,8 @@ class SmsBridgePlugin(
     messenger: BinaryMessenger,
     private val activity: Activity? = null,
     private val onLiveDrainComplete: ((Boolean) -> Unit)? = null,
+    pendingNotificationAction: Map<String, Any?>? = null,
+    private val onNotificationActionComplete: ((Boolean, Boolean, String?) -> Unit)? = null,
 ) : MethodChannel.MethodCallHandler {
 
     constructor(activity: Activity, messenger: BinaryMessenger) : this(
@@ -54,10 +57,16 @@ class SmsBridgePlugin(
     @Volatile
     private var disposed = false
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
     private var hadRationaleBeforeRequest = false
+    private var pendingNotificationActionRef =
+        AtomicReference<Map<String, Any?>?>(pendingNotificationAction)
 
     init {
         channel.setMethodCallHandler(this)
+        if (activity != null) {
+            activeUiPlugin = WeakReference(this)
+        }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -84,8 +93,23 @@ class SmsBridgePlugin(
                 CatchUpWorker.schedule(appContext)
                 null
             }
+            "checkNotificationPermission" -> {
+                result.success(ToSortNotifier.areNotificationsAllowed(appContext))
+            }
+            "requestNotificationPermission" -> handleRequestNotificationPermission(result)
+            "openNotificationSettings" -> result.success(launchNotificationSettings())
             "postToSortNotification" -> handlePostToSortNotification(call, result)
+            "postSortedConfirmationNotification" -> handlePostSortedConfirmationNotification(call, result)
+            "cancelToSortNotification" -> handleCancelToSortNotification(call, result)
             "consumeInitialSortTxnId" -> result.success(pendingSortTxnId.getAndSet(null))
+            "consumePendingNotificationAction" -> result.success(pendingNotificationActionRef.getAndSet(null))
+            "completeNotificationAction" -> {
+                val success = call.argument<Boolean>("success") ?: false
+                val dbChanged = call.argument<Boolean>("databaseChanged") ?: false
+                val txnId = call.argument<String>("txnId")?.trim()?.takeIf { it.isNotEmpty() }
+                onNotificationActionComplete?.invoke(success, dbChanged, txnId)
+                result.success(null)
+            }
             "shareText" -> handleShareText(call, result)
             "shareFile" -> handleShareFile(call, result)
             "clearPendingSmsQueue" -> runOnIo(result) {
@@ -109,6 +133,12 @@ class SmsBridgePlugin(
         @Suppress("UNUSED_PARAMETER") permissions: Array<out String>,
         grantResults: IntArray,
     ): Boolean {
+        if (requestCode == REQUEST_CODE_NOTIFICATIONS) {
+            val result = pendingNotificationPermissionResult ?: return true
+            pendingNotificationPermissionResult = null
+            result.success(hasNotificationPermission())
+            return true
+        }
         if (requestCode != REQUEST_CODE_SMS) return false
         val result = pendingPermissionResult ?: return true
         val hadRationaleBefore = hadRationaleBeforeRequest
@@ -147,7 +177,11 @@ class SmsBridgePlugin(
     fun dispose() {
         disposed = true
         pendingPermissionResult = null
+        pendingNotificationPermissionResult = null
         hadRationaleBeforeRequest = false
+        if (activeUiPlugin?.get() === this) {
+            activeUiPlugin = null
+        }
         channel.setMethodCallHandler(null)
         try {
             // Queue close behind any active single-thread IO operation so a cursor opened
@@ -198,15 +232,117 @@ class SmsBridgePlugin(
         }
     }
 
+    private fun handleRequestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success(ToSortNotifier.areNotificationsAllowed(appContext))
+            return
+        }
+        if (hasNotificationPermission()) {
+            result.success(true)
+            return
+        }
+        val act = activity
+        if (act == null) {
+            result.success(false)
+            return
+        }
+        if (pendingNotificationPermissionResult != null) {
+            result.error("PERMISSION_IN_PROGRESS", "A notification permission request is already active.", null)
+            return
+        }
+        pendingNotificationPermissionResult = result
+        ActivityCompat.requestPermissions(
+            act,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_CODE_NOTIFICATIONS,
+        )
+    }
+
+    private fun launchNotificationSettings(): Boolean {
+        val targetContext: Context = activity ?: appContext
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, targetContext.packageName)
+            if (activity == null) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        return try {
+            targetContext.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            launchAppSettings()
+        }
+    }
+
     private fun handlePostToSortNotification(call: MethodCall, result: MethodChannel.Result) {
         val txnId = call.argument<String>("txnId")?.trim()
         val amountFormatted = call.argument<String>("amountFormatted")?.trim()
         val counterpartyName = call.argument<String>("counterpartyName")
+        val hideAmounts = call.argument<Boolean>("hideAmounts") ?: false
+        val rawSuggestions = call.argument<List<*>>("suggestions").orEmpty()
+        val suggestions = rawSuggestions.mapNotNull { entry ->
+            val map = entry as? Map<*, *> ?: return@mapNotNull null
+            val id = (map["id"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            val name = (map["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            ToSortNotifier.CategoryAction(id = id, name = name)
+        }
         if (txnId.isNullOrEmpty() || amountFormatted.isNullOrEmpty()) {
             result.error("INVALID_ARGS", "txnId and amountFormatted are required.", null)
             return
         }
-        ToSortNotifier.notify(appContext, txnId, amountFormatted, counterpartyName)
+        ToSortNotifier.notify(
+            context = appContext,
+            txnId = txnId,
+            amountFormatted = amountFormatted,
+            counterpartyName = counterpartyName,
+            hideAmounts = hideAmounts,
+            suggestions = suggestions,
+        )
+        result.success(null)
+    }
+
+    private fun handlePostSortedConfirmationNotification(
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val categoryName = call.argument<String>("categoryName")?.trim()
+        val txnId = call.argument<String>("txnId")?.trim()
+        val priorCategoryId = call.argument<String>("priorCategoryId")?.trim()
+        val priorUserEdited = call.argument<Boolean>("priorUserEdited") ?: false
+        val priorEditedAt = call.argument<Number>("priorEditedAt")?.toLong()
+        val priorUpdatedAt = call.argument<Number>("priorUpdatedAt")?.toLong()
+        val expectedUpdatedAt = call.argument<Number>("expectedUpdatedAt")?.toLong()
+        if (categoryName.isNullOrEmpty() ||
+            txnId.isNullOrEmpty() ||
+            priorCategoryId.isNullOrEmpty() ||
+            priorUpdatedAt == null ||
+            expectedUpdatedAt == null
+        ) {
+            result.error("INVALID_ARGS", "Invalid confirmation notification arguments.", null)
+            return
+        }
+        ToSortNotifier.notifySortedConfirmation(
+            context = appContext,
+            categoryName = categoryName,
+            undoSnapshot = ToSortNotifier.UndoSnapshot(
+                txnId = txnId,
+                priorCategoryId = priorCategoryId,
+                priorUserEdited = priorUserEdited,
+                priorEditedAt = priorEditedAt,
+                priorUpdatedAt = priorUpdatedAt,
+                expectedUpdatedAt = expectedUpdatedAt,
+            ),
+        )
+        result.success(null)
+    }
+
+    private fun handleCancelToSortNotification(call: MethodCall, result: MethodChannel.Result) {
+        val txnId = call.argument<String>("txnId")?.trim()
+        if (!txnId.isNullOrEmpty()) {
+            ToSortNotifier.cancel(appContext, txnId)
+        }
         result.success(null)
     }
 
@@ -430,11 +566,19 @@ class SmsBridgePlugin(
         ContextCompat.checkSelfPermission(appContext, permission) == PackageManager.PERMISSION_GRANTED
     }
 
+    private fun hasNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
     companion object {
         const val CHANNEL_NAME = "com.wally/sms_bridge"
         private const val REQUEST_CODE_SMS = 4107
+        private const val REQUEST_CODE_NOTIFICATIONS = 4108
         private const val DEFAULT_PAGE_SIZE = 200
         private val pendingSortTxnId = AtomicReference<String?>(null)
+        @Volatile
+        private var activeUiPlugin: WeakReference<SmsBridgePlugin>? = null
         private val SMS_PERMISSIONS = arrayOf(
             Manifest.permission.READ_SMS,
             Manifest.permission.RECEIVE_SMS,
@@ -447,6 +591,13 @@ class SmsBridgePlugin(
             val cleaned = txnId?.trim()
             if (!cleaned.isNullOrEmpty()) {
                 pendingSortTxnId.set(cleaned)
+            }
+        }
+
+        fun notifyExternalDatabaseChange(txnId: String?) {
+            val plugin = activeUiPlugin?.get() ?: return
+            plugin.postMain {
+                plugin.channel.invokeMethod("onExternalDatabaseChange", mapOf("txnId" to txnId))
             }
         }
     }

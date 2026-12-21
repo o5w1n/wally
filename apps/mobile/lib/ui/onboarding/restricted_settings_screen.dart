@@ -58,9 +58,18 @@ class _RestrictedSettingsScreenState
       final granted = await bridge.checkPermission();
       if (!mounted) return;
       if (granted) {
+        final notifAllowed = await ref
+            .read(notificationPermissionProvider.notifier)
+            .refresh();
+        if (!mounted) return;
+        if (notifAllowed) {
+          await appStateDao.setNotificationPermissionAsked(true);
+        }
         await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
         if (!mounted) return;
-        context.go('/onboarding/scanning');
+        context.go(
+          notifAllowed ? '/onboarding/scanning' : '/onboarding/notifications',
+        );
         return;
       }
 
@@ -70,9 +79,18 @@ class _RestrictedSettingsScreenState
       if (!mounted) return;
       switch (outcome) {
         case PermissionRequestOutcome.granted:
+          final notifAllowed = await ref
+              .read(notificationPermissionProvider.notifier)
+              .refresh();
+          if (!mounted) return;
+          if (notifAllowed) {
+            await appStateDao.setNotificationPermissionAsked(true);
+          }
           await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
           if (!mounted) return;
-          context.go('/onboarding/scanning');
+          context.go(
+            notifAllowed ? '/onboarding/scanning' : '/onboarding/notifications',
+          );
         case PermissionRequestOutcome.denied:
           await appStateDao.setSmsPermissionState(SmsPermissionState.denied);
           if (!mounted) return;

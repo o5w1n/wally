@@ -4,6 +4,9 @@ import 'package:wally_mobile/app.dart';
 // Keep liveSmsDrainEntrypoint reachable in AOT release snapshots.
 // ignore: unused_import
 import 'package:wally_mobile/ingest/live_drain_entrypoint.dart';
+// Keep notificationSortEntrypoint reachable in AOT release snapshots.
+// ignore: unused_import
+import 'package:wally_mobile/ingest/notification_sort_entrypoint.dart';
 
 void main() {
   runApp(

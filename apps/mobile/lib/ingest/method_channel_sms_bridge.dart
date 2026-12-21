@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'sms_bridge.dart';
@@ -12,6 +14,10 @@ class MethodChannelSmsBridge implements SmsBridge {
   });
 
   final MethodChannel channel;
+
+  static final StreamController<String?> _externalDbChangesController =
+      StreamController<String?>.broadcast();
+  static final Set<String> _registeredChannels = <String>{};
 
   @override
   Future<bool> checkPermission() async {
@@ -32,6 +38,26 @@ class MethodChannelSmsBridge implements SmsBridge {
   @override
   Future<bool> openAppSettings() async {
     final result = await channel.invokeMethod<bool>('openAppSettings');
+    return result ?? false;
+  }
+
+  @override
+  Future<bool> checkNotificationPermission() async {
+    final result =
+        await channel.invokeMethod<bool>('checkNotificationPermission');
+    return result ?? false;
+  }
+
+  @override
+  Future<bool> requestNotificationPermission() async {
+    final result =
+        await channel.invokeMethod<bool>('requestNotificationPermission');
+    return result ?? false;
+  }
+
+  @override
+  Future<bool> openNotificationSettings() async {
+    final result = await channel.invokeMethod<bool>('openNotificationSettings');
     return result ?? false;
   }
 
@@ -93,6 +119,8 @@ class MethodChannelSmsBridge implements SmsBridge {
     required String txnId,
     required String amountFormatted,
     String? counterpartyName,
+    bool hideAmounts = false,
+    List<NotificationCategoryOption> suggestions = const [],
   }) {
     return channel.invokeMethod<void>(
       'postToSortNotification',
@@ -100,13 +128,111 @@ class MethodChannelSmsBridge implements SmsBridge {
         'txnId': txnId,
         'amountFormatted': amountFormatted,
         'counterpartyName': counterpartyName,
+        'hideAmounts': hideAmounts,
+        'suggestions': [
+          for (final cat in suggestions)
+            <String, Object?>{'id': cat.id, 'name': cat.name},
+        ],
       },
+    );
+  }
+
+  @override
+  Future<void> postSortedConfirmationNotification({
+    required String categoryName,
+    required NotificationUndoSnapshot undoSnapshot,
+  }) {
+    return channel.invokeMethod<void>(
+      'postSortedConfirmationNotification',
+      <String, Object?>{
+        'categoryName': categoryName,
+        'txnId': undoSnapshot.txnId,
+        'priorCategoryId': undoSnapshot.priorCategoryId,
+        'priorUserEdited': undoSnapshot.priorUserEdited,
+        'priorEditedAt': undoSnapshot.priorEditedAt,
+        'priorUpdatedAt': undoSnapshot.priorUpdatedAt,
+        'expectedUpdatedAt': undoSnapshot.expectedUpdatedAt,
+      },
+    );
+  }
+
+  @override
+  Future<void> cancelToSortNotification(String txnId) {
+    return channel.invokeMethod<void>(
+      'cancelToSortNotification',
+      <String, Object?>{'txnId': txnId},
     );
   }
 
   @override
   Future<String?> consumeInitialSortTxnId() {
     return channel.invokeMethod<String>('consumeInitialSortTxnId');
+  }
+
+  @override
+  Future<PendingNotificationAction?> consumePendingNotificationAction() async {
+    final raw = await channel.invokeMethod<Map<Object?, Object?>>(
+      'consumePendingNotificationAction',
+    );
+    if (raw == null) return null;
+    final type = raw['type'] as String?;
+    final txnId = raw['txnId'] as String?;
+    if (txnId == null || txnId.trim().isEmpty) return null;
+    return switch (type) {
+      'sort' => switch (raw['categoryId'] as String?) {
+          final String categoryId when categoryId.trim().isNotEmpty =>
+            NotificationSortAction(
+              txnId: txnId.trim(),
+              categoryId: categoryId.trim(),
+            ),
+          _ => null,
+        },
+      'undo' => switch (raw['priorCategoryId'] as String?) {
+          final String priorCategoryId when priorCategoryId.trim().isNotEmpty =>
+            NotificationUndoAction(
+              snapshot: NotificationUndoSnapshot(
+                txnId: txnId.trim(),
+                priorCategoryId: priorCategoryId.trim(),
+                priorUserEdited: (raw['priorUserEdited'] as bool?) ?? false,
+                priorEditedAt: (raw['priorEditedAt'] as num?)?.toInt(),
+                priorUpdatedAt: (raw['priorUpdatedAt'] as num).toInt(),
+                expectedUpdatedAt: (raw['expectedUpdatedAt'] as num).toInt(),
+              ),
+            ),
+          _ => null,
+        },
+      _ => null,
+    };
+  }
+
+  @override
+  Future<void> completeNotificationAction({
+    required bool success,
+    bool databaseChanged = false,
+    String? txnId,
+  }) {
+    return channel.invokeMethod<void>(
+      'completeNotificationAction',
+      <String, Object?>{
+        'success': success,
+        'databaseChanged': databaseChanged,
+        'txnId': txnId,
+      },
+    );
+  }
+
+  @override
+  Stream<String?> get externalDatabaseChanges {
+    if (_registeredChannels.add(channel.name)) {
+      channel.setMethodCallHandler((call) async {
+        if (call.method == 'onExternalDatabaseChange') {
+          final args = call.arguments as Map<Object?, Object?>?;
+          final txnId = args?['txnId'] as String?;
+          _externalDbChangesController.add(txnId);
+        }
+      });
+    }
+    return _externalDbChangesController.stream;
   }
 
   @override

@@ -14,6 +14,7 @@ import '../shared/wally_card.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_page_header.dart';
 import '../shared/wally_sheet.dart';
+import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
 /// Manage categories: add custom categories, edit, or hide (CUS-4, §7.1).
@@ -200,18 +201,6 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
     'category': 'Shapes',
   };
 
-  /// Swatch hex to the colour name TalkBack reads (A11Y-2, CON-4 non-coral).
-  static const Map<String, String> _colorChoices = {
-    '#10B981': 'Green',
-    '#044035': 'Deep green',
-    '#F4B942': 'Gold',
-    '#3B8296': 'Ocean',
-    '#8E6BBF': 'Lavender',
-    '#C9956B': 'Sand',
-    '#0D9488': 'Teal',
-    '#64748B': 'Slate',
-  };
-
   late final TextEditingController _nameController;
   late String _icon;
   late String _colorHex;
@@ -223,7 +212,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
     super.initState();
     final existing = widget.existing;
     _nameController = TextEditingController(text: existing?.name ?? '');
-    _icon = existing?.icon ?? 'category';
+    _icon = existing?.icon ?? defaultCustomCategoryIcon;
     _colorHex = existing?.colorHex ?? '#10B981';
     _excludeFromTotals = existing?.excludeFromTotals ?? false;
   }
@@ -394,7 +383,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               runSpacing: 10,
               children: [
                 for (final MapEntry(key: hex, value: colorName)
-                    in _colorChoices.entries)
+                    in categoryColorPalette.entries)
                   Semantics(
                     key: ValueKey('category_color_$hex'),
                     button: true,

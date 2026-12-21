@@ -259,6 +259,7 @@ class SettingsScreen extends ConsumerWidget {
 
     final permissionGranted =
         appState?.smsPermissionState == SmsPermissionState.granted;
+    final notificationsAllowed = ref.watch(notificationPermissionProvider);
     final themeMode = appState?.themeMode ?? 'system';
     final budgetPesewas = budgetPlan?.budgetPesewas;
     final startDay = budgetPlan?.cycleStartDay ?? 1;
@@ -338,6 +339,20 @@ class SettingsScreen extends ConsumerWidget {
                     child: const Text('Turn on'),
                   ),
           ),
+          if (notificationsAllowed == false)
+            _SettingsRow(
+              key: const ValueKey('settings_notifications_tile'),
+              icon: Icons.notifications_off_outlined,
+              title: 'Notifications off · Turn on',
+              showChevron: true,
+              onTap: () async {
+                await ref.read(smsBridgeProvider).openNotificationSettings();
+                if (!context.mounted) return;
+                await ref
+                    .read(notificationPermissionProvider.notifier)
+                    .refresh();
+              },
+            ),
           _SettingsRow(
             key: const ValueKey('settings_rescan_tile'),
             icon: Icons.refresh,

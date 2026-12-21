@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
@@ -61,11 +63,20 @@ class _WallyAppShell extends ConsumerStatefulWidget {
 class _WallyAppShellState extends ConsumerState<_WallyAppShell>
     with WidgetsBindingObserver {
   bool _handlingActive = false;
+  StreamSubscription<String?>? _externalDbSub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _externalDbSub = ref
+        .read(smsBridgeProvider)
+        .externalDatabaseChanges
+        .listen((_) {
+      if (!mounted) return;
+      final db = ref.read(databaseProvider);
+      db.markTablesUpdated([db.transactions, db.appState, db.rawMessages]);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _handleAppActive();
     });
@@ -73,6 +84,7 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
 
   @override
   void dispose() {
+    _externalDbSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -89,6 +101,8 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
     _handlingActive = true;
     try {
       final db = ref.read(databaseProvider);
+      final notificationsAllowed =
+          await ref.read(notificationPermissionProvider.notifier).refresh();
       final appState = await db.appStateDao.getState();
       if (!mounted) return;
 
@@ -96,6 +110,9 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
         if (appState.smsPermissionState == SmsPermissionState.restricted) {
           final granted = await ref.read(smsBridgeProvider).checkPermission();
           if (mounted && granted) {
+            if (notificationsAllowed) {
+              await db.appStateDao.setNotificationPermissionAsked(true);
+            }
             await db.appStateDao
                 .setSmsPermissionState(SmsPermissionState.granted);
           }

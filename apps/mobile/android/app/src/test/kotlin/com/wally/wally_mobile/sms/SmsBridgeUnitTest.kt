@@ -289,22 +289,49 @@ class SmsBridgeUnitTest {
     }
 
     @Test
-    fun toSortNotifierFormatsPromptWithAndWithoutCounterparty() {
+    fun toSortNotifierFormatsTextBlurConfirmationAndChannelUpgrade() {
         assertEquals(
-            "What was this GH₵45.00 send to Kwame Boateng for?",
-            ToSortNotifier.buildToSortPrompt("GH₵45.00", "Kwame Boateng"),
+            "GH₵45.00 to Kwame Boateng",
+            ToSortNotifier.buildToSortText("GH₵45.00", "Kwame Boateng", hideAmounts = false),
         )
         assertEquals(
-            "What was this GH₵45.00 send to Ama Mensah for?",
-            ToSortNotifier.buildToSortPrompt("GH₵45.00", "  Ama Mensah  "),
+            "GH₵45.00 to Ama Mensah",
+            ToSortNotifier.buildToSortText("GH₵45.00", "  Ama Mensah  ", hideAmounts = false),
         )
         assertEquals(
-            "What was this GH₵45.00 send for?",
-            ToSortNotifier.buildToSortPrompt("GH₵45.00", null),
+            "GH₵45.00 send",
+            ToSortNotifier.buildToSortText("GH₵45.00", null, hideAmounts = false),
         )
         assertEquals(
-            "What was this GH₵45.00 send for?",
-            ToSortNotifier.buildToSortPrompt("GH₵45.00", "   "),
+            "To Kwame Boateng",
+            ToSortNotifier.buildToSortText("GH₵45.00", "Kwame Boateng", hideAmounts = true),
+        )
+        assertEquals(
+            "A MoMo send",
+            ToSortNotifier.buildToSortText("GH₵45.00", "   ", hideAmounts = true),
+        )
+        assertEquals(
+            "Sorted as Food & Market",
+            ToSortNotifier.buildSortedConfirmationText("  Food & Market "),
+        )
+        assertEquals(
+            android.app.NotificationManager.IMPORTANCE_HIGH,
+            ToSortNotifier.resolveNewChannelImportance(emptyList()),
+        )
+        assertEquals(
+            android.app.NotificationManager.IMPORTANCE_HIGH,
+            ToSortNotifier.resolveNewChannelImportance(
+                listOf(android.app.NotificationManager.IMPORTANCE_DEFAULT),
+            ),
+        )
+        assertEquals(
+            android.app.NotificationManager.IMPORTANCE_NONE,
+            ToSortNotifier.resolveNewChannelImportance(
+                listOf(
+                    android.app.NotificationManager.IMPORTANCE_DEFAULT,
+                    android.app.NotificationManager.IMPORTANCE_NONE,
+                ),
+            ),
         )
     }
 

@@ -149,6 +149,10 @@ class AppState extends Table {
       boolean().withDefault(const Constant(false))();
   BoolColumn get appLockEnabled =>
       boolean().withDefault(const Constant(false))();
+  BoolColumn get notificationPermissionAsked =>
+      boolean().withDefault(const Constant(false))();
+  BoolColumn get notificationSortUsed =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};

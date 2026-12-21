@@ -43,7 +43,7 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
           .transactionDao
           .findById(txnId);
       if (!mounted || txn == null || txn.deletedAt != null) return;
-      await showSortSheet(context, txn: txn);
+      await showSortSheet(context, txn: txn, openedFromNotification: true);
     } finally {
       _openingSortSheet = false;
     }

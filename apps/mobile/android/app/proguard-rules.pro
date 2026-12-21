@@ -9,4 +9,6 @@
 }
 -keep class com.wally.wally_mobile.sms.CatchUpWorker { *; }
 -keep class com.wally.wally_mobile.sms.LiveDrainWorker { *; }
+-keep class com.wally.wally_mobile.sms.NotificationSortWorker { *; }
+-keep class com.wally.wally_mobile.sms.ToSortActionReceiver { *; }
 -keep class com.wally.wally_mobile.sms.ToSortNotifier { *; }
