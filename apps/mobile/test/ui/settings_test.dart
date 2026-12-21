@@ -11,6 +11,8 @@ import 'package:wally_mobile/ui/theme/wally_theme.dart';
 
 class _FakeSmsBridge implements SmsBridge {
   int openInboxCalls = 0;
+  bool notificationsAllowed = true;
+  int openNotificationSettingsCalls = 0;
 
   @override
   Future<bool> checkPermission() async => true;
@@ -48,11 +50,48 @@ class _FakeSmsBridge implements SmsBridge {
   Future<void> scheduleDailyCatchUp() async {}
 
   @override
+  Future<bool> checkNotificationPermission() async => notificationsAllowed;
+
+  @override
+  Future<bool> requestNotificationPermission() async => notificationsAllowed;
+
+  @override
+  Future<bool> openNotificationSettings() async {
+    openNotificationSettingsCalls += 1;
+    return true;
+  }
+
+  @override
   Future<void> postToSortNotification({
     required String txnId,
     required String amountFormatted,
     String? counterpartyName,
+    bool hideAmounts = false,
+    List<NotificationCategoryOption> suggestions = const [],
   }) async {}
+
+  @override
+  Future<void> postSortedConfirmationNotification({
+    required String categoryName,
+    required NotificationUndoSnapshot undoSnapshot,
+  }) async {}
+
+  @override
+  Future<void> cancelToSortNotification(String txnId) async {}
+
+  @override
+  Future<PendingNotificationAction?> consumePendingNotificationAction() async =>
+      null;
+
+  @override
+  Future<void> completeNotificationAction({
+    required bool success,
+    bool databaseChanged = false,
+    String? txnId,
+  }) async {}
+
+  @override
+  Stream<String?> get externalDatabaseChanges => const Stream.empty();
 
   @override
   Future<String?> consumeInitialSortTxnId() async => null;
@@ -277,6 +316,42 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Settings shows Notifications off · Turn on when notifications are disabled and opens OS settings',
+    (tester) async {
+      bridge.notificationsAllowed = false;
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_settings')));
+      await tester.pumpAndSettle();
+
+      final row = find.byKey(const ValueKey('settings_notifications_tile'));
+      await tester.scrollUntilVisible(row, 200);
+      expect(row, findsOneWidget);
+      expect(find.text('Notifications off · Turn on'), findsOneWidget);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(bridge.openNotificationSettingsCalls, 1);
+    },
+  );
+
+  testWidgets(
+    'Settings hides Notifications off row when notifications are allowed',
+    (tester) async {
+      bridge.notificationsAllowed = true;
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(const ValueKey('nav_settings')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('settings_notifications_tile')),
+        findsNothing,
+      );
     },
   );
 }

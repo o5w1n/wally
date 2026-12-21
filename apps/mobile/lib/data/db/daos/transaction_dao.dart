@@ -30,6 +30,11 @@ class TransactionDao extends DatabaseAccessor<WallyDatabase>
         .getSingleOrNull();
   }
 
+  Stream<Transaction?> watchById(String id) {
+    return (select(transactions)..where((t) => t.id.equals(id)))
+        .watchSingleOrNull();
+  }
+
   Future<Transaction?> findByDedupKey(String dedupKey) {
     return (select(transactions)..where((t) => t.dedupKey.equals(dedupKey)))
         .getSingleOrNull();

@@ -513,6 +513,8 @@ void main() {
           expect(state.themeMode, 'dark');
           expect(state.balanceBlur, isTrue);
           expect(state.appLockEnabled, from >= 2);
+          expect(state.notificationPermissionAsked, isFalse);
+          expect(state.notificationSortUsed, isFalse);
 
           final columns = await upgraded
               .customSelect('PRAGMA table_info(app_state)')
@@ -672,6 +674,52 @@ void main() {
         (await upgraded.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
         upgraded.schemaVersion,
+      );
+    });
+
+    test('v5 -> v6 adds notification flags defaulting to false and preserves existing app_state', () async {
+      final upgraded = WallyDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute('''
+              CREATE TABLE app_state (
+                id INTEGER NOT NULL,
+                onboarding_done INTEGER NOT NULL DEFAULT 0
+                  CHECK (onboarding_done IN (0, 1)),
+                sms_permission_state TEXT NOT NULL DEFAULT 'notAsked',
+                last_inbox_scan_at INTEGER NULL,
+                theme_mode TEXT NOT NULL DEFAULT 'system',
+                balance_blur INTEGER NOT NULL DEFAULT 0
+                  CHECK (balance_blur IN (0, 1)),
+                app_lock_enabled INTEGER NOT NULL DEFAULT 0
+                  CHECK (app_lock_enabled IN (0, 1)),
+                PRIMARY KEY (id)
+              )
+            ''');
+            raw.execute(
+              "INSERT INTO app_state (id, onboarding_done, sms_permission_state, "
+              "last_inbox_scan_at, theme_mode, balance_blur, app_lock_enabled) "
+              "VALUES (1, 1, 'granted', 1700000099000, 'dark', 1, 1)",
+            );
+            raw.userVersion = 5;
+          },
+        ),
+      );
+      addTearDown(upgraded.close);
+
+      final state = await upgraded.appStateDao.getState();
+      expect(state.onboardingDone, isTrue);
+      expect(state.smsPermissionState, SmsPermissionState.granted);
+      expect(state.lastInboxScanAt, 1700000099000);
+      expect(state.themeMode, 'dark');
+      expect(state.balanceBlur, isTrue);
+      expect(state.appLockEnabled, isTrue);
+      expect(state.notificationPermissionAsked, isFalse);
+      expect(state.notificationSortUsed, isFalse);
+      expect(
+        (await upgraded.customSelect('PRAGMA user_version').getSingle())
+            .read<int>('user_version'),
+        6,
       );
     });
   });

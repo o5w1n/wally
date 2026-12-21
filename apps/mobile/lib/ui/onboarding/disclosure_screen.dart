@@ -31,9 +31,18 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
       final appStateDao = ref.read(databaseProvider).appStateDao;
       switch (outcome) {
         case PermissionRequestOutcome.granted:
+          final notifAllowed = await ref
+              .read(notificationPermissionProvider.notifier)
+              .refresh();
+          if (!mounted) return;
+          if (notifAllowed) {
+            await appStateDao.setNotificationPermissionAsked(true);
+          }
           await appStateDao.setSmsPermissionState(SmsPermissionState.granted);
           if (!mounted) return;
-          context.go('/onboarding/scanning');
+          context.go(
+            notifAllowed ? '/onboarding/scanning' : '/onboarding/notifications',
+          );
         case PermissionRequestOutcome.restricted:
           await appStateDao.setSmsPermissionState(
             SmsPermissionState.restricted,

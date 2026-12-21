@@ -29,6 +29,10 @@ class _FakeSmsBridge implements SmsBridge {
   int checkPermissionCalls = 0;
   int openAppSettingsCalls = 0;
   int scheduleDailyCatchUpCalls = 0;
+  bool notificationPermissionGranted = true;
+  bool nextNotificationPermissionResult = true;
+  int checkNotificationPermissionCalls = 0;
+  int requestNotificationPermissionCalls = 0;
 
   int _cursorOffset = 0;
   int _pageCalls = 0;
@@ -109,11 +113,52 @@ class _FakeSmsBridge implements SmsBridge {
   }
 
   @override
+  Future<bool> checkNotificationPermission() async {
+    checkNotificationPermissionCalls += 1;
+    return notificationPermissionGranted;
+  }
+
+  @override
+  Future<bool> requestNotificationPermission() async {
+    requestNotificationPermissionCalls += 1;
+    notificationPermissionGranted = nextNotificationPermissionResult;
+    return notificationPermissionGranted;
+  }
+
+  @override
+  Future<bool> openNotificationSettings() async => true;
+
+  @override
   Future<void> postToSortNotification({
     required String txnId,
     required String amountFormatted,
     String? counterpartyName,
+    bool hideAmounts = false,
+    List<NotificationCategoryOption> suggestions = const [],
   }) async {}
+
+  @override
+  Future<void> postSortedConfirmationNotification({
+    required String categoryName,
+    required NotificationUndoSnapshot undoSnapshot,
+  }) async {}
+
+  @override
+  Future<void> cancelToSortNotification(String txnId) async {}
+
+  @override
+  Future<PendingNotificationAction?> consumePendingNotificationAction() async =>
+      null;
+
+  @override
+  Future<void> completeNotificationAction({
+    required bool success,
+    bool databaseChanged = false,
+    String? txnId,
+  }) async {}
+
+  @override
+  Stream<String?> get externalDatabaseChanges => const Stream.empty();
 
   @override
   Future<String?> consumeInitialSortTxnId() async => null;
@@ -830,6 +875,87 @@ void main() {
               ),
             );
         expect(payoffRegion.value.statusBarIconBrightness, Brightness.light);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'asks notification permission once after SMS grant when off and never re-asks on Not now',
+      (tester) async {
+        bridge.nextRequestOutcome = PermissionRequestOutcome.granted;
+        bridge.notificationPermissionGranted = false;
+        bridge.nextNotificationPermissionResult = false;
+        bridge.inboxRecords = const [
+          InboxSmsRecord(
+            smsId: 1,
+            address: 'MobileMoney',
+            body: sampleSms1,
+            dateUtcMs: 1790000000000,
+          ),
+        ];
+
+        await openDisclosure(tester);
+        await tester.tap(find.text('Allow Wally to read MoMo messages'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('onboarding_notifications_screen')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Get a nudge when a send needs sorting'),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey('onboarding_notifications_allow_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(bridge.requestNotificationPermissionCalls, 1);
+        final state = await db.appStateDao.getState();
+        expect(state.notificationPermissionAsked, isTrue);
+        expect(find.text('1 transaction found'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'notification prompt Not now skips runtime request and fits 2.0x text scale on 360dp',
+      (tester) async {
+        tester.view.physicalSize = const Size(360 * 2, 640 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          tester.platformDispatcher.clearTextScaleFactorTestValue();
+        });
+
+        await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+        bridge.notificationPermissionGranted = false;
+
+        await pumpWallyApp(tester);
+        expect(
+          find.byKey(const ValueKey('onboarding_notifications_screen')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(
+          find.byKey(const ValueKey('onboarding_notifications_skip_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(bridge.requestNotificationPermissionCalls, 0);
+        expect(
+          (await db.appStateDao.getState()).notificationPermissionAsked,
+          isTrue,
+        );
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();

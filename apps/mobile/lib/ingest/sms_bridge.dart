@@ -33,6 +33,71 @@ class PendingSmsRecord {
   });
 }
 
+/// Category action button passed with a heads-up `To sort` notification (§6.3.1).
+class NotificationCategoryOption {
+  final String id;
+  final String name;
+
+  const NotificationCategoryOption({
+    required this.id,
+    required this.name,
+  });
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is NotificationCategoryOption &&
+            other.id == id &&
+            other.name == name;
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name);
+}
+
+/// Prior transaction snapshot carried in a notification Undo button so Undo
+/// works after the headless engine that performed the sort has exited (§6.3.1).
+class NotificationUndoSnapshot {
+  final String txnId;
+  final String priorCategoryId;
+  final bool priorUserEdited;
+  final int? priorEditedAt;
+  final int priorUpdatedAt;
+  final int expectedUpdatedAt;
+
+  const NotificationUndoSnapshot({
+    required this.txnId,
+    required this.priorCategoryId,
+    required this.priorUserEdited,
+    required this.priorEditedAt,
+    required this.priorUpdatedAt,
+    required this.expectedUpdatedAt,
+  });
+}
+
+/// Pending headless action dispatched from a `To sort` notification button (§6.3.1).
+sealed class PendingNotificationAction {
+  const PendingNotificationAction();
+}
+
+/// Sort one unruled send into [categoryId] without creating a rule.
+class NotificationSortAction extends PendingNotificationAction {
+  final String txnId;
+  final String categoryId;
+
+  const NotificationSortAction({
+    required this.txnId,
+    required this.categoryId,
+  });
+}
+
+/// Undo a prior notification sort using the carried [snapshot].
+class NotificationUndoAction extends PendingNotificationAction {
+  final NotificationUndoSnapshot snapshot;
+
+  const NotificationUndoAction({required this.snapshot});
+}
+
 /// Platform boundary for Android SMS permissions, paged inbox access, and live queue draining.
 abstract interface class SmsBridge {
   Future<bool> checkPermission();
@@ -40,6 +105,15 @@ abstract interface class SmsBridge {
   Future<PermissionRequestOutcome> requestPermission();
 
   Future<bool> openAppSettings();
+
+  /// Returns whether notifications for Wally are currently allowed at OS + channel level.
+  Future<bool> checkNotificationPermission();
+
+  /// Requests Android 13+ `POST_NOTIFICATIONS` permission once. Returns `true` if allowed.
+  Future<bool> requestNotificationPermission();
+
+  /// Opens Android's notification settings screen for Wally.
+  Future<bool> openNotificationSettings();
 
   Future<int> openInboxCursor({
     required List<String> senders,
@@ -58,15 +132,40 @@ abstract interface class SmsBridge {
 
   Future<void> scheduleDailyCatchUp();
 
-  /// Posts a local notification prompting the user to sort a new send.
+  /// Posts a heads-up notification prompting the user to sort a new send.
   Future<void> postToSortNotification({
     required String txnId,
     required String amountFormatted,
     String? counterpartyName,
+    bool hideAmounts = false,
+    List<NotificationCategoryOption> suggestions = const [],
   });
+
+  /// Replaces a send's notification with `"Sorted as <categoryName>"` and a 10 s Undo button.
+  Future<void> postSortedConfirmationNotification({
+    required String categoryName,
+    required NotificationUndoSnapshot undoSnapshot,
+  });
+
+  /// Cancels any active `To sort` notification for [txnId].
+  Future<void> cancelToSortNotification(String txnId);
 
   /// Returns and clears any transaction ID from a tapped To Sort notification.
   Future<String?> consumeInitialSortTxnId();
+
+  /// Returns and clears the notification button action queued for a headless worker.
+  Future<PendingNotificationAction?> consumePendingNotificationAction();
+
+  /// Signals completion of the headless notification-sort entrypoint to Kotlin.
+  Future<void> completeNotificationAction({
+    required bool success,
+    bool databaseChanged = false,
+    String? txnId,
+  });
+
+  /// Emits transaction IDs (or `null` for general updates) when a background worker
+  /// writes to the SQLite database while the app is open.
+  Stream<String?> get externalDatabaseChanges;
 
   /// Opens the Android system share sheet with [text].
   Future<void> shareText({required String text, String? subject});
