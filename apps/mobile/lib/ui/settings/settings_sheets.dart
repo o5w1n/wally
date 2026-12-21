@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../providers/app_providers.dart';
+import '../shared/wally_sheet.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens the Theme mode picker sheet (`System`, `Light`, `Dark`).
@@ -11,12 +12,8 @@ Future<void> showThemePickerSheet(
   WidgetRef ref,
   String currentMode,
 ) {
-  return showModalBottomSheet<void>(
-    useRootNavigator: true,
+  return showWallySheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       final brand = WallyTheme.brandOf(sheetContext);
@@ -137,12 +134,8 @@ Future<void> showExportLedgerSheet(
   BuildContext parentContext, {
   required Future<void> Function(String format) onExport,
 }) {
-  return showModalBottomSheet<void>(
-    useRootNavigator: true,
+  return showWallySheet<void>(
     context: parentContext,
-    isScrollControlled: true,
-    useSafeArea: true,
-    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(parentContext),
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       final brand = WallyTheme.brandOf(sheetContext);

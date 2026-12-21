@@ -31,7 +31,7 @@ final activeRulesStreamProvider = StreamProvider<List<CategoryRule>>((ref) {
   return ref.watch(databaseProvider).categoryDao.watchActiveRules();
 });
 
-/// Count of non-deleted transactions currently in `Not Sorted Yet`.
+/// Count of non-deleted transactions currently in the `To sort` category.
 final toSortCountProvider = StreamProvider<int>((ref) {
   return ref.watch(databaseProvider).transactionDao.watchCountInNotSortedYet();
 });

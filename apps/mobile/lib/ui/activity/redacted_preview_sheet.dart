@@ -6,19 +6,19 @@ import '../../core/accra_time.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/wally_sheet.dart';
 import '../theme/wally_theme.dart';
 
-/// Opens the redacted-preview and share/dismiss bottom sheet for an unrecognised SMS (FR-09, CLO-2).
+/// Opens an unrecognised SMS: the full message as received, why it isn't in
+/// the ledger, and two actions. Sharing goes through a redacted preview step
+/// first, so masked spans are visible before the share sheet opens (§6.4,
+/// FR-09, CLO-2).
 Future<void> showRedactedPreviewSheet(
   BuildContext context, {
   required RawMessage raw,
 }) {
-  return showModalBottomSheet<void>(
-    useRootNavigator: true,
+  return showWallySheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (sheetContext) =>
         _RedactedPreviewSheetBody(raw: raw, parentContext: context),
   );
@@ -41,6 +41,8 @@ class _RedactedPreviewSheetBody extends ConsumerStatefulWidget {
 class _RedactedPreviewSheetBodyState
     extends ConsumerState<_RedactedPreviewSheetBody> {
   bool _busy = false;
+  bool _previewing = false;
+  bool _revealed = false;
 
   List<InlineSpan> _buildHighlightedSpans(
     BuildContext context,
@@ -84,6 +86,7 @@ class _RedactedPreviewSheetBodyState
       await ref
           .read(smsBridgeProvider)
           .shareText(text: redactedText, subject: 'Wally redacted MoMo sample');
+      if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -110,113 +113,219 @@ class _RedactedPreviewSheetBodyState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final brand = WallyTheme.brandOf(context);
-    final semantic = WallyTheme.semanticOf(context);
-    final redacted = AlertRedactor().redactWithRanges(widget.raw.body);
-
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 16,
+        top: 8,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Cancel'),
-                ),
-                const Spacer(),
-                Text(
-                  'Unrecognised message',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                const SizedBox(width: 64),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'From ${widget.raw.sender} · ${AccraTime.formatDateTime(widget.raw.receivedAt)}',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: semantic.mutedText,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: brand.subtleTrack),
-              ),
-              child: Text.rich(
-                TextSpan(
-                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
-                  children: _buildHighlightedSpans(context, redacted),
-                ),
-                key: const ValueKey('redacted_preview_text'),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                key: const ValueKey('redacted_legend_badge'),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: semantic.warningContainer,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  'Hidden before sharing',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.onWarningContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Highlighted parts have been hidden. Only what you share leaves this phone.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: semantic.mutedText,
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              key: const ValueKey('share_redacted_button'),
-              onPressed: _busy ? null : () => _onShare(redacted.text),
-              style: FilledButton.styleFrom(
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(48),
-              ),
-              icon: const Icon(Icons.share_outlined),
-              label: const Text('Share redacted sample'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              key: const ValueKey('dismiss_unrecognised_button'),
-              onPressed: _busy ? null : _onDismiss,
-              style: OutlinedButton.styleFrom(
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: const Text('Dismiss message'),
-            ),
-          ],
+          children: _previewing ? _previewStep(context) : _messageStep(context),
         ),
       ),
     );
+  }
+
+  Widget _header(
+    BuildContext context, {
+    required String title,
+    required Widget leading,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        leading,
+        const SizedBox(width: 4),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _messageBox(BuildContext context, Widget child) {
+    final brand = WallyTheme.brandOf(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: brand.page,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: child,
+    );
+  }
+
+  List<Widget> _messageStep(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    final semantic = WallyTheme.semanticOf(context);
+    final nowUtc = ref.watch(clockProvider)();
+    final blur =
+        ref.watch(appStateStreamProvider).asData?.value.balanceBlur ?? false;
+    final hidden = blur && !_revealed;
+    final bodyStyle = theme.textTheme.bodyLarge?.copyWith(height: 1.45);
+
+    return [
+      _header(
+        context,
+        title: "Wally couldn't read this",
+        leading: IconButton(
+          tooltip: 'Close',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.close),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        "This wording is new to Wally, so it isn't in your totals",
+        style: theme.textTheme.bodyMedium?.copyWith(color: semantic.mutedText),
+      ),
+      const SizedBox(height: 16),
+      Text(
+        '${widget.raw.sender} · ${AccraTime.formatRelativeDateTime(widget.raw.receivedAt, nowUtc: nowUtc)}',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: semantic.mutedText,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      const SizedBox(height: 8),
+      _messageBox(
+        context,
+        hidden
+            // Hide amounts is on: the message holds amounts, so it stays
+            // covered until the user asks for it.
+            ? Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Message hidden',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: semantic.mutedText,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('unrecognised_reveal_button'),
+                    onPressed: () => setState(() => _revealed = true),
+                    style: TextButton.styleFrom(
+                      foregroundColor: brand.primaryFill,
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: const Text('Show'),
+                  ),
+                ],
+              )
+            : Text(
+                widget.raw.body,
+                key: const ValueKey('unrecognised_full_text'),
+                style: bodyStyle,
+              ),
+      ),
+      const SizedBox(height: 24),
+      FilledButton.icon(
+        key: const ValueKey('share_redacted_start_button'),
+        onPressed: _busy ? null : () => setState(() => _previewing = true),
+        style: FilledButton.styleFrom(
+          backgroundColor: brand.primaryFill,
+          foregroundColor: brand.onPrimaryFill,
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(48),
+        ),
+        icon: const Icon(Icons.ios_share, size: 20),
+        label: const Text('Share a redacted sample'),
+      ),
+      const SizedBox(height: 4),
+      TextButton(
+        key: const ValueKey('dismiss_unrecognised_button'),
+        onPressed: _busy ? null : _onDismiss,
+        style: TextButton.styleFrom(
+          foregroundColor: semantic.mutedText,
+          minimumSize: const Size.fromHeight(48),
+        ),
+        child: const Text('Dismiss'),
+      ),
+    ];
+  }
+
+  List<Widget> _previewStep(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    final semantic = WallyTheme.semanticOf(context);
+    final redacted = AlertRedactor().redactWithRanges(widget.raw.body);
+
+    return [
+      _header(
+        context,
+        title: 'Redacted sample',
+        leading: IconButton(
+          key: const ValueKey('redacted_back_button'),
+          tooltip: 'Back',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: () => setState(() => _previewing = false),
+          icon: const Icon(Icons.arrow_back),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        'Only what you share leaves this phone',
+        style: theme.textTheme.bodyMedium?.copyWith(color: semantic.mutedText),
+      ),
+      const SizedBox(height: 16),
+      _messageBox(
+        context,
+        Text.rich(
+          TextSpan(
+            style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
+            children: _buildHighlightedSpans(context, redacted),
+          ),
+          key: const ValueKey('redacted_preview_text'),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          key: const ValueKey('redacted_legend_badge'),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: semantic.warningContainer,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            'Hidden before sharing',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: semantic.onWarningContainer,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 24),
+      FilledButton.icon(
+        key: const ValueKey('share_redacted_button'),
+        onPressed: _busy ? null : () => _onShare(redacted.text),
+        style: FilledButton.styleFrom(
+          backgroundColor: brand.primaryFill,
+          foregroundColor: brand.onPrimaryFill,
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(48),
+        ),
+        icon: const Icon(Icons.ios_share, size: 20),
+        label: const Text('Share'),
+      ),
+    ];
   }
 }

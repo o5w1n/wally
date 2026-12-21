@@ -320,18 +320,22 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
                                   return Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(
-                                        moneyText,
-                                        textAlign: TextAlign.center,
-                                        style: theme.textTheme.headlineSmall
-                                            ?.copyWith(
-                                              fontSize: 24,
-                                              fontWeight: FontWeight.w700,
-                                              color: colors.onSurface,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
+                                      // A long total shrinks rather than breaking mid-number.
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          moneyText,
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.headlineSmall
+                                              ?.copyWith(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.w600,
+                                                color: colors.onSurface,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                        ),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
@@ -360,18 +364,22 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
                                         color: selectedCenterColor,
                                       ),
                                       const SizedBox(height: 2),
-                                      Text(
-                                        moneyText,
-                                        textAlign: TextAlign.center,
-                                        style: theme.textTheme.titleLarge
-                                            ?.copyWith(
-                                              fontSize: 22,
-                                              fontWeight: FontWeight.w700,
-                                              color: selectedCenterColor,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
+                                      // A long total shrinks rather than breaking mid-number.
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          moneyText,
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.titleLarge
+                                              ?.copyWith(
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.w600,
+                                                color: selectedCenterColor,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                        ),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(

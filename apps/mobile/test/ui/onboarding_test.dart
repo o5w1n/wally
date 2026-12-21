@@ -197,7 +197,7 @@ void main() {
 
   group('Onboarding splash, carousel & permission flows', () {
     testWidgets(
-      'first launch plays 3.2s splash from paper, hands off to welcome, and tap skips',
+      'first launch plays 3.2s splash from paper, hands off to one welcome step, and tap skips',
       (tester) async {
         await pumpWallyApp(tester, settle: false);
 
@@ -220,22 +220,10 @@ void main() {
           find.byKey(const ValueKey('onboarding_welcome_screen')),
           findsOneWidget,
         );
-        expect(find.text('Your MoMo, sorted.'), findsOneWidget);
+        expect(find.text('Your MoMo,\nsorted'), findsOneWidget);
+        expect(find.byType(PageView), findsNothing);
 
-        // Swipe across all 4 welcome slides and verify non-breaking hyphens on Slide 03
-        await tester.drag(find.byType(PageView), const Offset(-400, 0));
-        await tester.pumpAndSettle();
-        expect(find.text('Automatic from every alert'), findsOneWidget);
-
-        await tester.drag(find.byType(PageView), const Offset(-400, 0));
-        await tester.pumpAndSettle();
-        expect(find.text('Know your Safe\u2011to\u2011Spend'), findsOneWidget);
-
-        await tester.drag(find.byType(PageView), const Offset(-400, 0));
-        await tester.pumpAndSettle();
-        expect(find.text('Private and offline'), findsOneWidget);
-
-        // Get started from Slide 04 leads to Disclosure
+        // Get started leads to Disclosure
         await tester.tap(
           find.byKey(const ValueKey('welcome_get_started_button')).first,
         );
@@ -283,7 +271,7 @@ void main() {
 
         expect(find.textContaining('MobileMoney'), findsOneWidget);
         expect(
-          find.textContaining('never reads personal messages'),
+          find.textContaining('Never reads personal messages'),
           findsOneWidget,
         );
         expect(find.textContaining('OTP'), findsOneWidget);
@@ -385,10 +373,7 @@ void main() {
 
         state = await db.appStateDao.getState();
         expect(state.smsPermissionState, SmsPermissionState.granted);
-        expect(
-          find.text('Found 1 transactions and 0 unrecognised messages'),
-          findsOneWidget,
-        );
+        expect(find.text('1 transaction found'), findsOneWidget);
         expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -463,7 +448,7 @@ void main() {
         );
         expect(find.text('All done'), findsOneWidget);
         expect(
-          find.text('Found 2 transactions and 1 unrecognised messages'),
+          find.text('2 transactions found · 1 unrecognised'),
           findsOneWidget,
         );
 
@@ -552,12 +537,16 @@ void main() {
         });
 
         await pumpWallyApp(tester);
-        expect(find.text('Your MoMo, sorted.'), findsOneWidget);
+        expect(find.text('Your MoMo,\nsorted'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        await tester.tap(
-          find.byKey(const ValueKey('welcome_get_started_button')),
+        // At 2x text the welcome scrolls; the action sits below the wall.
+        final getStarted = find.byKey(
+          const ValueKey('welcome_get_started_button'),
         );
+        await tester.ensureVisible(getStarted);
+        await tester.pumpAndSettle();
+        await tester.tap(getStarted);
         await tester.pumpAndSettle();
 
         expect(find.text('Allow Wally to read MoMo messages'), findsOneWidget);
@@ -600,10 +589,7 @@ void main() {
         expect(bridge.requestPermissionCalls, 2);
         final state = await db.appStateDao.getState();
         expect(state.smsPermissionState, SmsPermissionState.granted);
-        expect(
-          find.text('Found 1 transactions and 0 unrecognised messages'),
-          findsOneWidget,
-        );
+        expect(find.text('1 transaction found'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
@@ -702,10 +688,7 @@ void main() {
         );
         expect(find.text('MoMo outflow last month'), findsOneWidget);
         expect(find.text('GH₵40'), findsOneWidget);
-        expect(
-          find.text('Found 1 transactions and 0 unrecognised messages'),
-          findsOneWidget,
-        );
+        expect(find.text('1 transaction found'), findsOneWidget);
 
         await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
         await tester.pumpAndSettle();
@@ -781,30 +764,28 @@ void main() {
     );
 
     testWidgets(
-      'welcome carousel switches status bar icons to light on deep green Slide 04',
+      'welcome keeps dark status icons, hides the card wall from TalkBack, and survives a drag',
       (tester) async {
         await pumpWallyApp(tester);
 
-        Brightness statusIconBrightness() {
-          final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
-            find.ancestor(
-              of: find.byKey(const ValueKey('onboarding_welcome_screen')),
-              matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
-            ),
-          );
-          return region.value.statusBarIconBrightness!;
-        }
+        final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('onboarding_welcome_screen')),
+            matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+          ),
+        );
+        expect(region.value.statusBarIconBrightness, Brightness.dark);
 
-        expect(statusIconBrightness(), Brightness.dark);
-        await tester.drag(find.byType(PageView), const Offset(-400, 0));
+        final semantics = tester.ensureSemantics();
+        expect(find.bySemanticsLabel('Waakye'), findsNothing);
+        semantics.dispose();
+
+        await tester.dragFrom(const Offset(200, 200), const Offset(60, 40));
         await tester.pumpAndSettle();
-        expect(statusIconBrightness(), Brightness.dark);
-        await tester.drag(find.byType(PageView), const Offset(-400, 0));
-        await tester.pumpAndSettle();
-        expect(statusIconBrightness(), Brightness.dark);
-        await tester.drag(find.byType(PageView), const Offset(-400, 0));
-        await tester.pumpAndSettle();
-        expect(statusIconBrightness(), Brightness.light);
+        expect(
+          find.byKey(const ValueKey('welcome_get_started_button')),
+          findsOneWidget,
+        );
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();

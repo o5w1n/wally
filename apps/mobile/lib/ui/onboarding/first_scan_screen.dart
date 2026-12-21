@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,8 +7,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../../data/db/wally_database.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
+import 'scan_card_stack.dart';
 import 'wally_mascot_mark.dart';
 
 /// Displays real progress during the onboarding inbox scan (07) and Deep Green payoff (08).
@@ -94,6 +98,14 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
 
     // Screen 08 (Payoff) always sits on Deep Green (#044035) in light and dark mode.
     if (isReady) {
+      final recent =
+          ref
+              .watch(transactionsStreamProvider)
+              .asData
+              ?.value
+              .take(ScanCardStack.maxCards)
+              .toList() ??
+          const <TransactionWithCategory>[];
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light.copyWith(
           statusBarColor: Colors.transparent,
@@ -109,75 +121,93 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(24, 48, 24, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            const PayoffCheckIllustration(size: 72),
-                            const SizedBox(height: 24),
-                            Text(
-                              'All done',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.headlineMedium?.copyWith(
-                                fontSize: 28,
-                                height: 1.2,
-                                fontWeight: FontWeight.w800,
-                                color: brand.onGreenInk,
-                              ),
+                      // Centred in the free space; scrolls only under large text.
+                      child: LayoutBuilder(
+                        builder: (context, viewport) => SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(24, 40, 24, 16),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: math.max(0, viewport.maxHeight - 56),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Your MoMo history is ready.',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 16,
-                                color: brand.onGreenMuted,
-                              ),
-                            ),
-                            if (payoff != null) ...[
-                              const SizedBox(height: 36),
-                              MergeSemantics(
-                                child: Column(
-                                  key: const ValueKey(
-                                    'first_scan_payoff_block',
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                if (recent.isEmpty)
+                                  const PayoffCheckIllustration(size: 72)
+                                else
+                                  // Decorative: the count below says what
+                                  // was found, and five overlapping cards
+                                  // would read as noise to TalkBack.
+                                  ExcludeSemantics(
+                                    child: ScanCardStack(
+                                      key: const ValueKey(
+                                        'first_scan_card_stack',
+                                      ),
+                                      items: recent,
+                                    ),
                                   ),
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    _PayoffCountUpAmount(
-                                      targetPesewas: payoff.outflowPesewas,
-                                      color: brand.butter,
-                                      style: theme.textTheme.displaySmall,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      payoff.periodLabel,
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.bodyLarge
-                                          ?.copyWith(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                            color: brand.onGreenInk,
-                                          ),
-                                    ),
-                                  ],
+                                const SizedBox(height: 32),
+                                Text(
+                                  'All done',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(
+                                        fontSize: 28,
+                                        height: 1.2,
+                                        fontWeight: FontWeight.w600,
+                                        color: brand.onGreenInk,
+                                      ),
                                 ),
-                              ),
-                            ],
-                            const SizedBox(height: 18),
-                            Text(
-                              'Found ${summary.newTransactions} transactions and ${summary.unrecognised} unrecognised messages',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontSize: 14,
-                                height: 1.4,
-                                color: brand.onGreenMuted,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
+                                if (payoff != null) ...[
+                                  const SizedBox(height: 24),
+                                  MergeSemantics(
+                                    child: Column(
+                                      key: const ValueKey(
+                                        'first_scan_payoff_block',
+                                      ),
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        _PayoffCountUpAmount(
+                                          targetPesewas: payoff.outflowPesewas,
+                                          color: brand.butter,
+                                          style: theme.textTheme.displaySmall,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          payoff.periodLabel,
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.bodyLarge
+                                              ?.copyWith(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w500,
+                                                color: brand.onGreenInk,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ],
-                              ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  foundSummary(
+                                    summary.newTransactions,
+                                    summary.unrecognised,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontSize: 14,
+                                    height: 1.4,
+                                    color: brand.onGreenMuted,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -186,14 +216,14 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                       child: FilledButton(
                         onPressed: _finishing ? null : _continueToBudgetSetup,
                         style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
+                          minimumSize: const Size.fromHeight(56),
                           shape: const StadiumBorder(),
                           backgroundColor: brand.butter,
                           foregroundColor: brand.charcoal,
                           textStyle: const TextStyle(
                             fontFamily: 'Montserrat',
                             fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         child: const Text('Continue'),
@@ -252,7 +282,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 fontSize: 24,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: brand.ink,
                               ),
                             ),
@@ -277,7 +307,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 fontSize: 24,
                                 height: 1.25,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: brand.ink,
                               ),
                             ),
@@ -342,7 +372,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               textStyle: const TextStyle(
                                 fontFamily: 'Montserrat',
                                 fontSize: 16,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             child: const Text('Try scan again'),
@@ -445,7 +475,7 @@ class _PayoffCountUpAmountState extends State<_PayoffCountUpAmount>
       fontFamily: 'Montserrat',
       fontSize: 40,
       height: 1.12,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w600,
       color: widget.color,
     );
 
@@ -465,4 +495,13 @@ class _PayoffCountUpAmountState extends State<_PayoffCountUpAmount>
       },
     );
   }
+}
+
+/// ONB-4's end count, without the zero half: "2 transactions found",
+/// "1 transaction found · 3 unrecognised".
+@visibleForTesting
+String foundSummary(int transactions, int unrecognised) {
+  final found =
+      '$transactions ${transactions == 1 ? 'transaction' : 'transactions'} found';
+  return unrecognised > 0 ? '$found · $unrecognised unrecognised' : found;
 }

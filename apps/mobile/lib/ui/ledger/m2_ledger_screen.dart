@@ -12,10 +12,7 @@ import '../../providers/app_providers.dart';
 
 /// Milestone 2 plain transaction list and reconciliation verification screen.
 class M2LedgerScreen extends ConsumerWidget {
-  const M2LedgerScreen({
-    super.key,
-    this.showDebugToolsOverride,
-  });
+  const M2LedgerScreen({super.key, this.showDebugToolsOverride});
 
   final bool? showDebugToolsOverride;
 
@@ -89,9 +86,7 @@ class M2LedgerScreen extends ConsumerWidget {
                             child: Text(
                               'Could not load your saved transactions. Reopen the app or try again.',
                               textAlign: TextAlign.center,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyLarge
+                              style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(
                                     color: Theme.of(context)
                                         .colorScheme
@@ -103,25 +98,25 @@ class M2LedgerScreen extends ConsumerWidget {
                       ),
                     )
                   : transactions.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              transactionsAsync.isLoading
-                                  ? 'Loading transactions...'
-                                  : 'No transactions captured yet.',
-                              style: Theme.of(context).textTheme.bodyLarge,
-                            ),
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          itemCount: transactions.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            return _TransactionRow(item: transactions[index]);
-                          },
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          transactionsAsync.isLoading
+                              ? 'Loading transactions...'
+                              : 'No transactions captured yet.',
+                          style: Theme.of(context).textTheme.bodyLarge,
                         ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: transactions.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        return _TransactionRow(item: transactions[index]);
+                      },
+                    ),
             ),
           ],
         ),
@@ -246,7 +241,8 @@ class _CaptureStatusBanner extends ConsumerWidget {
       );
     }
 
-    final isCaptureOff = permissionState == SmsPermissionState.denied ||
+    final isCaptureOff =
+        permissionState == SmsPermissionState.denied ||
         permissionState == SmsPermissionState.revoked ||
         permissionState == SmsPermissionState.restricted ||
         permissionState == SmsPermissionState.notAsked;
@@ -290,11 +286,7 @@ class _CaptureStatusBanner extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.check_circle_outline,
-            size: 18,
-            color: colors.primary,
-          ),
+          Icon(Icons.check_circle_outline, size: 18, color: colors.primary),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -405,10 +397,7 @@ class _TransactionRow extends StatelessWidget {
     if (txn.amountPesewas == 0) {
       return '-${Money.formatGhs(0, trimZeroDecimals: false)}';
     }
-    return Money.formatGhs(
-      -txn.amountPesewas,
-      trimZeroDecimals: false,
-    );
+    return Money.formatGhs(-txn.amountPesewas, trimZeroDecimals: false);
   }
 
   @override

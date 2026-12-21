@@ -7,10 +7,10 @@ import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../activity/sort_sheet.dart';
 import '../quick_log/quick_log_sheet.dart';
-import '../shared/wally_motion_widgets.dart';
-import '../theme/wally_theme.dart';
+import 'wally_dock.dart';
 
-/// Root bottom-navigation shell: Today · Activity · Settings, plus floating `+` FAB.
+/// Root shell: the floating dock (Today · Activity · `+` · Settings) over
+/// the three branches.
 class WallyShellScaffold extends ConsumerStatefulWidget {
   const WallyShellScaffold({super.key, required this.navigationShell});
 
@@ -21,6 +21,8 @@ class WallyShellScaffold extends ConsumerStatefulWidget {
 }
 
 class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
+  static const int _settingsBranch = 2;
+
   bool _openingSortSheet = false;
 
   @override
@@ -64,62 +66,23 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
       (_, next) => _maybeOpenPendingSort(next),
     );
 
-    final brand = WallyTheme.brandOf(context);
     final toSortCount = ref.watch(toSortCountProvider).asData?.value ?? 0;
 
+    final index = widget.navigationShell.currentIndex;
+    // Quick-log floats over Today and Activity; on Settings it would sit on
+    // the controls and logging from there is out of place.
+    final showQuickLog = index != _settingsBranch;
+
     return Scaffold(
+      extendBody: true,
       body: widget.navigationShell,
-      floatingActionButton: WallyTactilePress(
-        child: FloatingActionButton(
-          key: const ValueKey('nav_quick_log'),
-          tooltip: 'Quick log',
-          shape: const CircleBorder(),
-          backgroundColor: brand.primaryFill,
-          foregroundColor: brand.onPrimaryFill,
-          elevation: 3,
-          onPressed: () => showQuickLogSheet(context),
-          child: const Icon(Icons.add, size: 28),
-        ),
-      ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Divider(height: 1),
-          NavigationBar(
-            selectedIndex: widget.navigationShell.currentIndex,
-            onDestinationSelected: _onTapDestination,
-            destinations: [
-              const NavigationDestination(
-                key: ValueKey('nav_today'),
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Today',
-              ),
-              NavigationDestination(
-                key: ValueKey('nav_activity'),
-                icon: toSortCount > 0
-                    ? Badge(
-                        label: Text('$toSortCount'),
-                        child: const Icon(Icons.receipt_long_outlined),
-                      )
-                    : const Icon(Icons.receipt_long_outlined),
-                selectedIcon: toSortCount > 0
-                    ? Badge(
-                        label: Text('$toSortCount'),
-                        child: const Icon(Icons.receipt_long),
-                      )
-                    : const Icon(Icons.receipt_long),
-                label: 'Activity',
-              ),
-              const NavigationDestination(
-                key: ValueKey('nav_settings'),
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: 'Settings',
-              ),
-            ],
-          ),
-        ],
+      floatingActionButton: showQuickLog
+          ? WallyQuickLogButton(onPressed: () => showQuickLogSheet(context))
+          : null,
+      bottomNavigationBar: WallyDock(
+        currentIndex: index,
+        onSelect: _onTapDestination,
+        toSortCount: toSortCount,
       ),
     );
   }

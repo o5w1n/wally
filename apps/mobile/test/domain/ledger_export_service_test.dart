@@ -112,7 +112,7 @@ void main() {
     final decoded =
         jsonDecode(await jsonFile.readAsString()) as Map<String, dynamic>;
 
-    expect(decoded['schema_version'], 4);
+    expect(decoded['schema_version'], db.schemaVersion);
     expect(decoded['exported_at_accra'], '2026-12-12 18:00');
     expect(decoded['budget_plan'], {
       'cycle_start_day': 5,

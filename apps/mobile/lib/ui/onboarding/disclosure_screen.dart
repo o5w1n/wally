@@ -93,6 +93,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    final pointIconColor = isDark ? brand.butter : brand.deepGreen;
     final overlayStyle =
         (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(statusBarColor: Colors.transparent);
@@ -130,38 +131,55 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const Center(
-                            child: DisclosurePadlockIllustration(size: 76),
+                            child: DisclosurePadlockIllustration(size: 112),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 28),
+                          // Onboarding centres its short headlines under
+                          // the illustration; the list below stays
+                          // start-aligned so each line is easy to scan.
                           Text(
                             'Let Wally read your MoMo messages',
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium?.copyWith(
                               fontSize: 28,
                               height: 1.2,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                             ),
                           ),
                           const SizedBox(height: 24),
-                          _DisclosurePoint(
-                            icon: Icons.check_circle_outline,
-                            iconColor: isDark ? brand.butter : brand.deepGreen,
-                            textColor: brand.ink,
-                            text: 'Reads only MTN MoMo alerts (MobileMoney)',
-                          ),
-                          const SizedBox(height: 16),
-                          _DisclosurePoint(
-                            icon: Icons.visibility_off_outlined,
-                            iconColor: brand.mutedInk,
-                            textColor: brand.ink,
-                            text: 'Wally never reads personal messages or OTP codes',
-                          ),
-                          const SizedBox(height: 16),
-                          _DisclosurePoint(
-                            icon: Icons.phonelink_lock_outlined,
-                            iconColor: isDark ? brand.butter : brand.deepGreen,
-                            textColor: brand.ink,
-                            text: 'Nothing leaves your phone. Everything stays offline.',
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: brand.stepBadgeBg,
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                children: [
+                                  _DisclosurePoint(
+                                    icon: Icons.check_circle_outline,
+                                    iconColor: pointIconColor,
+                                    textColor: brand.ink,
+                                    text: 'Reads only MoMo alerts from MobileMoney',
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _DisclosurePoint(
+                                    icon: Icons.visibility_off_outlined,
+                                    iconColor: pointIconColor,
+                                    textColor: brand.ink,
+                                    text: 'Never reads personal messages or OTP codes',
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _DisclosurePoint(
+                                    icon: Icons.phonelink_lock_outlined,
+                                    iconColor: pointIconColor,
+                                    textColor: brand.ink,
+                                    text: 'Nothing leaves your phone',
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                           if (isDenied) ...[
                             const SizedBox(height: 22),
@@ -197,14 +215,21 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                             shape: const StadiumBorder(),
                             backgroundColor: brand.primaryFill,
                             foregroundColor: brand.onPrimaryFill,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
                             textStyle: const TextStyle(
                               fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
+                          // ONB-1: the label names the outcome (Play
+                          // prominent disclosure), so it is never shortened.
                           child: const Text(
                             'Allow Wally to read MoMo messages',
+                            textAlign: TextAlign.center,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -216,7 +241,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                             textStyle: const TextStyle(
                               fontFamily: 'Montserrat',
                               fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                           child: const Text('Not now'),

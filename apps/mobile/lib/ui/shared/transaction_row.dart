@@ -12,6 +12,10 @@ const double _stackedTextScale = 1.5;
 
 /// One ledger row for Today and Activity.
 ///
+/// Expenses show the plain amount; money in keeps `+` and the positive colour
+/// (A11Y-6). Fees live in the detail sheet and the Activity summary, not on
+/// the row.
+///
 /// TalkBack reads it as a single phrase (A11Y-7), e.g. "Sent to Ama Mensah,
 /// 45 cedis, Food & Market, today at 2:14 PM".
 class TransactionRow extends StatelessWidget {
@@ -21,16 +25,27 @@ class TransactionRow extends StatelessWidget {
     required this.blur,
     required this.nowUtc,
     required this.onTap,
-    this.showFee = false,
     this.trailingHint,
+    this.compactSubtitle = false,
+    this.underDayHeader = false,
+    this.showCategory = true,
   });
 
   final TransactionWithCategory item;
   final bool blur;
   final DateTime nowUtc;
   final VoidCallback onTap;
-  final bool showFee;
   final String? trailingHint;
+  final bool compactSubtitle;
+
+  /// The row sits under a day header, so its meta drops the time and shows
+  /// the category alone. The detail sheet and TalkBack label keep the time.
+  final bool underDayHeader;
+
+  /// False where every row shares one category and action (the To sort
+  /// queue): the meta line then shows only the time. TalkBack still hears
+  /// the hint.
+  final bool showCategory;
 
   @override
   Widget build(BuildContext context) {
@@ -39,38 +54,31 @@ class TransactionRow extends StatelessWidget {
     final txn = item.transaction;
     final cat = item.category;
     final isInflow = txn.direction == Direction.inflow;
-    final feeTotal = showFee ? txn.feePesewas + txn.taxPesewas : 0;
-    final catColor = CategoryColors.resolveFill(cat.colorHex, theme.brightness);
-    final iconColor = CategoryColors.resolveIconColor(
-      cat.colorHex,
-      theme.scaffoldBackgroundColor,
-      theme.brightness,
-    );
     final stacked =
         MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
     final when = AccraTime.formatRelativeDateTime(
       txn.occurredAt,
       nowUtc: nowUtc,
     );
+    final title = transactionTitle(item);
+    final hint = trailingHint != null ? ' · $trailingHint' : '';
+    final subtitle = !showCategory
+        ? when
+        : underDayHeader
+        ? '${cat.name}$hint'
+        : compactSubtitle
+        ? '${title == cat.name ? when : cat.name}$hint'
+        : '${cat.name} · $when$hint';
 
     final amount = WallyMoneyText(
-      isInflow ? txn.amountPesewas : -txn.amountPesewas,
+      txn.amountPesewas,
       blurred: blur,
-      showSign: true,
+      showSign: isInflow,
       style: theme.textTheme.bodyLarge?.copyWith(
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: isInflow ? semantic.positive : theme.colorScheme.onSurface,
       ),
     );
-    final fee = feeTotal > 0
-        ? Text(
-            blur ? 'Fee ••••' : 'Fee ${Money.formatGhs(feeTotal)}',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.warning,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          )
-        : null;
 
     return Semantics(
       container: true,
@@ -79,7 +87,6 @@ class TransactionRow extends StatelessWidget {
         item,
         blur: blur,
         nowUtc: nowUtc,
-        showFee: showFee,
         hint: trailingHint,
       ),
       excludeSemantics: true,
@@ -92,43 +99,42 @@ class TransactionRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: catColor.withValues(alpha: 0.14),
-                  child: Icon(categoryIconData(cat.icon), color: iconColor),
-                ),
+                CategoryDisc(category: cat),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _title(item),
+                        title,
                         maxLines: stacked ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       Text(
-                        '${cat.name} · $when'
-                        '${trailingHint != null ? ' · $trailingHint' : ''}',
+                        subtitle,
                         maxLines: stacked ? null : 1,
                         overflow: stacked ? null : TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: semantic.mutedText,
                         ),
                       ),
-                      if (stacked) ...[const SizedBox(height: 4), amount, ?fee],
+                      // A figure never breaks across lines; at the largest
+                      // sizes it shrinks to the row's width instead.
+                      if (stacked) ...[
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: amount,
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                if (!stacked) ...[
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [amount, ?fee],
-                  ),
-                ],
+                if (!stacked) ...[const SizedBox(width: 12), amount],
               ],
             ),
           ),
@@ -138,12 +144,105 @@ class TransactionRow extends StatelessWidget {
   }
 }
 
-String _title(TransactionWithCategory item) {
+/// A category as a solid disc: its colour as the fill, the glyph in paper or
+/// charcoal, whichever contrasts more (every seed colour reaches 4:1).
+class CategoryDisc extends StatelessWidget {
+  const CategoryDisc({super.key, required this.category, this.size = 40});
+
+  final Category category;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fill = CategoryColors.resolveFill(
+      category.colorHex,
+      theme.brightness,
+    );
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+      child: Icon(
+        categoryIconData(category.icon),
+        size: size * 0.5,
+        color: discGlyphColor(fill),
+      ),
+    );
+  }
+}
+
+/// Paper or charcoal, whichever reads better on [fill].
+Color discGlyphColor(Color fill) {
+  const paper = Color(0xFFFFFBF2);
+  const charcoal = Color(0xFF242424);
+  double ratio(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
+  }
+
+  return ratio(fill, paper) >= ratio(fill, charcoal) ? paper : charcoal;
+}
+
+/// The name a ledger row shows: counterparty, then note, then reference,
+/// then the category name. SMS names arrive in capitals and are shown in
+/// title case; what the user typed is shown as typed.
+String transactionTitle(TransactionWithCategory item) {
   final txn = item.transaction;
-  for (final candidate in [txn.counterpartyName, txn.note, txn.reference]) {
+  final name = txn.counterpartyName;
+  if (name != null && name.trim().isNotEmpty) return displayName(name);
+  for (final candidate in [txn.note, txn.reference]) {
     if (candidate != null && candidate.trim().isNotEmpty) return candidate;
   }
   return item.category.name;
+}
+
+/// Merchant acronyms that keep their capitals. Short given names such as
+/// `AMA` or `YAW` must still be title-cased, so length alone can't decide.
+const _keptAcronyms = {
+  'ADB',
+  'AT',
+  'CBG',
+  'DSTV',
+  'ECG',
+  'GCB',
+  'GOIL',
+  'GRA',
+  'GTV',
+  'GWCL',
+  'KFC',
+  'MTN',
+  'NHIS',
+  'NIB',
+  'SIC',
+  'SSNIT',
+  'UBA',
+  'UMB',
+  'VRA',
+};
+
+/// `KOFI ADJEI MENSAH` becomes `Kofi Adjei Mensah`. Known acronyms such as
+/// `MTN` or `ECG`, and vowel-less tokens, stay as they are; a name with any
+/// lowercase letter is left untouched. Display only: the stored name never
+/// changes.
+String displayName(String raw) {
+  final name = raw.trim();
+  if (name != name.toUpperCase()) return name;
+  return name
+      .split(RegExp(r'\s+'))
+      .map((word) {
+        final letters = word.replaceAll(RegExp(r'[^A-Za-z]'), '');
+        if (_keptAcronyms.contains(letters) ||
+            !letters.contains(RegExp('[AEIOUY]'))) {
+          return word;
+        }
+        return word.toLowerCase().replaceFirstMapped(
+          RegExp('[a-z]'),
+          (m) => m[0]!.toUpperCase(),
+        );
+      })
+      .join(' ');
 }
 
 /// The single phrase a screen reader speaks for a ledger row (A11Y-7).
@@ -151,17 +250,19 @@ String transactionSemanticsLabel(
   TransactionWithCategory item, {
   required bool blur,
   required DateTime nowUtc,
-  bool showFee = false,
   String? hint,
 }) {
   final txn = item.transaction;
-  final name = txn.counterpartyName?.trim();
+  final raw = txn.counterpartyName;
+  final name = raw == null ? null : displayName(raw);
   final hasName = name != null && name.isNotEmpty;
   final String lead;
   if (txn.direction == Direction.inflow) {
-    lead = hasName ? 'Received from $name' : 'Received: ${_title(item)}';
+    lead = hasName
+        ? 'Received from $name'
+        : 'Received: ${transactionTitle(item)}';
   } else if (!hasName) {
-    lead = 'Spent: ${_title(item)}';
+    lead = 'Spent: ${transactionTitle(item)}';
   } else {
     lead = switch (txn.type) {
       TransactionType.billPayment ||
@@ -171,11 +272,9 @@ String transactionSemanticsLabel(
     };
   }
 
-  final feeTotal = txn.feePesewas + txn.taxPesewas;
   return [
     lead,
     blur ? 'amount hidden' : spokenCedis(txn.amountPesewas),
-    if (showFee && feeTotal > 0 && !blur) 'fee ${spokenCedis(feeTotal)}',
     item.category.name,
     AccraTime.formatRelativeDateTime(txn.occurredAt, nowUtc: nowUtc),
     ?hint,

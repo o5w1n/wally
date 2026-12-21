@@ -49,7 +49,7 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -68,6 +68,9 @@ class WallyDatabase extends _$WallyDatabase {
       if (from < 4) {
         await _migrateDefaultCategoryColorsToV4();
       }
+      if (from < 5) {
+        await _renameQueueCategoryToV5();
+      }
     },
   );
 
@@ -84,10 +87,7 @@ class WallyDatabase extends _$WallyDatabase {
   /// Updates the 6 default categories whose palette changed in v4, leaving any
   /// category whose `color_hex` was already changed by the user untouched.
   Future<void> _migrateDefaultCategoryColorsToV4() async {
-    final table = await customSelect(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'categories'",
-    ).getSingleOrNull();
-    if (table == null) return;
+    if (!await _hasCategoriesTable()) return;
 
     for (final (id, oldHex, newHex) in _v4DefaultColorRewrites) {
       await customStatement(
@@ -96,6 +96,23 @@ class WallyDatabase extends _$WallyDatabase {
         [newHex, id, oldHex.toUpperCase()],
       );
     }
+  }
+
+  /// Renames the built-in queue category to the term the rest of the app
+  /// uses (CON-2). A name the user already changed is left alone.
+  Future<void> _renameQueueCategoryToV5() async {
+    if (!await _hasCategoriesTable()) return;
+    await customStatement(
+      'UPDATE categories SET name = ? WHERE id = ? AND name = ?',
+      ['To sort', DefaultCategoryIds.notSortedYet, 'Not Sorted Yet'],
+    );
+  }
+
+  Future<bool> _hasCategoriesTable() async {
+    final table = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'categories'",
+    ).getSingleOrNull();
+    return table != null;
   }
 
   /// Idempotently seeds the 17 default categories and single-row

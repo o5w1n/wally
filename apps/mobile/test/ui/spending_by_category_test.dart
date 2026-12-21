@@ -245,7 +245,7 @@ void main() {
       expect(summary.totalCategorizedSpendPesewas, 10000);
 
       await pumpApp(tester);
-      await tester.tap(find.byKey(const ValueKey('today_cycle_strip')));
+      await tester.tap(find.byKey(const ValueKey('today_momo_balance_row')));
       await tester.pumpAndSettle();
 
       expect(
@@ -267,8 +267,8 @@ void main() {
       expect(find.text('GH₵100.00'), findsOneWidget);
       expect(find.text('GH₵75.35'), findsOneWidget);
       expect(find.text('GH₵24.65'), findsOneWidget);
-      expect(find.text('75% of categorised spend'), findsOneWidget);
-      expect(find.text('25% of categorised spend'), findsOneWidget);
+      expect(find.text('75%'), findsOneWidget);
+      expect(find.text('25%'), findsOneWidget);
       expect(find.text('Today · GH₵75.35'), findsOneWidget);
 
       // 1st tap selects row + highlights left accent bar + updates donut centre.
@@ -321,7 +321,7 @@ void main() {
       await pumpApp(tester, disableAnimations: true);
 
       // Empty cycle shows standalone Wally mascot.
-      await tester.tap(find.byKey(const ValueKey('today_cycle_strip')));
+      await tester.tap(find.byKey(const ValueKey('today_momo_balance_row')));
       await tester.pumpAndSettle();
       expect(find.byType(WallyMascot), findsOneWidget);
 

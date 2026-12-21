@@ -97,16 +97,21 @@ class TodayHeroCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     if (latestBalance?.balanceAfterPesewas != null) ...[
-                      WallyAnimatedMoneyText(
-                        latestBalance!.balanceAfterPesewas!,
-                        blurred: blur,
-                        animateInitial: animateInitialAmount,
-                        onInitialAnimated: onInitialAmountAnimated,
-                        style: theme.textTheme.displaySmall?.copyWith(
-                          fontSize: 38,
-                          height: 1.15,
-                          fontWeight: FontWeight.w700,
-                          color: colors.onSurface,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: WallyAnimatedMoneyText(
+                          latestBalance!.balanceAfterPesewas!,
+                          smallPesewas: true,
+                          blurred: blur,
+                          animateInitial: animateInitialAmount,
+                          onInitialAnimated: onInitialAmountAnimated,
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            fontSize: 40,
+                            height: 1.1,
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSurface,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -164,12 +169,6 @@ class TodayHeroCard extends StatelessWidget {
 
     final isOver = snapshot.isOverBudget;
     final dayUnit = snapshot.daysLeft == 1 ? 'day' : 'days';
-    final int? pctLeft = isOver
-        ? null
-        : budgetPercentLeft(
-            remainingPesewas: snapshot.remainingPesewas,
-            budgetPesewas: snapshot.budgetPesewas!,
-          );
 
     // A11Y-7: TalkBack reads the hero card as one phrase; Wally and the To Sort
     // pill sit outside MergeSemantics so each has its own spoken control label.
@@ -198,21 +197,28 @@ class TodayHeroCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    WallyAnimatedMoneyText(
-                      snapshot.safeTodayPesewas,
-                      blurred: blur,
-                      trimZeroDecimals: true,
-                      animateInitial: animateInitialAmount,
-                      onInitialAnimated: onInitialAmountAnimated,
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        fontSize: 40,
-                        height: 1.15,
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurface,
+                    // A long amount shrinks to fit rather than breaking
+                    // mid-number beside Wally.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: WallyAnimatedMoneyText(
+                        snapshot.safeTodayPesewas,
+                        smallPesewas: true,
+                        blurred: blur,
+                        trimZeroDecimals: true,
+                        animateInitial: animateInitialAmount,
+                        onInitialAnimated: onInitialAmountAnimated,
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          fontSize: 42,
+                          height: 1.1,
+                          fontWeight: FontWeight.w600,
+                          color: colors.onSurface,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    if (isOver) ...[
+                    if (isOver)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -229,12 +235,12 @@ class TodayHeroCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               blur
-                                  ? 'Over budget · Fees masked'
-                                  : 'Over budget by ${Money.formatGhs(snapshot.overByPesewas)} · ${Money.formatGhs(snapshot.totals.fees)} in fees this cycle',
+                                  ? 'Over budget'
+                                  : 'Over by ${Money.formatGhs(snapshot.overByPesewas)} · ${snapshot.daysLeft}d left',
                               semanticsLabel: blur
-                                  ? null
+                                  ? 'Over budget'
                                   : 'Over budget by ${spokenCedis(snapshot.overByPesewas)}, '
-                                        '${spokenCedis(snapshot.totals.fees)} in fees this cycle',
+                                        '${snapshot.daysLeft} $dayUnit left',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: semantic.negative,
                                 fontWeight: FontWeight.w600,
@@ -245,35 +251,12 @@ class TodayHeroCard extends StatelessWidget {
                             ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${snapshot.daysLeft} $dayUnit left',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: semantic.mutedText,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ] else if (tone == TodayHeroTone.butter)
-                      Text(
-                        blur
-                            ? '/ day · tap eye icon to show'
-                            : '/ day · $pctLeft% of budget left · ${snapshot.daysLeft} $dayUnit left',
-                        semanticsLabel: blur
-                            ? 'per day, tap eye icon to show'
-                            : 'per day, $pctLeft percent of budget left, ${snapshot.daysLeft} $dayUnit left',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: semantic.mutedText,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
                       )
                     else
                       Text(
-                        blur
-                            ? '/ day · tap eye icon to show'
-                            : '/ day · ${snapshot.daysLeft} $dayUnit left',
+                        blur ? '/ day' : '/ day · ${snapshot.daysLeft}d left',
                         semanticsLabel: blur
-                            ? 'per day, tap eye icon to show'
+                            ? 'per day'
                             : 'per day, ${snapshot.daysLeft} $dayUnit left',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: semantic.mutedText,
@@ -294,22 +277,6 @@ class TodayHeroCard extends StatelessWidget {
                 count: toSortCount,
                 tone: tone,
                 onTap: onTapToSort,
-              ),
-            ),
-          ] else if (blur) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: colors.onSurface.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                'Amounts hidden for privacy',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
               ),
             ),
           ],
@@ -340,33 +307,42 @@ class _HeroToSortPill extends StatelessWidget {
         : brand.butter;
     final pillFg = tone == TodayHeroTone.butter ? brand.paper : brand.charcoal;
 
-    return WallyTactilePress(
-      child: Material(
-        color: pillBg,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      '$count to sort',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: pillFg,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+    // A bare InkWell makes no semantics boundary, so without this container
+    // its tap would absorb the title and Wally's mood into one node.
+    return Semantics(
+      container: true,
+      button: true,
+      child: WallyTactilePress(
+        child: Material(
+          color: pillBg,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '$count to sort',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: pillFg,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(Icons.chevron_right, size: 20, color: pillFg),
-                ],
+                    const SizedBox(width: 6),
+                    Icon(Icons.chevron_right, size: 20, color: pillFg),
+                  ],
+                ),
               ),
             ),
           ),

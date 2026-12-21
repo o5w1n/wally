@@ -2,8 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/wally_database.dart';
+import '../shared/category_picker_sheet.dart';
+import '../shared/transaction_row.dart';
 import '../shared/wally_motion_widgets.dart';
-import '../theme/category_colors.dart';
+import '../shared/wally_segment_track.dart';
+import '../shared/wally_sheet.dart';
 import '../theme/wally_theme.dart';
 import 'activity_widgets.dart';
 
@@ -14,12 +17,8 @@ Future<(ActivityDirectionFilter, String?)?> showActivityFilterSheet(
   required ActivityDirectionFilter initialDirection,
   required String? initialCategoryId,
 }) {
-  return showModalBottomSheet<(ActivityDirectionFilter, String?)>(
-    useRootNavigator: true,
+  return showWallySheet<(ActivityDirectionFilter, String?)>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (_) => _ActivityFilterSheet(
       categories: categories,
       initialDirection: initialDirection,
@@ -57,254 +56,136 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
+    final isFiltered =
+        _direction != ActivityDirectionFilter.all || _categoryId != null;
+
+    Widget sectionLabel(String text) => Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: semantic.mutedText,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 8,
+        left: 16,
+        right: 16,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () {
-                    setState(() {
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WallySheetHeader(
+            leading: WallySheetDismissButton(
+              label: 'Cancel',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: 'Filter',
+            trailing: TextButton(
+              key: const ValueKey('filter_reset_button'),
+              onPressed: isFiltered
+                  ? () => setState(() {
                       _direction = ActivityDirectionFilter.all;
                       _categoryId = null;
-                    });
-                  },
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Reset'),
-                ),
-                const Spacer(),
-                Text(
-                  'Filter',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    })
+                  : null,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: const Text('Reset'),
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 12),
+                  WallySegmentTrack<ActivityDirectionFilter>(
+                    maxWidth: 360,
+                    segments: const [
+                      WallySegment(
+                        value: ActivityDirectionFilter.all,
+                        label: 'All',
+                        key: ValueKey('filter_direction_all'),
+                      ),
+                      WallySegment(
+                        value: ActivityDirectionFilter.outflow,
+                        label: 'Money out',
+                        key: ValueKey('filter_direction_outflow'),
+                      ),
+                      WallySegment(
+                        value: ActivityDirectionFilter.inflow,
+                        label: 'Money in',
+                        key: ValueKey('filter_direction_inflow'),
+                      ),
+                    ],
+                    selected: _direction,
+                    onChanged: (value) => setState(() => _direction = value),
                   ),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Cancel'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Direction',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: semantic.mutedText,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _FilterDirectionPill(
-                  key: const ValueKey('filter_direction_all'),
-                  label: 'All',
-                  selected: _direction == ActivityDirectionFilter.all,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _direction = ActivityDirectionFilter.all);
-                  },
-                ),
-                _FilterDirectionPill(
-                  key: const ValueKey('filter_direction_outflow'),
-                  label: 'Money Out',
-                  selected: _direction == ActivityDirectionFilter.outflow,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(
-                      () => _direction = ActivityDirectionFilter.outflow,
-                    );
-                  },
-                ),
-                _FilterDirectionPill(
-                  key: const ValueKey('filter_direction_inflow'),
-                  label: 'Money In',
-                  selected: _direction == ActivityDirectionFilter.inflow,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _direction = ActivityDirectionFilter.inflow);
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Category',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: semantic.mutedText,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _FilterCategoryRow(
-              key: const ValueKey('filter_category_all'),
-              label: 'All categories',
-              icon: Icons.apps_outlined,
-              iconColor: semantic.mutedText,
-              tintColor: brand.subtleTrack.withValues(alpha: 0.45),
-              selected: _categoryId == null,
-              onTap: () => setState(() => _categoryId = null),
-            ),
-            for (final cat in widget.categories)
-              _FilterCategoryRow(
-                key: ValueKey('filter_category_${cat.slug}'),
-                label: cat.name,
-                icon: categoryIconData(cat.icon),
-                iconColor: CategoryColors.resolveIconColor(
-                  cat.colorHex,
-                  colors.surface,
-                  theme.brightness,
-                ),
-                tintColor: CategoryColors.resolveFill(
-                  cat.colorHex,
-                  theme.brightness,
-                ).withValues(alpha: 0.14),
-                selected: _categoryId == cat.id,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  setState(
-                    () => _categoryId = _categoryId == cat.id ? null : cat.id,
-                  );
-                },
-              ),
-            const SizedBox(height: 16),
-            WallyTactilePress(
-              child: FilledButton(
-                key: const ValueKey('activity_filter_apply_button'),
-                onPressed: () =>
-                    Navigator.of(context).pop((_direction, _categoryId)),
-                style: FilledButton.styleFrom(
-                  backgroundColor: brand.primaryFill,
-                  foregroundColor: brand.onPrimaryFill,
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: const Text(
-                  'Apply filters',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterDirectionPill extends StatelessWidget {
-  const _FilterDirectionPill({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final brand = WallyTheme.brandOf(context);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: AnimatedContainer(
-          duration: reduceMotion ? Duration.zero : WallyMotion.filterPill,
-          curve: WallyMotion.easeOut,
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? brand.primaryFill : brand.stepBadgeBg,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: selected ? brand.onPrimaryFill : brand.ink,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterCategoryRow extends StatelessWidget {
-  const _FilterCategoryRow({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.iconColor,
-    required this.tintColor,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color iconColor;
-  final Color tintColor;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: tintColor,
-                child: Icon(icon, size: 20, color: iconColor),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  const SizedBox(height: 24),
+                  sectionLabel('Category'),
+                  CategoryChoiceRow(
+                    key: const ValueKey('filter_category_all'),
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: brand.ink.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.apps_outlined,
+                        size: 20,
+                        color: semantic.mutedText,
+                      ),
+                    ),
+                    label: 'All categories',
+                    selected: _categoryId == null,
+                    onTap: () => setState(() => _categoryId = null),
                   ),
-                ),
+                  for (final cat in widget.categories)
+                    CategoryChoiceRow(
+                      key: ValueKey('filter_category_${cat.slug}'),
+                      leading: CategoryDisc(category: cat),
+                      label: cat.name,
+                      selected: _categoryId == cat.id,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(
+                          () => _categoryId = _categoryId == cat.id
+                              ? null
+                              : cat.id,
+                        );
+                      },
+                    ),
+                ],
               ),
-              if (selected)
-                Icon(Icons.check, color: theme.colorScheme.primary, size: 20),
-            ],
+            ),
           ),
-        ),
+          // Pinned under the list, so Apply never scrolls out of reach.
+          const SizedBox(height: 12),
+          WallyTactilePress(
+            child: FilledButton(
+              key: const ValueKey('activity_filter_apply_button'),
+              onPressed: () =>
+                  Navigator.of(context).pop((_direction, _categoryId)),
+              style: FilledButton.styleFrom(
+                backgroundColor: brand.primaryFill,
+                foregroundColor: brand.onPrimaryFill,
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(52),
+              ),
+              child: const Text('Apply filters'),
+            ),
+          ),
+        ],
       ),
     );
   }

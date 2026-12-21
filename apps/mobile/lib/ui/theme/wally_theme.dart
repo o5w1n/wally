@@ -25,6 +25,13 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
   final Color subtleTrack;
   final Color subtleBorder;
 
+  /// Surfaces that float above the page: the dock, and cards from V2 on.
+  final Color raisedSurface;
+
+  /// The page under V2 cards: a step deeper than [raisedSurface], so content
+  /// cards read as objects without borders.
+  final Color page;
+
   const WallyBrandPalette({
     required this.deepGreen,
     required this.butter,
@@ -43,6 +50,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     required this.stepBadgeBg,
     required this.subtleTrack,
     required this.subtleBorder,
+    required this.raisedSurface,
+    required this.page,
   });
 
   static const light = WallyBrandPalette(
@@ -63,6 +72,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     stepBadgeBg: Color(0xFFEFE8D8),
     subtleTrack: Color(0xFFE6DFCF),
     subtleBorder: Color(0xFF757063),
+    raisedSurface: Color(0xFFFFFBF2),
+    page: Color(0xFFF4EEE1),
   );
 
   static const dark = WallyBrandPalette(
@@ -83,6 +94,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     stepBadgeBg: Color(0xFF343434),
     subtleTrack: Color(0xFF3B3B3B),
     subtleBorder: Color(0xFF9FB2AC),
+    raisedSurface: Color(0xFF2E2E2E),
+    page: Color(0xFF242424),
   );
 
   @override
@@ -104,6 +117,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     Color? stepBadgeBg,
     Color? subtleTrack,
     Color? subtleBorder,
+    Color? raisedSurface,
+    Color? page,
   }) {
     return WallyBrandPalette(
       deepGreen: deepGreen ?? this.deepGreen,
@@ -123,6 +138,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
       stepBadgeBg: stepBadgeBg ?? this.stepBadgeBg,
       subtleTrack: subtleTrack ?? this.subtleTrack,
       subtleBorder: subtleBorder ?? this.subtleBorder,
+      raisedSurface: raisedSurface ?? this.raisedSurface,
+      page: page ?? this.page,
     );
   }
 
@@ -150,6 +167,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
       stepBadgeBg: Color.lerp(stepBadgeBg, other.stepBadgeBg, t)!,
       subtleTrack: Color.lerp(subtleTrack, other.subtleTrack, t)!,
       subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
+      raisedSurface: Color.lerp(raisedSurface, other.raisedSurface, t)!,
+      page: Color.lerp(page, other.page, t)!,
     );
   }
 }
@@ -280,6 +299,15 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
 }
 
 /// Application Material 3 light & dark themes.
+/// The selected pill in a segmented track. On dark, the raised surface is
+/// too close to the track, so it lifts toward the ink.
+Color segmentPillColor(BuildContext context) {
+  final brand = WallyTheme.brandOf(context);
+  return Theme.of(context).brightness == Brightness.dark
+      ? Color.lerp(brand.raisedSurface, brand.ink, 0.16)!
+      : brand.raisedSurface;
+}
+
 abstract final class WallyTheme {
   static ThemeData light() {
     const brand = WallyBrandPalette.light;
@@ -309,7 +337,11 @@ abstract final class WallyTheme {
       dividerTheme: DividerThemeData(color: brand.subtleTrack, thickness: 1),
       // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
       badgeTheme: const BadgeThemeData(
-        textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        textStyle: TextStyle(
+          fontFamily: 'Montserrat',
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
       ),
       // A11Y-1: labels and field metadata at 14sp (Material uses 12sp).
       navigationBarTheme: NavigationBarThemeData(
@@ -347,6 +379,14 @@ abstract final class WallyTheme {
       // low-end phones (MOB-3).
       splashFactory: InkRipple.splashFactory,
       // Every sheet shows it can be dragged away.
+      // Floating, so the bar rides above the dock and the + instead of
+      // spanning the screen behind them.
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         showDragHandle: true,
         backgroundColor: brand.paper,
@@ -388,7 +428,11 @@ abstract final class WallyTheme {
       dividerTheme: DividerThemeData(color: brand.subtleTrack, thickness: 1),
       // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
       badgeTheme: const BadgeThemeData(
-        textStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        textStyle: TextStyle(
+          fontFamily: 'Montserrat',
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
       ),
       // A11Y-1: labels and field metadata at 14sp (Material uses 12sp).
       navigationBarTheme: NavigationBarThemeData(
@@ -426,6 +470,14 @@ abstract final class WallyTheme {
       // low-end phones (MOB-3).
       splashFactory: InkRipple.splashFactory,
       // Every sheet shows it can be dragged away.
+      // Floating, so the bar rides above the dock and the + instead of
+      // spanning the screen behind them.
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         showDragHandle: true,
         backgroundColor: const Color(0xFF2E2E2E),
@@ -466,6 +518,7 @@ class WallyMoneyText extends StatelessWidget {
     this.textAlign,
     this.maxLines,
     this.overflow,
+    this.smallPesewas = false,
   });
 
   final int pesewas;
@@ -477,6 +530,11 @@ class WallyMoneyText extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
 
+  /// Sets the pesewas smaller than the cedis (`GH₵47` then a small `.78`),
+  /// for hero figures. Display only: the spoken label and plain text stay
+  /// exact.
+  final bool smallPesewas;
+
   @override
   Widget build(BuildContext context) {
     final formatted = blurred
@@ -486,16 +544,38 @@ class WallyMoneyText extends StatelessWidget {
             showSign: showSign,
             trimZeroDecimals: trimZeroDecimals,
           );
-    final baseStyle = style ?? Theme.of(context).textTheme.bodyLarge;
-    return Text(
-      formatted,
-      semanticsLabel: blurred ? 'amount hidden' : spokenCedis(pesewas),
+    final baseStyle =
+        (style ?? Theme.of(context).textTheme.bodyLarge ?? const TextStyle())
+            .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final semanticsLabel = blurred ? 'amount hidden' : spokenCedis(pesewas);
+    final point = formatted.lastIndexOf('.');
+    if (!smallPesewas || blurred || point < 0) {
+      return Text(
+        formatted,
+        semanticsLabel: semanticsLabel,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: overflow,
+        style: baseStyle,
+      );
+    }
+    // Smaller pesewas on the same baseline. Raised numerator digits left the
+    // point stranded below them.
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: formatted.substring(0, point)),
+          TextSpan(
+            text: formatted.substring(point),
+            style: TextStyle(fontSize: (baseStyle.fontSize ?? 16) * 0.6),
+          ),
+        ],
+      ),
+      semanticsLabel: semanticsLabel,
       textAlign: textAlign,
       maxLines: maxLines,
       overflow: overflow,
-      style: (baseStyle ?? const TextStyle()).copyWith(
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
+      style: baseStyle,
     );
   }
 }

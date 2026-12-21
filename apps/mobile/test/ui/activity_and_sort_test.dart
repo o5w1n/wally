@@ -8,6 +8,7 @@ import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
+import 'package:wally_mobile/ui/shell/wally_dock.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/shared/wally_mascot.dart';
 import 'package:wally_parser/wally_parser.dart';
@@ -169,8 +170,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('txn_row_u1')));
       await tester.pumpAndSettle();
 
-      // The sheet opens on the root navigator, above the bottom bar.
-      expect(find.byType(NavigationBar).hitTestable(), findsNothing);
+      // The sheet opens on the root navigator, above the dock.
+      expect(find.byType(WallyDock).hitTestable(), findsNothing);
 
       final sortCatFinder = find.byKey(
         const ValueKey('sort_category_food_market'),
@@ -180,7 +181,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Always use Food & Market for KWAME BOATENG?'),
+        find.text('Always use Food & Market for Kwame Boateng?'),
         findsOneWidget,
       );
       expect(find.textContaining('Updates 1 past send'), findsOneWidget);
@@ -226,7 +227,7 @@ void main() {
   );
 
   testWidgets(
-    'Unrecognised tab shows redacted preview, shares redacted text, and supports dismiss + undo',
+    'Unrecognised shows the full message, previews the redacted sample before sharing, and supports dismiss + undo',
     (tester) async {
       await db.rawMessageDao.insertRaw(
         RawMessagesCompanion.insert(
@@ -250,6 +251,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // The sheet shows the whole message as received, and why it's here.
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('unrecognised_full_text')))
+            .data,
+        'Payment made to Kwame Mensah 0244123456 for GHS 12.00.',
+      );
+      expect(find.textContaining("isn't in your totals"), findsOneWidget);
+
+      // Sharing previews the redacted sample first (CLO-2).
+      await tester.tap(
+        find.byKey(const ValueKey('share_redacted_start_button')),
+      );
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('redacted_legend_badge')),
         findsOneWidget,
@@ -267,6 +282,12 @@ void main() {
       expect(bridge.sharedText, isNotNull);
       expect(bridge.sharedText, isNot(contains('Kwame')));
       expect(bridge.sharedText, isNot(contains('0244123456')));
+
+      // Sharing closes the sheet; reopen the message to dismiss it.
+      await tester.tap(
+        find.byKey(const ValueKey('unrecognised_row_raw-unrec-1')),
+      );
+      await tester.pumpAndSettle();
 
       final dismissBtn = find.byKey(
         const ValueKey('dismiss_unrecognised_button'),
@@ -286,6 +307,48 @@ void main() {
       expect(
         (await db.rawMessageDao.findById('raw-unrec-1'))!.parseStatus,
         ParseStatus.unrecognised,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'With hide amounts on, an unrecognised message stays covered until Show',
+    (tester) async {
+      await db.appStateDao.setBalanceBlur(true);
+      await db.rawMessageDao.insertRaw(
+        RawMessagesCompanion.insert(
+          id: 'raw-unrec-2',
+          sender: 'MobileMoney',
+          body: 'Payment made for GHS 12.00.',
+          bodyHash: 'hash-2',
+          receivedAt: fixedNow.millisecondsSinceEpoch,
+          parseStatus: ParseStatus.unrecognised,
+          parserVersion: 1,
+        ),
+      );
+
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const ValueKey('today_unrecognised_badge')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('unrecognised_row_raw-unrec-2')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('unrecognised_full_text')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('unrecognised_reveal_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('unrecognised_full_text')),
+        findsOneWidget,
       );
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -337,6 +400,8 @@ void main() {
       expect(find.text('Today'), findsWidgets);
       expect(find.text('+GH₵165.00'), findsOneWidget);
 
+      await tester.tap(find.byKey(const ValueKey('activity_search_button')));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('activity_search_field')),
         'Waakye',
@@ -344,7 +409,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('txn_row_t-a')), findsOneWidget);
       expect(find.byKey(const ValueKey('txn_row_t-b')), findsNothing);
-      expect(find.text('-GH₵35.00'), findsWidgets);
+      expect(find.text('GH₵35.00'), findsWidgets);
 
       await tester.tap(find.byKey(const ValueKey('txn_row_t-a')));
       await tester.pumpAndSettle();
@@ -524,7 +589,7 @@ void main() {
 
       await pumpApp(tester);
 
-      await tester.tap(find.byKey(const ValueKey('today_cycle_strip')));
+      await tester.tap(find.byKey(const ValueKey('today_momo_balance_row')));
       await tester.pumpAndSettle();
 
       expect(
@@ -533,15 +598,15 @@ void main() {
       );
       expect(find.text('Dec 2026'), findsOneWidget);
       expect(find.text('GH₵100.00'), findsOneWidget);
-      expect(find.text('75% of categorised spend'), findsOneWidget);
-      expect(find.text('25% of categorised spend'), findsOneWidget);
+      expect(find.text('75%'), findsOneWidget);
+      expect(find.text('25%'), findsOneWidget);
 
       // Switch to previous cycle (Nov 2026).
       await tester.tap(find.byKey(const ValueKey('spending_prev_cycle')));
       await tester.pumpAndSettle();
       expect(find.text('Nov 2026'), findsOneWidget);
       expect(find.text('GH₵50.00'), findsWidgets);
-      expect(find.text('100% of categorised spend'), findsOneWidget);
+      expect(find.text('100%'), findsOneWidget);
 
       // Switch back to Dec 2026, select Food & Market on 1st tap, then drill
       // down into Activity on 2nd tap (Wave 3 slice/row select -> drill-down).
@@ -573,7 +638,7 @@ void main() {
   );
 
   testWidgets(
-    'Activity header band, overlapping cycle switcher, and standalone Wally empty states',
+    'Activity paper header, cycle pill, and standalone Wally empty states',
     (tester) async {
       final novTs = DateTime.utc(2026, 11, 15, 10).millisecondsSinceEpoch;
       await db.transactionDao.insertTransaction(
@@ -622,7 +687,7 @@ void main() {
       expect(find.byKey(const ValueKey('txn_row_t-nov-only')), findsOneWidget);
 
       // Empty To Sort shows standalone Wally celebrating.
-      await tester.tap(find.text('To Sort'));
+      await tester.tap(find.text('To sort'));
       await tester.pumpAndSettle();
       expect(
         tester

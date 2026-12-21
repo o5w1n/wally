@@ -187,6 +187,11 @@ void main() {
         find.byKey(const ValueKey('settings_export_tile')),
         200,
       );
+      // Bring the row clear of the floating dock before tapping it.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings_export_tile')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_export_tile')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_export_csv_tile')));
@@ -217,6 +222,9 @@ void main() {
         find.byKey(const ValueKey('settings_delete_all_tile')),
         200,
       );
+      // The last row first appears under the floating dock; scroll to the end.
+      await tester.dragFrom(const Offset(200, 300), const Offset(0, -400));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_delete_all_tile')));
       await pumpUntil(
         tester,
@@ -393,6 +401,9 @@ void main() {
         find.byKey(const ValueKey('settings_delete_all_tile')),
         200,
       );
+      // The last row first appears under the floating dock; scroll to the end.
+      await tester.dragFrom(const Offset(200, 300), const Offset(0, -400));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_delete_all_tile')));
       await pumpUntil(
         tester,

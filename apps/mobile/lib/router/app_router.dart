@@ -13,7 +13,7 @@ import '../ui/onboarding/first_scan_screen.dart';
 import '../ui/onboarding/onboarding_budget_screen.dart';
 import '../ui/onboarding/restricted_settings_screen.dart';
 import '../ui/onboarding/splash_screen.dart';
-import '../ui/onboarding/welcome_carousel_screen.dart';
+import '../ui/onboarding/welcome_screen.dart';
 import '../ui/settings/settings_screen.dart';
 import '../ui/shell/wally_shell_scaffold.dart';
 import '../ui/spending/spending_by_category_screen.dart';
@@ -108,7 +108,7 @@ GoRouter createWallyRouter({
                 ? Duration.zero
                 : const Duration(milliseconds: 450),
             reverseTransitionDuration: Duration.zero,
-            child: const WelcomeCarouselScreen(),
+            child: const WelcomeScreen(),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
                   if (reduceMotion) return child;

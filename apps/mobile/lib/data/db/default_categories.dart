@@ -207,7 +207,7 @@ const List<CategoriesCompanion> defaultCategorySeeds = <CategoriesCompanion>[
   ),
   CategoriesCompanion(
     id: Value(DefaultCategoryIds.notSortedYet),
-    name: Value('Not Sorted Yet'),
+    name: Value('To sort'),
     slug: Value('not_sorted_yet'),
     icon: Value('help_outline'),
     colorHex: Value('#F59E0B'),
