@@ -6,6 +6,7 @@ import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
 import '../theme/wally_theme.dart';
 import 'wally_motion_widgets.dart';
+import 'wally_sheet.dart';
 
 /// Explains why capture is off and walks the user back to SMS access.
 ///
@@ -17,12 +18,8 @@ Future<void> showEnableCaptureSheet(
   BuildContext context, {
   required SmsPermissionState? permissionState,
 }) {
-  return showModalBottomSheet<void>(
+  return showWallySheet<void>(
     context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (_) => _EnableCaptureSheet(
       parentContext: context,
       initialState: permissionState,

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../shell/wally_dock.dart';
 import '../../core/accra_time.dart';
 import '../../data/db/wally_database.dart';
 import '../../domain/accra_cycle.dart';
@@ -11,9 +12,9 @@ import '../quick_log/quick_log_sheet.dart';
 import '../shared/cycle_switcher.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
+import '../shared/wally_card.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
-import 'activity_filter_sheet.dart';
 import 'activity_widgets.dart';
 import 'transaction_detail_sheet.dart';
 
@@ -178,8 +179,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
       (dayGroups[key] ??= []).add(item);
     }
 
-    final entries = <_ActivityEntry>[];
-    var groupIndex = 0;
+    final groups = <_ActivityDayGroup>[];
     var txnAnimIndex = 0;
     for (final group in dayGroups.values) {
       var dayNet = 0;
@@ -191,20 +191,18 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
           dayNet -= txn.amountPesewas + txn.feePesewas + txn.taxPesewas;
         }
       }
-      entries.add(
-        _ActivityDayHeader(
-          AccraTime.formatDayHeader(
+      groups.add(
+        _ActivityDayGroup(
+          title: AccraTime.formatDayHeader(
             group.first.transaction.occurredAt,
             nowUtc: nowUtc,
           ),
-          dayNet,
-          showTopDivider: groupIndex > 0,
+          netPesewas: dayNet,
+          firstAnimIndex: txnAnimIndex,
+          items: group,
         ),
       );
-      groupIndex++;
-      for (final item in group) {
-        entries.add(_ActivityTxnEntry(item, animIndex: txnAnimIndex++));
-      }
+      txnAnimIndex += group.length;
     }
 
     final cycleTotals = LedgerTotals.computeFromRows(
@@ -222,184 +220,91 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
     final stacked =
         MediaQuery.textScalerOf(context).scale(1) >= activityStackedFilterScale;
 
-    final searchField = TextField(
-      key: const ValueKey('activity_search_field'),
-      controller: widget.searchController,
-      onChanged: (_) => widget.onSearchChanged(),
-      style: theme.textTheme.bodyLarge,
-      decoration: InputDecoration(
-        hintText: 'Search name, note, or reference',
-        prefixIcon: const Icon(Icons.search),
-        suffixIcon: query.isNotEmpty
-            ? IconButton(
-                tooltip: 'Clear search',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: () {
-                  widget.searchController.clear();
-                  widget.onSearchChanged();
-                },
-                icon: const Icon(Icons.close),
-              )
-            : null,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        isDense: true,
-      ),
-    );
-
-    final filterButton = activeFilterCount > 0
-        ? FilledButton.tonalIcon(
-            key: const ValueKey('activity_filter_button'),
-            onPressed: () => _openFilterSheet(context),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              shape: const StadiumBorder(),
-            ),
-            icon: const Icon(Icons.tune, size: 18),
-            label: Text(
-              'Filter · $activeFilterCount',
-              style: const TextStyle(
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          )
-        : OutlinedButton.icon(
-            key: const ValueKey('activity_filter_button'),
-            onPressed: () => _openFilterSheet(context),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              shape: const StadiumBorder(),
-              side: BorderSide(color: brand.subtleBorder),
-            ),
-            icon: const Icon(Icons.tune, size: 18),
-            label: const Text('Filter'),
-          );
-
-    final cardColor = theme.brightness == Brightness.dark
-        ? const Color(0xFF2E2E2E)
-        : WallyBrandPalette.light.paper;
-
     return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: WallyDock.scrollPadding(context),
       children: [
-        Stack(
-          children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 36,
-              child: ColoredBox(color: WallyBrandPalette.light.deepGreen),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: Material(
-                key: const ValueKey('activity_cycle_card'),
-                color: cardColor,
-                elevation: theme.brightness == Brightness.light ? 1 : 0,
-                shadowColor: Colors.black.withValues(alpha: 0.08),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  side: BorderSide(color: brand.subtleTrack),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 6,
-                  ),
-                  child: WallyCycleSwitcher(
-                    label: AccraCycle.formatShortDateRange(widget.cycle),
-                    subtitle:
-                        '${cycleRows.length} ${cycleRows.length == 1 ? 'transaction' : 'transactions'}',
-                    prevKey: const ValueKey('activity_prev_cycle'),
-                    nextKey: const ValueKey('activity_next_cycle'),
-                    onPrevious: widget.onPreviousCycle,
-                    onNext: widget.cycleOffset < 0 ? widget.onNextCycle : null,
-                  ),
-                ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Material(
+            key: const ValueKey('activity_cycle_card'),
+            color: brand.raisedSurface,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: WallyCycleSwitcher(
+                label: AccraCycle.formatShortDateRange(widget.cycle),
+                subtitle:
+                    '${cycleRows.length} ${cycleRows.length == 1 ? 'transaction' : 'transactions'}',
+                prevKey: const ValueKey('activity_prev_cycle'),
+                nextKey: const ValueKey('activity_next_cycle'),
+                onPrevious: widget.onPreviousCycle,
+                onNext: widget.cycleOffset < 0 ? widget.onNextCycle : null,
               ),
             ),
-          ],
+          ),
         ),
         if (cycleRows.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: ActivitySummaryStrip(
-              totals: cycleTotals,
-              blur: widget.blur,
-              stacked: stacked,
+          const SizedBox(height: 12),
+          WallyCard(
+            key: const ValueKey('activity_summary_card'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              child: ActivitySummaryStrip(
+                totals: cycleTotals,
+                blur: widget.blur,
+                stacked: stacked,
+              ),
             ),
           ),
-          const Divider(height: 1, indent: 16, endIndent: 16),
         ],
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (stacked) ...[
-                searchField,
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: [filterButton]),
-              ] else
-                Row(
-                  children: [
-                    Expanded(child: searchField),
-                    const SizedBox(width: 8),
-                    filterButton,
-                  ],
-                ),
-              if (activeFilterCount > 0) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (widget.directionFilter != ActivityDirectionFilter.all)
-                      OutlinedButton.icon(
-                        onPressed: () => widget.onDirectionChanged(
-                          ActivityDirectionFilter.all,
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          shape: const StadiumBorder(),
-                        ),
-                        icon: const Icon(Icons.close, size: 16),
-                        label: Text(
-                          widget.directionFilter ==
-                                  ActivityDirectionFilter.outflow
-                              ? 'Money Out'
-                              : 'Money In',
-                        ),
-                      ),
-                    if (selectedCategory != null)
-                      OutlinedButton.icon(
-                        onPressed: () => widget.onCategoryChanged(null),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          shape: const StadiumBorder(),
-                        ),
-                        icon: const Icon(Icons.close, size: 16),
-                        label: Text(selectedCategory.name),
-                      ),
-                    TextButton(
-                      key: const ValueKey('activity_active_clear_button'),
-                      onPressed: () {
-                        widget.onDirectionChanged(ActivityDirectionFilter.all);
-                        widget.onCategoryChanged(null);
-                      },
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      child: const Text('Clear'),
+        if (activeFilterCount > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (widget.directionFilter != ActivityDirectionFilter.all)
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        widget.onDirectionChanged(ActivityDirectionFilter.all),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      shape: const StadiumBorder(),
+                      side: BorderSide(color: brand.subtleBorder),
                     ),
-                  ],
+                    icon: const Icon(Icons.close, size: 16),
+                    label: Text(
+                      widget.directionFilter == ActivityDirectionFilter.outflow
+                          ? 'Money out'
+                          : 'Money in',
+                    ),
+                  ),
+                if (selectedCategory != null)
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onCategoryChanged(null),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      shape: const StadiumBorder(),
+                      side: BorderSide(color: brand.subtleBorder),
+                    ),
+                    icon: const Icon(Icons.close, size: 16),
+                    label: Text(selectedCategory.name),
+                  ),
+                TextButton(
+                  key: const ValueKey('activity_active_clear_button'),
+                  onPressed: () {
+                    widget.onDirectionChanged(ActivityDirectionFilter.all);
+                    widget.onCategoryChanged(null);
+                  },
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  child: const Text('Clear'),
                 ),
               ],
-            ],
+            ),
           ),
-        ),
-        const Divider(height: 1),
         if (!widget.cycleRowsAsync.hasValue)
           const WallyListSkeleton(shrinkWrap: true)
         else if (filtered.isEmpty)
@@ -415,7 +320,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                 const SizedBox(height: 12),
                 if (cycleRows.isNotEmpty) ...[
                   Text(
-                    'No transactions match your filter.',
+                    'No transactions match your filter',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: semantic.mutedText,
@@ -440,7 +345,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                     'No transactions yet',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -460,17 +365,14 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                       shape: const StadiumBorder(),
                       minimumSize: const Size(180, 48),
                     ),
-                    child: const Text(
-                      'Quick-log spending',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                    child: const Text('Quick-log spending'),
                   ),
                 ] else ...[
                   Text(
                     'No transactions in this cycle',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -486,103 +388,83 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
             ),
           )
         else
-          for (final entry in entries)
-            switch (entry) {
-              _ActivityDayHeader(
-                :final title,
-                :final netPesewas,
-                :final showTopDivider,
-              ) =>
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (showTopDivider)
-                      const Divider(height: 1, indent: 16, endIndent: 16),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-                      child: MergeSemantics(
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 2,
-                            children: [
-                              Text(
-                                title,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (netPesewas != 0)
-                                WallyMoneyText(
-                                  netPesewas,
-                                  blurred: widget.blur,
-                                  showSign: true,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    color: netPesewas > 0
-                                        ? semantic.positive
-                                        : semantic.mutedText,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                            ],
+          for (final group in groups) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+              child: MergeSemantics(
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 2,
+                    children: [
+                      Text(
+                        group.title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (group.netPesewas != 0)
+                        WallyMoneyText(
+                          group.netPesewas,
+                          blurred: widget.blur,
+                          showSign: true,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: group.netPesewas > 0
+                                ? semantic.positive
+                                : semantic.mutedText,
+                            fontWeight: FontWeight.w600,
                           ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            WallyCard(
+              child: Column(
+                children: [
+                  for (var i = 0; i < group.items.length; i++) ...[
+                    if (i > 0) const WallyCardDivider(),
+                    ActivityStaggeredRowEntrance(
+                      controller: _entranceController,
+                      index: group.firstAnimIndex + i,
+                      child: TransactionRow(
+                        key: ValueKey(
+                          'txn_row_${group.items[i].transaction.id}',
+                        ),
+                        item: group.items[i],
+                        blur: widget.blur,
+                        nowUtc: nowUtc,
+                        underDayHeader: true,
+                        onTap: () => showTransactionDetailSheet(
+                          context,
+                          item: group.items[i],
                         ),
                       ),
                     ),
                   ],
-                ),
-              _ActivityTxnEntry(:final item, :final animIndex) =>
-                ActivityStaggeredRowEntrance(
-                  controller: _entranceController,
-                  index: animIndex,
-                  child: TransactionRow(
-                    key: ValueKey('txn_row_${item.transaction.id}'),
-                    showFee: true,
-                    item: item,
-                    blur: widget.blur,
-                    nowUtc: nowUtc,
-                    onTap: () =>
-                        showTransactionDetailSheet(context, item: item),
-                  ),
-                ),
-            },
+                ],
+              ),
+            ),
+          ],
       ],
     );
   }
-
-  Future<void> _openFilterSheet(BuildContext context) async {
-    final result = await showActivityFilterSheet(
-      context,
-      categories: widget.categories,
-      initialDirection: widget.directionFilter,
-      initialCategoryId: widget.selectedCategoryId,
-    );
-    if (result == null) return;
-    widget.onDirectionChanged(result.$1);
-    widget.onCategoryChanged(result.$2);
-  }
 }
 
-sealed class _ActivityEntry {
-  const _ActivityEntry();
-}
+class _ActivityDayGroup {
+  const _ActivityDayGroup({
+    required this.title,
+    required this.netPesewas,
+    required this.firstAnimIndex,
+    required this.items,
+  });
 
-class _ActivityDayHeader extends _ActivityEntry {
   final String title;
   final int netPesewas;
-  final bool showTopDivider;
-  const _ActivityDayHeader(
-    this.title,
-    this.netPesewas, {
-    required this.showTopDivider,
-  });
-}
-
-class _ActivityTxnEntry extends _ActivityEntry {
-  final TransactionWithCategory item;
-  final int animIndex;
-  const _ActivityTxnEntry(this.item, {required this.animIndex});
+  final int firstAnimIndex;
+  final List<TransactionWithCategory> items;
 }

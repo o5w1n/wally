@@ -7,7 +7,7 @@ import '../../data/db/wally_database.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
-import 'amount_input_formatter.dart';
+import 'quick_log_parts.dart';
 
 /// Manual expense/income form inside [QuickLogSheet].
 class QuickLogManualForm extends StatelessWidget {
@@ -72,9 +72,6 @@ class QuickLogManualForm extends StatelessWidget {
         manualParsedAmount != null &&
         manualParsedAmount > cashPoolRemaining;
     final manualCanSave = manualAmountValid && !manualExceedsPool;
-    final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    final amountFontSize = largeText ? 28.0 : 36.0;
-    final prefixFontSize = largeText ? 18.0 : 22.0;
     final manualDateLabel = AccraTime.formatDayHeader(
       occurredAtUtcMs,
       nowUtc: nowUtc,
@@ -84,69 +81,23 @@ class QuickLogManualForm extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<Direction>(
-          segments: const [
-            ButtonSegment<Direction>(
-              value: Direction.outflow,
-              label: Text('Expense'),
-            ),
-            ButtonSegment<Direction>(
-              value: Direction.inflow,
-              label: Text('Income'),
-            ),
-          ],
-          selected: {direction},
-          onSelectionChanged: (selection) {
-            HapticFeedback.selectionClick();
-            onDirectionChanged(selection.first);
-          },
+        QuickLogDirectionToggle(
+          direction: direction,
+          onChanged: onDirectionChanged,
         ),
-        const SizedBox(height: 14),
-        TextField(
-          key: const ValueKey('manual_amount_field'),
+        const SizedBox(height: 16),
+        QuickLogAmountField(
           controller: amountController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [AmountInputFormatter()],
-          style: theme.textTheme.displaySmall?.copyWith(
-            fontSize: amountFontSize,
-            fontWeight: FontWeight.w700,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-          decoration: InputDecoration(
-            labelText: 'Amount (GH₵)',
-            floatingLabelBehavior: FloatingLabelBehavior.always,
-            labelStyle: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.mutedText,
-            ),
-            floatingLabelStyle: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.mutedText,
-            ),
-            prefixText: 'GH₵ ',
-            prefixStyle: theme.textTheme.titleLarge?.copyWith(
-              fontSize: prefixFontSize,
-              fontWeight: FontWeight.w600,
-              color: semantic.mutedText,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-            hintText: '0.00',
-            hintStyle: theme.textTheme.displaySmall?.copyWith(
-              fontSize: amountFontSize,
-              fontWeight: FontWeight.w600,
-              color: semantic.mutedText,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-            border: const UnderlineInputBorder(),
-            contentPadding: const EdgeInsets.symmetric(vertical: 8),
-          ),
-          onChanged: (_) => onAmountChanged(),
+          fieldKey: const ValueKey('manual_amount_field'),
+          onChanged: onAmountChanged,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         if (hasCategories) ...[
           Text(
             'Category',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: semantic.mutedText,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
             ),
           ),
           const SizedBox(height: 8),
@@ -194,58 +145,37 @@ class QuickLogManualForm extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Semantics(
-            hint: 'Change date',
-            child: OutlinedButton.icon(
-              key: const ValueKey('manual_date_pill'),
-              onPressed: onPickDate,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+        const SizedBox(height: 16),
+        QuickLogRowGroup(
+          children: [
+            Semantics(
+              hint: 'Change date',
+              child: QuickLogRow(
+                key: const ValueKey('manual_date_pill'),
+                leading: Icon(
+                  Icons.calendar_today_outlined,
+                  size: 20,
+                  color: semantic.mutedText,
                 ),
-                shape: const StadiumBorder(),
-              ),
-              icon: const Icon(Icons.calendar_today_outlined, size: 18),
-              label: Text(manualDateLabel),
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          key: const ValueKey('manual_note_field'),
-          controller: noteController,
-          decoration: const InputDecoration(
-            labelText: 'Note',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        if (direction == Direction.outflow && cashPoolRemaining > 0) ...[
-          const SizedBox(height: 8),
-          SwitchListTile.adaptive(
-            key: const ValueKey('manual_cash_pool_switch'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Paid from cash I withdrew'),
-            subtitle: Text(
-              'Cash pool available: ${Money.formatGhs(cashPoolRemaining)}',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: semantic.mutedText,
-                fontFeatures: const [FontFeature.tabularFigures()],
+                label: manualDateLabel,
+                onTap: onPickDate,
               ),
             ),
-            value: drawFromCashPool,
-            onChanged: (val) {
-              HapticFeedback.selectionClick();
-              onDrawFromCashPoolChanged(val);
-            },
-          ),
-        ],
+            QuickLogNoteRow(
+              controller: noteController,
+              fieldKey: const ValueKey('manual_note_field'),
+            ),
+            if (direction == Direction.outflow && cashPoolRemaining > 0)
+              QuickLogCashRow(
+                key: const ValueKey('manual_cash_pool_switch'),
+                value: drawFromCashPool,
+                cashPoolRemaining: cashPoolRemaining,
+                onChanged: onDrawFromCashPoolChanged,
+              ),
+          ],
+        ),
         if (!manualAmountValid) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             'Enter an amount above GH₵0.00',
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -253,26 +183,11 @@ class QuickLogManualForm extends StatelessWidget {
               color: semantic.mutedText,
             ),
           ),
-        ] else if (manualExceedsPool) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Amount exceeds Cash pool (${Money.formatGhs(cashPoolRemaining)})',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.negative,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ] else if (errorText != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            errorText!,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.negative,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
+        ] else if (manualExceedsPool)
+          QuickLogError(quickLogOverCashText(cashPoolRemaining))
+        else if (errorText != null)
+          QuickLogError(errorText!),
+        const SizedBox(height: 20),
         WallyTactilePress(
           child: FilledButton(
             key: const ValueKey('manual_save_button'),
@@ -283,7 +198,7 @@ class QuickLogManualForm extends StatelessWidget {
               backgroundColor: brand.primaryFill,
               foregroundColor: brand.onPrimaryFill,
               shape: const StadiumBorder(),
-              minimumSize: const Size.fromHeight(50),
+              minimumSize: const Size.fromHeight(52),
             ),
             child: Text(
               manualCanSave

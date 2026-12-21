@@ -10,8 +10,9 @@ import '../../data/db/wally_database.dart';
 import '../../domain/categoriser.dart';
 import '../../domain/sort_service.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/transaction_row.dart';
 import '../shared/wally_motion_widgets.dart';
-import '../theme/category_colors.dart';
+import '../shared/wally_sheet.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens the To Sort bottom sheet for [txn] (FR-11, VIS-4, CLO-2, REV-1).
@@ -28,12 +29,8 @@ Future<void> showSortSheet(
   String? pendingCategoryName;
   var snackBarShown = false;
 
-  await showModalBottomSheet<void>(
-    useRootNavigator: true,
+  await showWallySheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (sheetContext) => _SortSheetBody(
       txn: txn,
       onSingleSorted: (token, categoryName) {
@@ -109,7 +106,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
 
   String get _counterpartyLabel {
     final name = widget.txn.counterpartyName?.trim();
-    if (name != null && name.isNotEmpty) return name;
+    if (name != null && name.isNotEmpty) return displayName(name);
     final id = widget.txn.counterpartyId?.trim();
     if (id != null && id.isNotEmpty) return id;
     return 'this counterparty';
@@ -212,203 +209,285 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
         .whereType<Category>()
         .toList();
 
+    final ordered = [
+      ...suggested,
+      ...selectable.where((c) => !_suggestedIds.contains(c.id)),
+    ];
+    final txn = widget.txn;
+    final rawName = txn.counterpartyName?.trim();
+    final title = rawName != null && rawName.isNotEmpty
+        ? displayName(rawName)
+        : (txn.reference?.trim().isNotEmpty == true
+              ? txn.reference!
+              : 'MoMo send');
+    final isInflow = txn.direction == Direction.inflow;
+
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 0,
+        left: 16,
+        right: 16,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Cancel'),
-                ),
-                Expanded(
-                  child: Text(
-                    'To Sort',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                // Balances the Cancel button so the title stays centred.
-                const SizedBox(width: 64),
-              ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WallySheetHeader(
+            leading: WallySheetDismissButton(
+              label: 'Cancel',
+              onPressed: () => Navigator.of(context).pop(),
             ),
-            const SizedBox(height: 8),
-            // VIS-4: repeat counterparty, amount, and timestamp inline.
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                border: Border.all(color: brand.subtleTrack),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Builder(
-                builder: (context) {
-                  final stacked =
-                      MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-                  final details = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.txn.counterpartyName?.trim().isNotEmpty == true
-                            ? widget.txn.counterpartyName!
-                            : (widget.txn.reference?.trim().isNotEmpty == true
-                                  ? widget.txn.reference!
-                                  : 'MoMo send'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        AccraTime.formatRelativeDateTime(
-                          widget.txn.occurredAt,
-                          nowUtc: nowUtc,
-                        ),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: semantic.mutedText,
-                        ),
-                      ),
-                    ],
-                  );
-                  final amount = WallyMoneyText(
-                    widget.txn.direction == Direction.inflow
-                        ? widget.txn.amountPesewas
-                        : -widget.txn.amountPesewas,
-                    showSign: true,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  );
-                  if (stacked) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [details, const SizedBox(height: 8), amount],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: details),
-                      const SizedBox(width: 12),
-                      amount,
-                    ],
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 18),
-            if (_chosenCategory != null) ...[
-              Text(
-                'Always use ${_chosenCategory!.name} for $_counterpartyLabel?',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _matchingPastCount > 0
-                    ? 'Updates $_matchingPastCount past ${_matchingPastCount == 1 ? 'send' : 'sends'} and future sends automatically.'
-                    : 'Future sends to $_counterpartyLabel will be sorted automatically.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: semantic.mutedText,
-                ),
-              ),
-              const SizedBox(height: 20),
-              WallyTactilePress(
-                child: FilledButton(
-                  key: const ValueKey('sort_always_use_button'),
-                  onPressed: _busy ? null : _onAlwaysUseRule,
-                  style: FilledButton.styleFrom(
-                    shape: const StadiumBorder(),
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  child: Text('Always use ${_chosenCategory!.name}'),
-                ),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton(
-                key: const ValueKey('sort_just_once_button'),
-                onPressed: _busy ? null : _onJustOnce,
-                style: OutlinedButton.styleFrom(
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                child: const Text('Just this once'),
-              ),
-            ] else ...[
-              if (suggested.isNotEmpty) ...[
-                Text(
-                  'Suggested',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: semantic.mutedText,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final cat in suggested)
-                      ActionChip(
-                        avatar: Icon(
-                          categoryIconData(cat.icon),
-                          size: 18,
-                          color: CategoryColors.resolveIconColor(
-                            cat.colorHex,
-                            theme.cardTheme.color ?? theme.colorScheme.surface,
-                            theme.brightness,
+            title: 'To sort',
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 12),
+                  // VIS-4: repeat counterparty, amount, and timestamp inline.
+                  MergeSemantics(
+                    child: Column(
+                      key: const ValueKey('sort_summary'),
+                      children: [
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                        label: Text(cat.name),
-                        onPressed: _busy ? null : () => _onTapCategory(cat),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
-              Text(
-                'All categories',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: semantic.mutedText,
-                ),
-              ),
-              const SizedBox(height: 8),
-              for (final cat in selectable)
-                ListTile(
-                  key: ValueKey('sort_category_${cat.slug}'),
-                  minVerticalPadding: 10,
-                  leading: CircleAvatar(
-                    radius: 20,
-                    backgroundColor: CategoryColors.resolveFill(
-                      cat.colorHex,
-                      theme.brightness,
-                    ).withValues(alpha: 0.14),
-                    child: Icon(
-                      categoryIconData(cat.icon),
-                      color: CategoryColors.resolveIconColor(
-                        cat.colorHex,
-                        theme.cardTheme.color ?? theme.colorScheme.surface,
-                        theme.brightness,
-                      ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: WallyMoneyText(
+                            txn.amountPesewas,
+                            showSign: isInflow,
+                            style: theme.textTheme.displaySmall?.copyWith(
+                              fontSize: 34,
+                              height: 1.15,
+                              fontWeight: FontWeight.w600,
+                              color: isInflow ? semantic.positive : null,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          AccraTime.formatRelativeDateTime(
+                            txn.occurredAt,
+                            nowUtc: nowUtc,
+                          ),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: semantic.mutedText,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  title: Text(cat.name),
-                  onTap: _busy ? null : () => _onTapCategory(cat),
-                ),
-            ],
-          ],
+                  const SizedBox(height: 24),
+                  if (_chosenCategory != null) ...[
+                    Text(
+                      'Always use ${_chosenCategory!.name} for $_counterpartyLabel?',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _matchingPastCount > 0
+                          ? 'Updates $_matchingPastCount past ${_matchingPastCount == 1 ? 'send' : 'sends'} and future ones'
+                          : 'Future sends will sort themselves',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: semantic.mutedText,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    WallyTactilePress(
+                      child: FilledButton(
+                        key: const ValueKey('sort_always_use_button'),
+                        onPressed: _busy ? null : _onAlwaysUseRule,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: brand.primaryFill,
+                          foregroundColor: brand.onPrimaryFill,
+                          shape: const StadiumBorder(),
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        child: Text('Always use ${_chosenCategory!.name}'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      key: const ValueKey('sort_just_once_button'),
+                      onPressed: _busy ? null : _onJustOnce,
+                      style: TextButton.styleFrom(
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: const Text('Just this once'),
+                    ),
+                  ] else
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        const gap = 4.0;
+                        final columns = _sortColumns(
+                          context,
+                          ordered,
+                          constraints.maxWidth,
+                          gap,
+                        );
+                        final tileWidth =
+                            (constraints.maxWidth - gap * (columns - 1)) /
+                            columns;
+                        // Best guesses fill at most one row of the grid, so
+                        // a tinted guess never shares a row with a plain
+                        // tile. Any guess past that goes back in its place.
+                        final guesses = columns == 1
+                            ? suggested
+                            : suggested.take(columns).toList();
+                        final rest = selectable
+                            .where((c) => !guesses.contains(c))
+                            .toList();
+                        Widget grid(List<Category> cats, bool isGuess) => Wrap(
+                          spacing: gap,
+                          runSpacing: 8,
+                          children: [
+                            for (final cat in cats)
+                              SizedBox(
+                                width: tileWidth,
+                                child: _SortTile(
+                                  key: ValueKey('sort_category_${cat.slug}'),
+                                  category: cat,
+                                  suggested: isGuess,
+                                  horizontal: columns == 1,
+                                  onTap: _busy
+                                      ? null
+                                      : () => _onTapCategory(cat),
+                                ),
+                              ),
+                          ],
+                        );
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (guesses.isNotEmpty) ...[
+                              grid(guesses, true),
+                              const SizedBox(height: 8),
+                            ],
+                            grid(rest, false),
+                          ],
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The most columns (up to three) in which every category's longest word
+/// fits on its own line at the current text size. One column means a list.
+int _sortColumns(
+  BuildContext context,
+  List<Category> categories,
+  double width,
+  double gap,
+) {
+  final style = _SortTile.labelStyle(Theme.of(context));
+  final scaler = MediaQuery.textScalerOf(context);
+  var widest = 0.0;
+  for (final category in categories) {
+    for (final word in category.name.split(' ')) {
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+  }
+  for (var columns = 3; columns > 1; columns--) {
+    final inner =
+        (width - gap * (columns - 1)) / columns - _SortTile.stackPadding * 2;
+    if (inner >= widest) return columns;
+  }
+  return 1;
+}
+
+/// A solid category disc over its name. Wally's best guesses come first and
+/// sit on a tint, so they read as suggestions without a second list.
+class _SortTile extends StatelessWidget {
+  const _SortTile({
+    super.key,
+    required this.category,
+    required this.suggested,
+    required this.onTap,
+    this.horizontal = false,
+  });
+
+  final Category category;
+  final bool suggested;
+  final bool horizontal;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    return Semantics(
+      button: true,
+      hint: suggested ? 'Suggested' : null,
+      child: Material(
+        color: suggested ? brand.page : Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: horizontal ? _row(theme) : _stack(theme),
         ),
       ),
     );
   }
+
+  Widget _stack(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(stackPadding, 12, stackPadding, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CategoryDisc(category: category, size: 52),
+          const SizedBox(height: 8),
+          Text(
+            category.name,
+            textAlign: TextAlign.center,
+            style: labelStyle(theme),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          CategoryDisc(category: category, size: 44),
+          const SizedBox(width: 16),
+          Expanded(child: Text(category.name, style: labelStyle(theme))),
+        ],
+      ),
+    );
+  }
+
+  static const double stackPadding = 0;
+
+  static TextStyle? labelStyle(ThemeData theme) => theme.textTheme.bodyMedium
+      ?.copyWith(fontWeight: FontWeight.w500, height: 1.25);
 }

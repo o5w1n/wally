@@ -127,7 +127,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('settings_screen')), findsOneWidget);
       expect(find.text('Budget & cycle'), findsOneWidget);
-      expect(find.text('Monthly budget'), findsOneWidget);
+      expect(find.text('Budget'), findsOneWidget);
       expect(find.text('Capture & display'), findsOneWidget);
 
       // Theme picker sheet -> persisted to app_state and reflected in subtitle.
@@ -178,7 +178,7 @@ void main() {
       await tester.scrollUntilVisible(addCategoryButton, 200);
       await tester.ensureVisible(addCategoryButton);
       await tester.pumpAndSettle();
-      expect(find.text('+ Add category'), findsOneWidget);
+      expect(find.text('Add category'), findsOneWidget);
       await tester.tap(addCategoryButton);
       await tester.pumpAndSettle();
 
@@ -215,7 +215,7 @@ void main() {
         find.byKey(const ValueKey('categories_add_row')),
         200,
       );
-      expect(find.text('+ Add category'), findsOneWidget);
+      expect(find.text('Add category'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -227,11 +227,20 @@ void main() {
         find.byKey(const ValueKey('settings_privacy_tile')),
         200,
       );
-      expect(find.text('How Wally protects your data'), findsOneWidget);
+      expect(find.text('Privacy'), findsOneWidget);
+      // Bring the row clear of the floating dock before tapping it.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings_privacy_tile')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_privacy_tile')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('privacy_screen')), findsOneWidget);
       expect(find.byKey(const ValueKey('nav_quick_log')), findsNothing);
+      // Each claim is one line; its detail opens on tap and keeps every fact.
+      expect(find.textContaining('no internet permission'), findsNothing);
+      await tester.tap(find.text('Sends nothing anywhere'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('no internet permission'), findsOneWidget);
 
       await tester.pageBack();

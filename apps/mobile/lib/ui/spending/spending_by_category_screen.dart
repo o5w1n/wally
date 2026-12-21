@@ -10,6 +10,9 @@ import '../../domain/ledger_totals.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../shared/cycle_switcher.dart';
+import '../shared/transaction_row.dart';
+import '../shared/wally_card.dart';
+import '../shared/wally_page_header.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
@@ -127,196 +130,161 @@ class _SpendingByCategoryScreenState
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final colors = theme.colorScheme;
-    final topInset = MediaQuery.paddingOf(context).top;
-    const headerBrand = WallyBrandPalette.light;
-    final cardColor = theme.brightness == Brightness.dark
-        ? const Color(0xFF2E2E2E)
-        : headerBrand.paper;
     final scrollHeaderWithContent =
         MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
 
-    final headerBand = ColoredBox(
+    final header = WallyPageHeader(
       key: const ValueKey('spending_header_band'),
-      color: headerBrand.deepGreen,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(4, topInset + 4, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Back',
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  icon: Icon(Icons.arrow_back, color: headerBrand.paper),
-                  onPressed: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go('/');
-                    }
-                  },
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'Spending by category',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: headerBrand.paper,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: WallyCycleSwitcher(
-                label: cycleLabel,
-                subtitle: cycleSubtitle,
-                onDarkBand: true,
-                prevKey: const ValueKey('spending_prev_cycle'),
-                nextKey: const ValueKey('spending_next_cycle'),
-                onPrevious: () {
-                  setState(() {
-                    _cycleOffset--;
-                    _selectedCategoryId = null;
-                    _replayCycleAnimations();
-                  });
-                },
-                onNext: _cycleOffset < 0
-                    ? () {
-                        setState(() {
-                          _cycleOffset++;
-                          _selectedCategoryId = null;
-                          _replayCycleAnimations();
-                        });
-                      }
-                    : null,
-              ),
-            ),
-          ],
+      title: 'Spending',
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/');
+        }
+      },
+    );
+
+    final cyclePill = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Material(
+        color: brand.raisedSurface,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: WallyCycleSwitcher(
+            label: cycleLabel,
+            subtitle: cycleSubtitle,
+            prevKey: const ValueKey('spending_prev_cycle'),
+            nextKey: const ValueKey('spending_next_cycle'),
+            onPrevious: () {
+              setState(() {
+                _cycleOffset--;
+                _selectedCategoryId = null;
+                _replayCycleAnimations();
+              });
+            },
+            onNext: _cycleOffset < 0
+                ? () {
+                    setState(() {
+                      _cycleOffset++;
+                      _selectedCategoryId = null;
+                      _replayCycleAnimations();
+                    });
+                  }
+                : null,
+          ),
         ),
       ),
     );
 
+    final hasItems = !rowsAsync.hasError && summary.items.isNotEmpty;
+
     final bodyChildren = <Widget>[
-      if (scrollHeaderWithContent) headerBand,
-      Stack(
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 32,
-            child: ColoredBox(color: headerBrand.deepGreen),
+      if (scrollHeaderWithContent) header,
+      cyclePill,
+      const SizedBox(height: 12),
+      WallyCard(
+        key: const ValueKey('spending_summary_card'),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: _SummaryHeaderBlock(
+            categorizedTotalPesewas: summary.totalCategorizedSpendPesewas,
+            cycleOutflowPesewas: cycleTotals.totalOutflow,
+            budgetPesewas: budgetPesewas,
+            blurred: blur,
+            barAnimation: _budgetBarController,
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Material(
-              key: const ValueKey('spending_chart_card'),
-              color: cardColor,
-              elevation: theme.brightness == Brightness.light ? 1 : 0,
-              shadowColor: Colors.black.withValues(alpha: 0.08),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: BorderSide(color: brand.subtleTrack),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
+        ),
+      ),
+      const SizedBox(height: 12),
+      WallyCard(
+        key: const ValueKey('spending_chart_card'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (rowsAsync.hasError)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Could not load spending for this cycle',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: colors.onSurface,
+                  ),
+                ),
+              )
+            else if (summary.items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _SummaryHeaderBlock(
-                      categorizedTotalPesewas:
-                          summary.totalCategorizedSpendPesewas,
-                      cycleOutflowPesewas: cycleTotals.totalOutflow,
-                      budgetPesewas: budgetPesewas,
-                      blurred: blur,
-                      barAnimation: _budgetBarController,
+                    const WallyMascot(mood: WallyMood.content, size: 84),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No categorised spending in this cycle yet',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: semantic.mutedText,
+                      ),
                     ),
-                    if (rowsAsync.hasError) ...[
-                      const SizedBox(height: 24),
-                      Text(
-                        'Could not load spending for this cycle.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: colors.onSurface,
-                        ),
-                      ),
-                    ] else if (summary.items.isEmpty) ...[
-                      const SizedBox(height: 20),
-                      const Center(
-                        child: WallyMascot(mood: WallyMood.content, size: 84),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No categorised spending in this cycle yet. '
-                        'Sorted sends and quick-logged spending show up here.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: semantic.mutedText,
-                        ),
-                      ),
-                    ] else ...[
-                      const Divider(height: 24),
-                      SpendingDailyBars(
-                        points: dailyPoints,
-                        blurred: blur,
-                        animationCycleKey: _animationCycleKey,
-                      ),
-                      const Divider(height: 24),
-                      SpendingDonutChart(
-                        items: summary.items,
-                        totalPesewas: summary.totalCategorizedSpendPesewas,
-                        selectedCategoryId: effectiveSelectedId,
-                        blurred: blur,
-                        cardColor: cardColor,
-                        animationCycleKey: _animationCycleKey,
-                        onSliceTap: _handleCategoryTap,
-                        onClearSelection: () {
-                          if (_selectedCategoryId != null) {
-                            setState(() => _selectedCategoryId = null);
-                          }
-                        },
-                      ),
-                    ],
                   ],
                 ),
+              )
+            else ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                child: SpendingDonutChart(
+                  items: summary.items,
+                  totalPesewas: summary.totalCategorizedSpendPesewas,
+                  selectedCategoryId: effectiveSelectedId,
+                  blurred: blur,
+                  cardColor: brand.raisedSurface,
+                  animationCycleKey: _animationCycleKey,
+                  onSliceTap: _handleCategoryTap,
+                  onClearSelection: () {
+                    if (_selectedCategoryId != null) {
+                      setState(() => _selectedCategoryId = null);
+                    }
+                  },
+                ),
               ),
+              for (final (index, item) in summary.items.indexed) ...[
+                if (index > 0) const WallyCardDivider(),
+                _CategoryLegendRow(
+                  item: item,
+                  isSelected: item.category.id == effectiveSelectedId,
+                  blur: blur,
+                  onTap: () => _handleCategoryTap(item),
+                ),
+              ],
+              const SizedBox(height: 8),
+            ],
+          ],
+        ),
+      ),
+      if (hasItems) ...[
+        const SizedBox(height: 12),
+        WallyCard(
+          key: const ValueKey('spending_daily_card'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            child: SpendingDailyBars(
+              points: dailyPoints,
+              blurred: blur,
+              animationCycleKey: _animationCycleKey,
             ),
           ),
-        ],
-      ),
-      if (!rowsAsync.hasError && summary.items.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        for (final (index, item) in summary.items.indexed) ...[
-          if (index > 0 &&
-              item.category.id != effectiveSelectedId &&
-              summary.items[index - 1].category.id != effectiveSelectedId)
-            const Divider(height: 1, indent: 16, endIndent: 16),
-          _CategoryLegendRow(
-            item: item,
-            isSelected: item.category.id == effectiveSelectedId,
-            blur: blur,
-            onTap: () => _handleCategoryTap(item),
-          ),
-        ],
+        ),
       ],
     ];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      value: wallyPageOverlayStyle(context),
       child: Scaffold(
         key: const ValueKey('spending_by_category_screen'),
+        backgroundColor: brand.page,
         body: scrollHeaderWithContent
             ? SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: 32),
@@ -328,7 +296,7 @@ class _SpendingByCategoryScreenState
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  headerBand,
+                  header,
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.only(bottom: 32),
@@ -386,10 +354,8 @@ class _SummaryHeaderBlock extends StatelessWidget {
           WallyMoneyText(
             categorizedTotalPesewas,
             blurred: blurred,
-            style: theme.textTheme.displaySmall?.copyWith(
-              fontSize: 32,
-              height: 1.15,
-              fontWeight: FontWeight.w700,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w600,
               color: colors.onSurface,
             ),
           ),
@@ -426,16 +392,15 @@ class _SummaryHeaderBlock extends StatelessWidget {
               WallyMoneyText(
                 categorizedTotalPesewas,
                 blurred: blurred,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
                   color: colors.onSurface,
                 ),
               ),
               Text(
                 ' spent',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: colors.onSurface,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: semantic.mutedText,
                 ),
               ),
             ],
@@ -482,10 +447,9 @@ class _SummaryHeaderBlock extends StatelessWidget {
         children: [
           headlineRow,
           ?progressBar,
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
-            'Cash Withdrawn, Fees and Transfers are not split by '
-            'category, so this can be lower than Outflow on Today.',
+            'Excludes cash, fees and transfers',
             key: const ValueKey('spending_exclusions_note'),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: semantic.mutedText,
@@ -521,60 +485,34 @@ class _CategoryLegendRow extends StatelessWidget {
       cat.colorHex,
       theme.brightness,
     );
-    final rowSurface = isSelected
-        ? Color.alphaBlend(
-            sliceColor.withValues(alpha: isDark ? 0.18 : 0.10),
-            theme.scaffoldBackgroundColor,
-          )
-        : theme.scaffoldBackgroundColor;
-    final iconColor = CategoryColors.resolveIconColor(
-      cat.colorHex,
-      rowSurface,
-      theme.brightness,
-    );
     final stacked =
         MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
+    final txnWord = item.transactionCount == 1 ? 'transaction' : 'transactions';
+    // The count stays in the TalkBack label; on screen the line is kept
+    // short so it never wraps beside the amount.
+    final subtitle = isSelected
+        ? '${item.percent}% · Tap to open'
+        : '${item.percent}%';
 
-    final rawAmountWidget = WallyMoneyText(
+    final amount = WallyMoneyText(
       item.amountPesewas,
       blurred: blur,
       style: theme.textTheme.bodyLarge?.copyWith(
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: colors.onSurface,
       ),
     );
-
-    final amountWidget = isSelected
-        ? Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: sliceColor.withValues(alpha: isDark ? 0.24 : 0.14),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: rawAmountWidget,
-          )
-        : rawAmountWidget;
-
-    final subtitleWidget = Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '${item.percent}%',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: isSelected ? colors.onSurface : semantic.mutedText,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          TextSpan(
-            text: isSelected
-                ? ' of categorised spend · Tap again for activity'
-                : ' of categorised spend',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.mutedText,
-            ),
-          ),
-        ],
+    final name = Text(
+      cat.name,
+      maxLines: stacked ? null : 2,
+      overflow: stacked ? null : TextOverflow.ellipsis,
+      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+    );
+    final meta = Text(
+      subtitle,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: isSelected ? colors.onSurface : semantic.mutedText,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
 
@@ -582,89 +520,8 @@ class _CategoryLegendRow extends StatelessWidget {
       cat.name,
       blur ? 'amount hidden' : spokenCedis(item.amountPesewas),
       '${item.percent} percent',
-      '${item.transactionCount} ${item.transactionCount == 1 ? 'transaction' : 'transactions'}',
+      '${item.transactionCount} $txnWord',
     ].join(', ');
-
-    final rowContent = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: isSelected ? 12 : 16,
-        vertical: 12,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (isSelected) ...[
-            Container(
-              key: ValueKey('spending_cat_accent_${cat.slug}'),
-              width: 4,
-              height: 40,
-              decoration: BoxDecoration(
-                color: sliceColor,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(width: 10),
-          ],
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: sliceColor.withValues(alpha: 0.16),
-            child: Icon(categoryIconData(cat.icon), color: iconColor, size: 20),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: stacked
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        cat.name,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      amountWidget,
-                      const SizedBox(height: 2),
-                      subtitleWidget,
-                    ],
-                  )
-                : Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              cat.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            subtitleWidget,
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      amountWidget,
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-
-    final inkRow = InkWell(
-      key: ValueKey('spending_cat_${cat.slug}'),
-      borderRadius: isSelected ? BorderRadius.circular(16) : null,
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: rowContent,
-      ),
-    );
 
     return Semantics(
       container: true,
@@ -676,17 +533,72 @@ class _CategoryLegendRow extends StatelessWidget {
           ? 'Tap again to open transactions in Activity'
           : 'Tap to highlight on chart',
       onTap: onTap,
-      child: isSelected
-          ? Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-              child: Material(
-                color: sliceColor.withValues(alpha: isDark ? 0.18 : 0.10),
-                borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                child: inkRow,
-              ),
-            )
-          : inkRow,
+      child: Material(
+        color: isSelected
+            ? sliceColor.withValues(alpha: isDark ? 0.18 : 0.10)
+            : Colors.transparent,
+        child: InkWell(
+          key: ValueKey('spending_cat_${cat.slug}'),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Row(
+              children: [
+                // The selected row's edge carries the slice colour, so the
+                // link to the chart doesn't rest on the tint alone.
+                Container(
+                  key: isSelected
+                      ? ValueKey('spending_cat_accent_${cat.slug}')
+                      : null,
+                  width: 4,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: isSelected ? sliceColor : Colors.transparent,
+                    borderRadius: const BorderRadius.horizontal(
+                      right: Radius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                CategoryDisc(category: cat),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
+                    child: stacked
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              name,
+                              const SizedBox(height: 2),
+                              amount,
+                              const SizedBox(height: 2),
+                              meta,
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    name,
+                                    const SizedBox(height: 2),
+                                    meta,
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              amount,
+                            ],
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

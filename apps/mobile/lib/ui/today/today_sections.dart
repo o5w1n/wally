@@ -2,11 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/accra_time.dart';
 import '../../data/db/wally_database.dart';
-import '../../domain/ledger_totals.dart';
+import '../shared/wally_card.dart';
 import '../theme/wally_theme.dart';
-
-/// Text scale at which multi-column strips stack vertically (A11Y-5).
-const double _stackedTextScale = 1.5;
 
 /// Compact banner shown on Today when MoMo SMS capture is off or revoked.
 class TodayCaptureBanner extends StatelessWidget {
@@ -67,345 +64,203 @@ class TodayCaptureBanner extends StatelessWidget {
   }
 }
 
-/// MoMo balance and Spending-by-category link row below the cycle strip.
-class TodayMoMoBalanceRow extends StatelessWidget {
-  const TodayMoMoBalanceRow({
+/// Today's one summary card: MoMo balance and cash on hand side by side, the
+/// Spending link, and the Unrecognised count as a quiet row when above 0.
+///
+/// In summary-only mode the hero already shows the balance, so the card
+/// carries cash and the links only.
+class TodaySummaryCard extends StatelessWidget {
+  const TodaySummaryCard({
     super.key,
     required this.summaryOnly,
     required this.latestBalance,
+    required this.cashPesewas,
+    required this.unrecognisedCount,
     required this.blur,
     required this.nowUtc,
-    required this.onTap,
+    required this.onTapSpending,
+    required this.onTapUnrecognised,
   });
 
   final bool summaryOnly;
   final Transaction? latestBalance;
+
+  /// Withdrawn cash still on hand; the column shows only when above 0.
+  final int cashPesewas;
+  final int unrecognisedCount;
   final bool blur;
   final DateTime nowUtc;
-  final VoidCallback onTap;
+  final VoidCallback onTapSpending;
+  final VoidCallback onTapUnrecognised;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
-    final balance = latestBalance?.balanceAfterPesewas;
-
-    final Widget body;
-    if (summaryOnly) {
-      body = Text(
-        'Spending by category',
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
-      );
-    } else {
-      final subLine = balance != null
-          ? 'as of ${AccraTime.formatRelativeDateTime(latestBalance!.occurredAt, nowUtc: nowUtc)} · Spending by category'
-          : 'No MoMo balance yet · Spending by category';
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 2,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'MoMo balance',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (balance != null)
-                WallyMoneyText(
-                  balance,
-                  blurred: blur,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subLine,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.mutedText,
-            ),
-          ),
-        ],
-      );
-    }
-
-    return MergeSemantics(
-      child: Semantics(
-        hint: 'View spending by category',
-        button: true,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(child: body),
-                  const SizedBox(width: 8),
-                  Icon(Icons.chevron_right, size: 22, color: brand.primaryFill),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    final balance = summaryOnly ? null : latestBalance?.balanceAfterPesewas;
+    final figure = theme.textTheme.titleLarge?.copyWith(
+      fontWeight: FontWeight.w600,
     );
-  }
-}
+    final meta = theme.textTheme.bodyMedium?.copyWith(
+      color: semantic.mutedText,
+    );
 
-/// Frameless Money in · Outflow · Fees cycle strip on Today.
-class TodayCycleMetricsStrip extends StatelessWidget {
-  const TodayCycleMetricsStrip({
-    super.key,
-    required this.totals,
-    required this.blur,
-    required this.onTap,
-  });
-
-  final PeriodTotals totals;
-  final bool blur;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final semantic = WallyTheme.semanticOf(context);
-    final colors = theme.colorScheme;
-    final stacked =
-        MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
-    final outflowValue = totals.totalOutflow > 0 ? -totals.totalOutflow : 0;
-
-    final content = stacked
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final balanceBlock = balance == null
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _StackedMetricRow(
-                label: 'Money in',
-                pesewas: totals.moneyIn,
-                showSign: true,
-                blur: blur,
-                color: semantic.positive,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: WallyMoneyText(balance, blurred: blur, style: figure),
               ),
-              const SizedBox(height: 8),
-              _StackedMetricRow(
-                label: 'Outflow',
-                pesewas: outflowValue,
-                blur: blur,
-                color: colors.onSurface,
-              ),
-              const SizedBox(height: 8),
-              _StackedMetricRow(
-                label: 'Fees',
-                pesewas: totals.fees,
-                blur: blur,
-                color: semantic.warning,
-                labelColor: semantic.warning,
-              ),
-            ],
-          )
-        : Row(
-            children: [
-              Expanded(
-                child: _MetricColumn(
-                  label: 'Money in',
-                  pesewas: totals.moneyIn,
-                  showSign: true,
-                  blur: blur,
-                  color: semantic.positive,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _MetricColumn(
-                  label: 'Outflow',
-                  pesewas: outflowValue,
-                  blur: blur,
-                  color: colors.onSurface,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _MetricColumn(
-                  label: 'Fees',
-                  pesewas: totals.fees,
-                  blur: blur,
-                  color: semantic.warning,
-                  labelColor: semantic.warning,
-                ),
+              const SizedBox(height: 2),
+              Text(
+                'MoMo · as of ${AccraTime.formatRelativeDateTime(latestBalance!.occurredAt, nowUtc: nowUtc)}',
+                style: meta,
               ),
             ],
           );
-
-    return MergeSemantics(
-      child: Semantics(
-        hint: 'View spending by category',
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: content,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MetricColumn extends StatelessWidget {
-  const _MetricColumn({
-    required this.label,
-    required this.pesewas,
-    required this.blur,
-    required this.color,
-    this.showSign = false,
-    this.labelColor,
-  });
-
-  final String label;
-  final int pesewas;
-  final bool blur;
-  final Color color;
-  final bool showSign;
-  final Color? labelColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final semantic = WallyTheme.semanticOf(context);
-    return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: labelColor ?? semantic.mutedText,
-            ),
-          ),
-          const SizedBox(height: 4),
-          WallyMoneyText(
-            pesewas,
-            blurred: blur,
-            showSign: showSign,
-            trimZeroDecimals: true,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StackedMetricRow extends StatelessWidget {
-  const _StackedMetricRow({
-    required this.label,
-    required this.pesewas,
-    required this.blur,
-    required this.color,
-    this.showSign = false,
-    this.labelColor,
-  });
-
-  final String label;
-  final int pesewas;
-  final bool blur;
-  final Color color;
-  final bool showSign;
-  final Color? labelColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final semantic = WallyTheme.semanticOf(context);
-    return MergeSemantics(
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 2,
-          children: [
-            Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: labelColor ?? semantic.mutedText,
+    // Cash is a quiet inline row under the balance, never a second column:
+    // two figures side by side wrap mid-amount on a 360 dp phone.
+    final cashRow = cashPesewas <= 0
+        ? null
+        : MergeSemantics(
+            child: SizedBox(
+              key: const ValueKey('today_cash_pool_row'),
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 2,
+                children: [
+                  Text('Cash on hand', style: meta),
+                  WallyMoneyText(
+                    cashPesewas,
+                    key: const ValueKey('today_cash_pool_amount'),
+                    blurred: blur,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-            WallyMoneyText(
-              pesewas,
-              blurred: blur,
-              showSign: showSign,
-              trimZeroDecimals: true,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+          );
 
-/// Action row on Today (e.g. Unrecognised badge) linking to Activity.
-class TodayActionRow extends StatelessWidget {
-  const TodayActionRow({
-    super.key,
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final semantic = WallyTheme.semanticOf(context);
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
+    final figures = [?balanceBlock, ?cashRow];
+    final Widget? figuresRow = figures.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 20, color: iconColor),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              for (var i = 0; i < figures.length; i++) ...[
+                if (i > 0) const SizedBox(height: 12),
+                figures[i],
+              ],
+            ],
+          );
+
+    final spendingLink = Row(
+      children: [
+        Icon(
+          Icons.pie_chart_outline_rounded,
+          size: 20,
+          color: brand.primaryFill,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Spending',
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: brand.primaryFill,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Icon(Icons.chevron_right, size: 20, color: brand.primaryFill),
+      ],
+    );
+
+    return WallyCard(
+      key: const ValueKey('today_summary_card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MergeSemantics(
+            child: Semantics(
+              hint: 'View spending by category',
+              button: true,
+              child: InkWell(
+                key: const ValueKey('today_momo_balance_row'),
+                onTap: onTapSpending,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (figuresRow != null) ...[
+                        figuresRow,
+                        const SizedBox(height: 16),
+                      ],
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 24),
+                        child: spendingLink,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right, size: 20, color: semantic.mutedText),
-            ],
+            ),
           ),
-        ),
+          if (unrecognisedCount > 0) ...[
+            const WallyCardDivider(indent: 20),
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  key: const ValueKey('today_unrecognised_badge'),
+                  onTap: onTapUnrecognised,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.help_outline,
+                            size: 20,
+                            color: semantic.warning,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '$unrecognisedCount Unrecognised',
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w500,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 20,
+                            color: semantic.mutedText,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

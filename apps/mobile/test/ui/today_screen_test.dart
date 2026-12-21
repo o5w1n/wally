@@ -9,6 +9,7 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_mobile/ui/shared/transaction_row.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_mobile/ui/today/today_hero.dart';
 import 'package:wally_parser/wally_parser.dart';
@@ -162,9 +163,13 @@ void main() {
         find.byKey(const ValueKey('today_momo_balance_card')),
         findsNothing,
       );
-      expect(find.byKey(const ValueKey('today_cycle_strip')), findsOneWidget);
+      expect(find.byKey(const ValueKey('today_cycle_strip')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('today_momo_balance_row')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('today_cash_pool_row')), findsNothing);
-      expect(find.text('Fees'), findsOneWidget);
+      expect(find.text('Spending'), findsOneWidget);
       expect(find.byKey(const ValueKey('today_to_sort_badge')), findsNothing);
       expect(
         find.byKey(const ValueKey('today_unrecognised_badge')),
@@ -189,16 +194,21 @@ void main() {
         find.byKey(const ValueKey('today_safe_to_spend_card')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('today_cycle_strip')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('today_momo_balance_row')),
+        findsOneWidget,
+      );
       expect(find.text('GH₵100'), findsOneWidget);
-      expect(find.text('/ day · 10 days left'), findsOneWidget);
+      expect(find.text('/ day · 10d left'), findsOneWidget);
       expect(find.text('GH₵2,500.00'), findsOneWidget);
       expect(find.textContaining('as of today at 09:00'), findsOneWidget);
 
-      // Toggle balance blur -> masks amounts.
+      // Toggle balance blur -> masks amounts without extra blur banner copy.
       await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
       await tester.pumpAndSettle();
       expect(find.text('GH₵ ••••'), findsWidgets);
+      expect(find.text('Amounts hidden for privacy'), findsNothing);
+      expect(find.textContaining('tap eye icon to show'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -231,17 +241,14 @@ void main() {
       await pumpApp(tester);
 
       // Notification tap opened SortSheet automatically for t-sort-1.
-      expect(find.text('To Sort'), findsOneWidget);
-      expect(find.text('KWAME BOATENG'), findsWidgets);
+      expect(find.byKey(const ValueKey('sort_summary')), findsOneWidget);
+      expect(find.text('Kwame Boateng'), findsWidgets);
 
       // Close SortSheet and inspect Today screen badges & over-budget copy.
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Over budget by GH₵30.75 · GH₵0.75 in fees this cycle'),
-        findsOneWidget,
-      );
+      expect(find.text('Over by GH₵30.75 · 10d left'), findsOneWidget);
       expect(find.text('1 to sort'), findsOneWidget);
 
       // Tapping "+" opens Quick-log without switching active tab.
@@ -380,6 +387,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('today_screen')), findsOneWidget);
       expect(find.byKey(const ValueKey('wally_list_skeleton')), findsOneWidget);
+      expect(find.textContaining('No activity yet'), findsNothing);
       expect(find.textContaining('No transactions yet'), findsNothing);
     },
   );
@@ -402,12 +410,12 @@ void main() {
   );
 
   testWidgets(
-    'F-3 Cancel in edit mode reverts, and Close asks before discarding',
+    'F-3 Cancel in edit mode reverts, and Back asks before discarding',
     (tester) async {
       await insertOutflow(id: 't-edit', amountPesewas: 5000);
       await pumpApp(tester);
 
-      await tester.tap(find.text('KOFI STORES'));
+      await tester.tap(find.text('Kofi Stores'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('detail_edit_toggle_button')));
       await tester.pumpAndSettle();
@@ -418,7 +426,9 @@ void main() {
         find.byKey(const ValueKey('detail_amount_field')),
         '75.00',
       );
-      await tester.tap(find.byKey(const ValueKey('detail_close_button')));
+      await tester.pump();
+      // Edit mode has one way out (Cancel); Back still asks first.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Discard changes?'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));
@@ -446,7 +456,9 @@ void main() {
         find.byKey(const ValueKey('detail_amount_field')),
         '75.00',
       );
-      await tester.tap(find.byKey(const ValueKey('detail_close_button')));
+      await tester.pump();
+      // Edit mode has one way out (Cancel); Back still asks first.
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('detail_discard_confirm')));
       await tester.pumpAndSettle();
@@ -462,7 +474,7 @@ void main() {
     await insertOutflow(id: 't-note', amountPesewas: 5000, note: 'lunch');
     await pumpApp(tester);
 
-    await tester.tap(find.text('KOFI STORES'));
+    await tester.tap(find.text('Kofi Stores'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('detail_edit_toggle_button')));
     await tester.pumpAndSettle();
@@ -555,12 +567,9 @@ void main() {
 
       await pumpApp(tester);
 
-      expect(find.text('1 Dec - 31 Dec'), findsOneWidget);
+      expect(find.text('1 Dec - 31 Dec'), findsNothing);
       expect(find.byKey(const ValueKey('today_hero_butter')), findsOneWidget);
-      expect(
-        find.text('/ day · 16% of budget left · 10 days left'),
-        findsOneWidget,
-      );
+      expect(find.text('/ day · 10d left'), findsOneWidget);
 
       final pill = find.byKey(const ValueKey('today_to_sort_badge'));
       expect(
@@ -709,7 +718,7 @@ void main() {
   });
 
   testWidgets(
-    'Today pins a status-bar backdrop that switches from hero colour to canvas when scrolled past hero',
+    'Today pins a status-bar backdrop that switches from hero colour to page when scrolled past hero',
     (tester) async {
       await db.budgetPlanDao.updatePlan(budgetPesewas: 500000);
       for (var i = 0; i < 6; i++) {
@@ -732,6 +741,7 @@ void main() {
         );
       }
 
+      tester.view.physicalSize = const Size(1080, 1350);
       tester.view.padding = const FakeViewPadding(top: 144);
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
@@ -741,6 +751,15 @@ void main() {
       final backdropFinder = find.byKey(
         const ValueKey('today_status_bar_backdrop'),
       );
+      // Sections are separated by space; hairlines only sit inside cards,
+      // inset under the row text.
+      final dividers = tester.widgetList<Divider>(
+        find.descendant(
+          of: find.byKey(const ValueKey('today_screen')),
+          matching: find.byType(Divider),
+        ),
+      );
+      expect(dividers.every((d) => (d.indent ?? 0) > 0), isTrue);
       expect(backdropFinder, findsOneWidget);
       expect(
         tester.widget<ColoredBox>(backdropFinder).color,
@@ -751,8 +770,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('today_screen')),
+          matching: find.byType(TransactionRow, skipOffstage: false),
+        ),
+        findsNWidgets(3),
+      );
+      expect(
         tester.widget<ColoredBox>(backdropFinder).color,
-        WallyBrandPalette.light.surface,
+        WallyBrandPalette.light.page,
       );
     },
   );

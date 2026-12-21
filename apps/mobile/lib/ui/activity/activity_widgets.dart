@@ -12,25 +12,6 @@ const Duration activityRowEntranceDuration = Duration(milliseconds: 220);
 const Duration activityRowStaggerDelay = Duration(milliseconds: 35);
 const int activityMaxStaggeredRows = 8;
 
-/// Rounded bridge connecting the Deep Green header band to the lower canvas.
-class ActivityHeaderCanvasBridge extends StatelessWidget {
-  const ActivityHeaderCanvasBridge({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: WallyBrandPalette.light.deepGreen,
-      child: Container(
-        height: 16,
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-      ),
-    );
-  }
-}
-
 /// First-load staggered vertical rise + fade for up to [activityMaxStaggeredRows].
 class ActivityStaggeredRowEntrance extends StatelessWidget {
   const ActivityStaggeredRowEntrance({
@@ -80,7 +61,7 @@ class ActivityStaggeredRowEntrance extends StatelessWidget {
   }
 }
 
-/// Compact Money in · Outflow · Fees summary strip for the selected cycle.
+/// Compact Money in · Money out · Fees summary strip for the selected cycle.
 class ActivitySummaryStrip extends StatelessWidget {
   const ActivitySummaryStrip({
     super.key,
@@ -98,7 +79,6 @@ class ActivitySummaryStrip extends StatelessWidget {
     final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
     final colors = theme.colorScheme;
-    final outflowValue = totals.totalOutflow > 0 ? -totals.totalOutflow : 0;
 
     if (stacked) {
       return Column(
@@ -113,8 +93,8 @@ class ActivitySummaryStrip extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           _SummaryStackedRow(
-            label: 'Outflow',
-            pesewas: outflowValue,
+            label: 'Money out',
+            pesewas: totals.totalOutflow,
             blur: blur,
             color: colors.onSurface,
           ),
@@ -130,35 +110,42 @@ class ActivitySummaryStrip extends StatelessWidget {
       );
     }
 
-    return Row(
+    // Two figures fit side by side on a 360 dp phone; a third wraps
+    // mid-amount, so Fees sits on its own line below.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: _SummaryColumn(
-            label: 'Money in',
-            pesewas: totals.moneyIn,
-            showSign: true,
-            blur: blur,
-            color: semantic.positive,
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _SummaryColumn(
+                label: 'Money in',
+                pesewas: totals.moneyIn,
+                showSign: true,
+                blur: blur,
+                color: semantic.positive,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _SummaryColumn(
+                label: 'Money out',
+                pesewas: totals.totalOutflow,
+                blur: blur,
+                color: colors.onSurface,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _SummaryColumn(
-            label: 'Outflow',
-            pesewas: outflowValue,
-            blur: blur,
-            color: colors.onSurface,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _SummaryColumn(
-            label: 'Fees',
-            pesewas: totals.fees,
-            blur: blur,
-            color: semantic.warning,
-            labelColor: semantic.warning,
-          ),
+        const SizedBox(height: 12),
+        _SummaryStackedRow(
+          label: 'Fees',
+          pesewas: totals.fees,
+          blur: blur,
+          color: semantic.warning,
+          labelColor: semantic.warning,
+          compact: true,
         ),
       ],
     );
@@ -172,7 +159,6 @@ class _SummaryColumn extends StatelessWidget {
     required this.blur,
     required this.color,
     this.showSign = false,
-    this.labelColor,
   });
 
   final String label;
@@ -180,7 +166,6 @@ class _SummaryColumn extends StatelessWidget {
   final bool blur;
   final Color color;
   final bool showSign;
-  final Color? labelColor;
 
   @override
   Widget build(BuildContext context) {
@@ -193,7 +178,7 @@ class _SummaryColumn extends StatelessWidget {
           Text(
             label,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: labelColor ?? semantic.mutedText,
+              color: semantic.mutedText,
             ),
           ),
           const SizedBox(height: 2),
@@ -201,9 +186,8 @@ class _SummaryColumn extends StatelessWidget {
             pesewas,
             blurred: blur,
             showSign: showSign,
-            trimZeroDecimals: true,
             style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: color,
             ),
           ),
@@ -221,6 +205,7 @@ class _SummaryStackedRow extends StatelessWidget {
     required this.color,
     this.showSign = false,
     this.labelColor,
+    this.compact = false,
   });
 
   final String label;
@@ -230,10 +215,16 @@ class _SummaryStackedRow extends StatelessWidget {
   final bool showSign;
   final Color? labelColor;
 
+  /// A secondary line: the amount at body size instead of title size.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
+    final amountStyle = compact
+        ? theme.textTheme.bodyLarge
+        : theme.textTheme.titleMedium;
     return MergeSemantics(
       child: SizedBox(
         width: double.infinity,
@@ -253,9 +244,8 @@ class _SummaryStackedRow extends StatelessWidget {
               pesewas,
               blurred: blur,
               showSign: showSign,
-              trimZeroDecimals: true,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+              style: amountStyle?.copyWith(
+                fontWeight: FontWeight.w600,
                 color: color,
               ),
             ),

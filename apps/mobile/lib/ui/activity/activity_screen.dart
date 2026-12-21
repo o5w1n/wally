@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +12,7 @@ import '../../providers/daily_loop_providers.dart';
 import '../shared/enable_capture_sheet.dart';
 import '../theme/wally_theme.dart';
 import 'activity_all_tab.dart';
+import 'activity_filter_sheet.dart';
 import 'activity_queue_tabs.dart';
 import 'activity_widgets.dart';
 
@@ -35,6 +38,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
   ActivityDirectionFilter _directionFilter = ActivityDirectionFilter.all;
   String? _selectedCategoryId;
   int _cycleOffset = 0;
+  bool _searchOpen = false;
 
   bool _allAnimatedOnce = false;
   bool _toSortAnimatedOnce = false;
@@ -90,6 +94,28 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
     }
   }
 
+  void _closeSearch() {
+    _searchController.clear();
+    setState(() => _searchOpen = false);
+  }
+
+  Future<void> _openFilterSheet(
+    BuildContext context,
+    List<Category> categories,
+  ) async {
+    final result = await showActivityFilterSheet(
+      context,
+      categories: categories,
+      initialDirection: _directionFilter,
+      initialCategoryId: _selectedCategoryId,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _directionFilter = result.$1;
+      _selectedCategoryId = result.$2;
+    });
+  }
+
   @override
   void dispose() {
     _tabController.dispose();
@@ -120,103 +146,93 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
     final cycle = AccraCycle.forOffset(nowUtc, startDay, _cycleOffset);
     final topInset = MediaQuery.paddingOf(context).top;
     final theme = Theme.of(context);
-    const brandLight = WallyBrandPalette.light;
+    final brand = WallyTheme.brandOf(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final activeFilterCount =
+        (_directionFilter != ActivityDirectionFilter.all ? 1 : 0) +
+        (_selectedCategoryId != null ? 1 : 0);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
         key: const ValueKey('activity_screen'),
+        backgroundColor: brand.page,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ColoredBox(
+            Padding(
               key: const ValueKey('activity_header_band'),
-              color: brandLight.deepGreen,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Activity',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              color: brandLight.paper,
-                              fontWeight: FontWeight.w700,
+              padding: EdgeInsets.fromLTRB(20, topInset + 12, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AnimatedBuilder(
+                    animation: _tabController,
+                    builder: (context, _) {
+                      final onAll = _tabController.index == 0;
+                      if (onAll && _searchOpen) {
+                        return _ActivitySearchRow(
+                          controller: _searchController,
+                          onChanged: () => setState(() {}),
+                          onClose: _closeSearch,
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    'Activity',
+                                    style: theme.textTheme.headlineSmall
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                _ActivityCaptureStatus(
+                                  permissionState: appState?.smsPermissionState,
+                                  scanState: scanState,
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                        _ActivityCapturePill(
-                          permissionState: appState?.smsPermissionState,
-                          scanState: scanState,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    AnimatedBuilder(
-                      animation: _tabController,
-                      builder: (context, _) {
-                        final selected = _tabController.index;
-                        return TabBar(
-                          controller: _tabController,
-                          isScrollable: true,
-                          tabAlignment: TabAlignment.start,
-                          dividerColor: Colors.transparent,
-                          splashBorderRadius: BorderRadius.circular(999),
-                          indicatorSize: TabBarIndicatorSize.tab,
-                          labelPadding: const EdgeInsets.only(right: 8),
-                          indicatorPadding: EdgeInsets.zero,
-                          onTap: (_) => HapticFeedback.selectionClick(),
-                          indicator: BoxDecoration(
-                            color: brandLight.butter,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          labelColor: brandLight.charcoal,
-                          unselectedLabelColor: brandLight.paper,
-                          labelStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                          unselectedLabelStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                          tabs: [
-                            _SegmentedPillTab(
-                              label: 'All',
-                              selected: selected == 0,
+                          if (onAll) ...[
+                            IconButton(
+                              key: const ValueKey('activity_search_button'),
+                              tooltip: 'Search',
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _searchOpen = true),
+                              icon: const Icon(Icons.search),
                             ),
-                            _SegmentedPillTab(
-                              label: toSortCount > 0
-                                  ? 'To Sort ($toSortCount)'
-                                  : 'To Sort',
-                              selected: selected == 1,
-                            ),
-                            _SegmentedPillTab(
-                              label: unrecognisedCount > 0
-                                  ? 'Unrecognised ($unrecognisedCount)'
-                                  : 'Unrecognised',
-                              selected: selected == 2,
+                            _ActivityFilterControl(
+                              activeCount: activeFilterCount,
+                              onPressed: () =>
+                                  _openFilterSheet(context, categories),
                             ),
                           ],
-                        );
-                      },
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _ActivitySegments(
+                      controller: _tabController,
+                      toSortCount: toSortCount,
+                      unrecognisedCount: unrecognisedCount,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
             Expanded(
@@ -262,6 +278,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                   ActivityUnrecognisedTab(
                     unrecognised: unrecognised,
                     isLoading: !unrecognisedAsync.hasValue,
+                    nowUtc: nowUtc,
                     animateOnFirstLoad: !_unrecognisedAnimatedOnce,
                     onFirstLoadAnimated: () {
                       if (!_unrecognisedAnimatedOnce && mounted) {
@@ -279,37 +296,227 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
   }
 }
 
-class _SegmentedPillTab extends StatelessWidget {
-  const _SegmentedPillTab({required this.label, required this.selected});
+/// All · To sort · Unrecognised as one segmented control. Counts show only
+/// above 0 (VIS-3), in amber (CON-4). Each segment is as wide as its label,
+/// with the spare width shared out, and the control scrolls instead of
+/// clipping once the labels no longer fit.
+class _ActivitySegments extends StatelessWidget {
+  const _ActivitySegments({
+    required this.controller,
+    required this.toSortCount,
+    required this.unrecognisedCount,
+  });
 
-  final String label;
-  final bool selected;
+  final TabController controller;
+  final int toSortCount;
+  final int unrecognisedCount;
+
+  static const double _minLabelPadding = 12;
+  static const double _countGap = 6;
+  static const List<String> _labels = ['All', 'To sort', 'Unrecognised'];
+  static const TextStyle _labelStyle = TextStyle(
+    fontFamily: 'Montserrat',
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
 
   @override
   Widget build(BuildContext context) {
-    const brandLight = WallyBrandPalette.light;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return Tab(
-      height: 48,
-      child: AnimatedContainer(
-        duration: reduceMotion ? Duration.zero : WallyMotion.filterPill,
-        curve: WallyMotion.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: selected
-              ? Colors.transparent
-              : brandLight.paper.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(999),
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    final semantic = WallyTheme.semanticOf(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final counts = [0, toSortCount, unrecognisedCount];
+
+    double measure(String text) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: _labelStyle),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    Widget segment(String label, int count) {
+      // 46 + the TabBar's 2 dp indicator weight = a 48 dp target (A11Y-2).
+      return Tab(
+        height: 46,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, maxLines: 1),
+            if (count > 0) ...[
+              const SizedBox(width: _countGap),
+              Text(
+                '$count',
+                style: TextStyle(
+                  color: semantic.warning,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
         ),
-        alignment: Alignment.center,
-        child: Text(label),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var contentWidth = 0.0;
+        for (var i = 0; i < _labels.length; i++) {
+          contentWidth += measure(_labels[i]);
+          if (counts[i] > 0) {
+            contentWidth += _countGap + measure('${counts[i]}');
+          }
+        }
+        final spare =
+            (constraints.maxWidth - contentWidth) / (2 * _labels.length);
+        final labelPadding = math.max(_minLabelPadding, spare).floorToDouble();
+
+        // Clipped so tabs scrolling at large text tuck under the pill's
+        // rounded ends instead of a hard edge.
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: brand.ink.withValues(alpha: 0.06)),
+            child: TabBar(
+              controller: controller,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              dividerColor: Colors.transparent,
+              splashBorderRadius: BorderRadius.circular(20),
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicatorPadding: const EdgeInsets.all(4),
+              labelPadding: EdgeInsets.symmetric(horizontal: labelPadding),
+              onTap: (_) => HapticFeedback.selectionClick(),
+              indicator: BoxDecoration(
+                color: segmentPillColor(context),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 6,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              labelColor: theme.colorScheme.onSurface,
+              unselectedLabelColor: semantic.mutedText,
+              labelStyle: _labelStyle,
+              unselectedLabelStyle: _labelStyle.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+              tabs: [
+                for (var i = 0; i < _labels.length; i++)
+                  segment(_labels[i], counts[i]),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Filter as a plain icon; while filters are on it becomes a tonal pill that
+/// names how many, so the active state is never hidden.
+class _ActivityFilterControl extends StatelessWidget {
+  const _ActivityFilterControl({
+    required this.activeCount,
+    required this.onPressed,
+  });
+
+  final int activeCount;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    const key = ValueKey('activity_filter_button');
+    if (activeCount == 0) {
+      return IconButton(
+        key: key,
+        tooltip: 'Filter',
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        onPressed: onPressed,
+        icon: const Icon(Icons.tune),
+      );
+    }
+    return FilledButton.tonalIcon(
+      key: key,
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: const StadiumBorder(),
+      ),
+      icon: const Icon(Icons.tune, size: 18),
+      label: Text(
+        'Filter · $activeCount',
+        style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
       ),
     );
   }
 }
 
-class _ActivityCapturePill extends StatelessWidget {
-  const _ActivityCapturePill({
+class _ActivitySearchRow extends StatelessWidget {
+  const _ActivitySearchRow({
+    required this.controller,
+    required this.onChanged,
+    required this.onClose,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('activity_search_field'),
+            controller: controller,
+            autofocus: true,
+            onChanged: (_) => onChanged(),
+            textInputAction: TextInputAction.search,
+            style: theme.textTheme.bodyLarge,
+            decoration: InputDecoration(
+              hintText: 'Search',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: brand.raisedSurface,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('activity_search_close'),
+          onPressed: onClose,
+          style: TextButton.styleFrom(
+            foregroundColor: brand.primaryFill,
+            minimumSize: const Size(48, 48),
+          ),
+          child: const Text('Cancel'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Capture status under the title (VIS-2).
+class _ActivityCaptureStatus extends StatelessWidget {
+  const _ActivityCaptureStatus({
     required this.permissionState,
     required this.scanState,
   });
@@ -320,57 +527,47 @@ class _ActivityCapturePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const brandLight = WallyBrandPalette.light;
+    final semantic = WallyTheme.semanticOf(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: semantic.mutedText,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
 
     if (scanState.isScanning) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: brandLight.paper.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          'Reading messages: ${scanState.done} of ${scanState.total}',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: brandLight.paper,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
+      return Text(
+        scanState.total > 0
+            ? 'Reading messages: ${scanState.done} of ${scanState.total}'
+            : 'Reading messages',
+        style: muted,
       );
     }
 
     if (permissionState != SmsPermissionState.granted) {
-      return Material(
-        color: brandLight.butter,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () =>
-              showEnableCaptureSheet(context, permissionState: permissionState),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Center(
+      return InkWell(
+        onTap: () =>
+            showEnableCaptureSheet(context, permissionState: permissionState),
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline, size: 18, color: semantic.warning),
+              const SizedBox(width: 6),
+              Flexible(
                 child: Text(
                   'Capture off: tap to turn on',
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: brandLight.charcoal,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       );
     }
 
-    return Text(
-      'Up to date',
-      style: theme.textTheme.bodyMedium?.copyWith(
-        color: brandLight.onGreenMuted,
-      ),
-    );
+    return Text('Up to date', style: muted);
   }
 }

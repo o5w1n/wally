@@ -18,6 +18,7 @@ class WallyAnimatedMoneyText extends StatefulWidget {
     this.duration = WallyMotion.heroCountUp,
     this.style,
     this.textAlign,
+    this.smallPesewas = false,
   });
 
   final int pesewas;
@@ -28,6 +29,7 @@ class WallyAnimatedMoneyText extends StatefulWidget {
   final Duration duration;
   final TextStyle? style;
   final TextAlign? textAlign;
+  final bool smallPesewas;
 
   @override
   State<WallyAnimatedMoneyText> createState() => _WallyAnimatedMoneyTextState();
@@ -135,6 +137,7 @@ class _WallyAnimatedMoneyTextState extends State<WallyAnimatedMoneyText>
           trimZeroDecimals: widget.trimZeroDecimals,
           style: widget.style,
           textAlign: widget.textAlign,
+          smallPesewas: widget.smallPesewas,
         );
       },
     );

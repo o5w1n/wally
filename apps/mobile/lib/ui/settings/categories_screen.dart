@@ -9,8 +9,11 @@ import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/transaction_row.dart';
+import '../shared/wally_card.dart';
 import '../shared/wally_motion_widgets.dart';
-import '../theme/category_colors.dart';
+import '../shared/wally_page_header.dart';
+import '../shared/wally_sheet.dart';
 import '../theme/wally_theme.dart';
 
 /// Manage categories: add custom categories, edit, or hide (CUS-4, §7.1).
@@ -29,12 +32,8 @@ class CategoriesScreen extends ConsumerWidget {
     BuildContext context, {
     Category? existing,
   }) async {
-    await showModalBottomSheet<void>(
-      useRootNavigator: true,
+    await showWallySheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
       builder: (_) => _CategoryEditorSheet(
         existing: existing,
         isSystemProtected:
@@ -51,153 +50,119 @@ class CategoriesScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
-    final topInset = MediaQuery.paddingOf(context).top;
-    const headerBrand = WallyBrandPalette.light;
-    final canvas = theme.scaffoldBackgroundColor;
+
+    Widget row({
+      required Key key,
+      required Widget leading,
+      required String title,
+      String? subtitle,
+      Color? titleColor,
+      required VoidCallback onTap,
+    }) {
+      return MergeSemantics(
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+              child: Row(
+                children: [
+                  leading,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: titleColor,
+                          ),
+                        ),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: semantic.mutedText,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right, color: semantic.mutedText),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      value: wallyPageOverlayStyle(context),
       child: Scaffold(
         key: const ValueKey('categories_screen'),
+        backgroundColor: brand.page,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ColoredBox(
-              color: headerBrand.deepGreen,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            WallyPageHeader(
+              title: 'Categories',
+              onBack: () => Navigator.of(context).pop(),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(top: 8, bottom: 32),
                 children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(4, topInset + 4, 8, 8),
-                    child: Row(
+                  WallyCard(
+                    child: Column(
                       children: [
-                        IconButton(
-                          tooltip: 'Back',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
+                        for (final cat in categories) ...[
+                          row(
+                            key: ValueKey('category_row_${cat.id}'),
+                            leading: CategoryDisc(category: cat),
+                            title: cat.name,
+                            // Counted is the default; only the exception is
+                            // worth a second line.
+                            subtitle: cat.excludeFromTotals
+                                ? 'Excluded from totals'
+                                : null,
+                            onTap: () =>
+                                _openCategoryEditor(context, existing: cat),
                           ),
-                          icon: Icon(
-                            Icons.arrow_back,
-                            color: headerBrand.paper,
-                          ),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              'Categories',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: headerBrand.paper,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          const WallyCardDivider(),
+                        ],
+                        row(
+                          key: const ValueKey('add_category_button'),
+                          leading: Container(
+                            key: const ValueKey('categories_add_row'),
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: brand.ink.withValues(alpha: 0.06),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.add,
+                              size: 22,
+                              color: brand.primaryFill,
                             ),
                           ),
+                          title: 'Add category',
+                          titleColor: brand.primaryFill,
+                          onTap: () => _openCategoryEditor(context),
                         ),
                       ],
                     ),
                   ),
-                  Container(
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: canvas,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                    ),
-                  ),
                 ],
-              ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.only(bottom: 32),
-                itemCount: categories.length + 1,
-                separatorBuilder: (_, _) =>
-                    const Divider(height: 1, indent: 72),
-                itemBuilder: (context, index) {
-                  if (index == categories.length) {
-                    return ListTile(
-                      key: const ValueKey('add_category_button'),
-                      minVerticalPadding: 12,
-                      leading: CircleAvatar(
-                        key: const ValueKey('categories_add_row'),
-                        radius: 20,
-                        backgroundColor: brand.primaryFill.withValues(
-                          alpha: 0.14,
-                        ),
-                        child: Icon(
-                          Icons.add,
-                          size: 20,
-                          color: legibleIconColor(
-                            brand.primaryFill,
-                            canvas,
-                            theme.brightness,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        '+ Add category',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: brand.primaryFill,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      trailing: Icon(
-                        Icons.chevron_right,
-                        color: semantic.mutedText,
-                      ),
-                      onTap: () => _openCategoryEditor(context),
-                    );
-                  }
-
-                  final cat = categories[index];
-                  final color = CategoryColors.resolveFill(
-                    cat.colorHex,
-                    theme.brightness,
-                  );
-                  final iconColor = CategoryColors.resolveIconColor(
-                    cat.colorHex,
-                    canvas,
-                    theme.brightness,
-                  );
-                  return ListTile(
-                    key: ValueKey('category_row_${cat.id}'),
-                    minVerticalPadding: 10,
-                    leading: CircleAvatar(
-                      radius: 20,
-                      backgroundColor: color.withValues(alpha: 0.14),
-                      child: Icon(
-                        categoryIconData(cat.icon),
-                        size: 20,
-                        color: iconColor,
-                      ),
-                    ),
-                    title: Text(
-                      cat.name,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: Text(
-                      cat.excludeFromTotals
-                          ? 'Excluded from totals'
-                          : 'Counted in totals',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: semantic.mutedText,
-                      ),
-                    ),
-                    trailing: Icon(
-                      Icons.chevron_right,
-                      color: semantic.mutedText,
-                    ),
-                    onTap: () => _openCategoryEditor(context, existing: cat),
-                  );
-                },
               ),
             ),
           ],

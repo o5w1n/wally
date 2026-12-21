@@ -100,7 +100,7 @@ final _screens = <_Screen>[
     await t.pumpAndSettle();
   }, onboarding: _Onboarding.permissionGranted),
   _Screen('Today', (_) async {}),
-  _Screen('Spending by category', (t) => _tapKey(t, 'today_cycle_strip')),
+  _Screen('Spending by category', (t) => _tapKey(t, 'today_momo_balance_row')),
   _Screen('Activity', (t) => _tapKey(t, 'nav_activity')),
   _Screen('Activity / To Sort', (t) => _tapKey(t, 'today_to_sort_badge')),
   _Screen(
@@ -489,15 +489,13 @@ void main() {
     await pumpScreen(tester, const _Screen('Activity', _openActivity));
     expect(
       find.bySemanticsLabel(
-        RegExp(
-          r'^Sent to AMA MENSAH, 45 cedis, fee 50 pesewas, Not Sorted Yet, ',
-        ),
+        RegExp(r'^Sent to Ama Mensah, 45 cedis, To sort, '),
       ),
       findsWidgets,
     );
     expect(
       find.bySemanticsLabel(
-        RegExp(r'^Received from KOFI BOATENG, 1,250 cedis 50 pesewas, '),
+        RegExp(r'^Received from Kofi Boateng, 1,250 cedis 50 pesewas, '),
       ),
       findsWidgets,
     );
@@ -508,15 +506,17 @@ void main() {
     'FB-4 a filter with no matches offers one action that clears it',
     (tester) async {
       await pumpScreen(tester, const _Screen('Activity', _openActivity));
+      await tester.tap(find.byKey(const ValueKey('activity_search_button')));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('activity_search_field')),
         'no such payee',
       );
       await tester.pumpAndSettle();
-      expect(find.text('No transactions match your filter.'), findsOneWidget);
+      expect(find.text('No transactions match your filter'), findsOneWidget);
 
       await _tapKey(tester, 'activity_clear_filters');
-      expect(find.text('No transactions match your filter.'), findsNothing);
+      expect(find.text('No transactions match your filter'), findsNothing);
       expect(find.byKey(const ValueKey('txn_row_food-1')), findsOneWidget);
     },
   );

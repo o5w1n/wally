@@ -1,13 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wally_parser/wally_parser.dart';
 
+import '../shell/wally_dock.dart';
 import '../../core/accra_time.dart';
 import '../../data/db/default_categories.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
+import '../shared/wally_card.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
 import 'activity_widgets.dart';
@@ -94,7 +95,6 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
         !widget.transactionsAsync.hasValue) {
       return ListView(
         children: [
-          const ActivityHeaderCanvasBridge(),
           Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
@@ -107,12 +107,7 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
       );
     }
     if (!widget.transactionsAsync.hasValue) {
-      return const Column(
-        children: [
-          ActivityHeaderCanvasBridge(),
-          Expanded(child: WallyListSkeleton()),
-        ],
-      );
+      return const WallyListSkeleton();
     }
 
     final allRows =
@@ -124,9 +119,8 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
 
     if (toSort.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: WallyDock.scrollPadding(context),
         children: const [
-          ActivityHeaderCanvasBridge(),
           Padding(
             padding: EdgeInsets.fromLTRB(24, 48, 24, 24),
             child: _ToSortEmptyState(),
@@ -135,30 +129,34 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 96),
-      itemCount: toSort.length + 1,
-      separatorBuilder: (_, index) => index == 0
-          ? const SizedBox.shrink()
-          : const Divider(height: 1, indent: 16, endIndent: 16),
-      itemBuilder: (context, index) {
-        if (index == 0) return const ActivityHeaderCanvasBridge();
-        final itemIndex = index - 1;
-        final item = toSort[itemIndex];
-        return ActivityStaggeredRowEntrance(
-          controller: _entranceController,
-          index: itemIndex,
-          child: TransactionRow(
-            key: ValueKey('txn_row_${item.transaction.id}'),
-            showFee: true,
-            item: item,
-            blur: widget.blur,
-            nowUtc: nowUtc,
-            trailingHint: 'Tap to sort',
-            onTap: () => showSortSheet(context, txn: item.transaction),
+    return ListView(
+      padding: WallyDock.scrollPadding(context),
+      children: [
+        const SizedBox(height: 4),
+        WallyCard(
+          child: Column(
+            children: [
+              for (var i = 0; i < toSort.length; i++) ...[
+                if (i > 0) const WallyCardDivider(),
+                ActivityStaggeredRowEntrance(
+                  controller: _entranceController,
+                  index: i,
+                  child: TransactionRow(
+                    key: ValueKey('txn_row_${toSort[i].transaction.id}'),
+                    item: toSort[i],
+                    blur: widget.blur,
+                    nowUtc: nowUtc,
+                    trailingHint: 'Tap to sort',
+                    showCategory: false,
+                    onTap: () =>
+                        showSortSheet(context, txn: toSort[i].transaction),
+                  ),
+                ),
+              ],
+            ],
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }
@@ -218,12 +216,14 @@ class ActivityUnrecognisedTab extends StatefulWidget {
     super.key,
     required this.unrecognised,
     required this.isLoading,
+    required this.nowUtc,
     required this.animateOnFirstLoad,
     required this.onFirstLoadAnimated,
   });
 
   final List<RawMessage> unrecognised;
   final bool isLoading;
+  final DateTime nowUtc;
   final bool animateOnFirstLoad;
   final VoidCallback onFirstLoadAnimated;
 
@@ -290,18 +290,12 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
     final semantic = WallyTheme.semanticOf(context);
 
     if (widget.isLoading) {
-      return const Column(
-        children: [
-          ActivityHeaderCanvasBridge(),
-          Expanded(child: WallyListSkeleton()),
-        ],
-      );
+      return const WallyListSkeleton();
     }
     if (widget.unrecognised.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: WallyDock.scrollPadding(context),
         children: [
-          const ActivityHeaderCanvasBridge(),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
             child: Column(
@@ -313,7 +307,7 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'No unrecognised MoMo messages.',
+                  'No unrecognised MoMo messages',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: semantic.mutedText,
@@ -326,76 +320,109 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 96),
-      itemCount: widget.unrecognised.length + 1,
-      separatorBuilder: (_, index) => index == 0
-          ? const SizedBox.shrink()
-          : const Divider(height: 1, indent: 16, endIndent: 16),
-      itemBuilder: (context, index) {
-        if (index == 0) return const ActivityHeaderCanvasBridge();
-        final itemIndex = index - 1;
-        final raw = widget.unrecognised[itemIndex];
-        final redacted = AlertRedactor().redact(raw.body);
-        return ActivityStaggeredRowEntrance(
-          controller: _entranceController,
-          index: itemIndex,
-          child: InkWell(
-            key: ValueKey('unrecognised_row_${raw.id}'),
-            onTap: () => showRedactedPreviewSheet(context, raw: raw),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 64),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: semantic.warning.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.help_outline, color: semantic.warning),
+    return ListView(
+      padding: WallyDock.scrollPadding(context),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+          child: Text(
+            "Wally couldn't read these yet",
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: WallyTheme.semanticOf(context).mutedText),
+          ),
+        ),
+        WallyCard(
+          child: Column(
+            children: [
+              for (var i = 0; i < widget.unrecognised.length; i++) ...[
+                if (i > 0) const WallyCardDivider(),
+                _unrecognisedRow(context, i),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _unrecognisedRow(BuildContext context, int itemIndex) {
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    final semantic = WallyTheme.semanticOf(context);
+    final raw = widget.unrecognised[itemIndex];
+    final relative = AccraTime.formatRelativeDateTime(
+      raw.receivedAt,
+      nowUtc: widget.nowUtc,
+    );
+    // Standing alone as a row's second line, it starts with a capital.
+    final when = '${relative[0].toUpperCase()}${relative.substring(1)}';
+    return ActivityStaggeredRowEntrance(
+      controller: _entranceController,
+      index: itemIndex,
+      child: Semantics(
+        button: true,
+        label: 'Unrecognised message from ${raw.sender}, $when',
+        onTap: () => showRedactedPreviewSheet(context, raw: raw),
+        excludeSemantics: true,
+        child: InkWell(
+          key: ValueKey('unrecognised_row_${raw.id}'),
+          onTap: () => showRedactedPreviewSheet(context, raw: raw),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: brand.ink.withValues(alpha: 0.06),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${raw.sender} · ${AccraTime.formatDateTime(raw.receivedAt)}',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                    child: Icon(
+                      Icons.sms_outlined,
+                      size: 20,
+                      color: semantic.mutedText,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Sender IDs are one word ("MobileMoney"); at
+                        // large text it shrinks to fit rather than breaking
+                        // mid-word.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            raw.sender,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            redacted,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: semantic.mutedText,
-                            ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          when,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: semantic.mutedText,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.chevron_right, color: semantic.mutedText),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right, color: semantic.mutedText),
+                ],
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

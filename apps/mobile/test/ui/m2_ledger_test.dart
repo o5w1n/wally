@@ -63,14 +63,15 @@ class _FakeSmsBridge implements SmsBridge {
     openInboxCursorCalls += 1;
     lastSinceUtcMs = sinceUtcMs;
     final allowed = senders.map((s) => s.trim().toLowerCase()).toSet();
-    _filtered = inboxRecords
-        .where(
-          (r) =>
-              allowed.contains(r.address.trim().toLowerCase()) &&
-              (sinceUtcMs == null || r.dateUtcMs > sinceUtcMs),
-        )
-        .toList()
-      ..sort((a, b) => a.dateUtcMs.compareTo(b.dateUtcMs));
+    _filtered =
+        inboxRecords
+            .where(
+              (r) =>
+                  allowed.contains(r.address.trim().toLowerCase()) &&
+                  (sinceUtcMs == null || r.dateUtcMs > sinceUtcMs),
+            )
+            .toList()
+          ..sort((a, b) => a.dateUtcMs.compareTo(b.dateUtcMs));
     _cursorOffset = 0;
     return _filtered.length;
   }
@@ -171,16 +172,36 @@ void main() {
       'Fee charged: GHS 0.25 TAX charged: GHS 0.00.';
 
   group('AccraTime', () {
-    test('formats UTC epoch milliseconds in Africa/Accra UTC+0 yyyy-MM-dd HH:mm',
-        () {
-      final afternoonUtc = DateTime.utc(2026, 12, 10, 14, 5).millisecondsSinceEpoch;
-      final midnightUtc = DateTime.utc(2026, 1, 1, 0, 0).millisecondsSinceEpoch;
-      final yearEndUtc = DateTime.utc(2026, 12, 31, 23, 59).millisecondsSinceEpoch;
+    test(
+      'formats UTC epoch milliseconds in Africa/Accra UTC+0 yyyy-MM-dd HH:mm',
+      () {
+        final afternoonUtc = DateTime.utc(
+          2026,
+          12,
+          10,
+          14,
+          5,
+        ).millisecondsSinceEpoch;
+        final midnightUtc = DateTime.utc(
+          2026,
+          1,
+          1,
+          0,
+          0,
+        ).millisecondsSinceEpoch;
+        final yearEndUtc = DateTime.utc(
+          2026,
+          12,
+          31,
+          23,
+          59,
+        ).millisecondsSinceEpoch;
 
-      expect(AccraTime.formatDateTime(afternoonUtc), '2026-12-10 14:05');
-      expect(AccraTime.formatDateTime(midnightUtc), '2026-01-01 00:00');
-      expect(AccraTime.formatDateTime(yearEndUtc), '2026-12-31 23:59');
-    });
+        expect(AccraTime.formatDateTime(afternoonUtc), '2026-12-10 14:05');
+        expect(AccraTime.formatDateTime(midnightUtc), '2026-01-01 00:00');
+        expect(AccraTime.formatDateTime(yearEndUtc), '2026-12-31 23:59');
+      },
+    );
   });
 
   group('M2LedgerScreen & Debug PasteSmsScreen', () {
@@ -210,9 +231,8 @@ void main() {
             appRouterProvider.overrideWith(
               (ref) => createWallyRouter(
                 ref: ref,
-                ledgerBuilder: (_, _) => M2LedgerScreen(
-                  showDebugToolsOverride: enableDebugRoutes,
-                ),
+                ledgerBuilder: (_, _) =>
+                    M2LedgerScreen(showDebugToolsOverride: enableDebugRoutes),
                 enableDebugRoutes: enableDebugRoutes,
               ),
             ),
@@ -226,10 +246,27 @@ void main() {
     testWidgets(
       'renders reconciliation counts, tabular GH₵ amounts with fee caption, Accra timestamps, and supports re-scan',
       (tester) async {
-        final inflowAt = DateTime.utc(2026, 12, 10, 14, 5).millisecondsSinceEpoch;
-        final outflowAt = DateTime.utc(2026, 12, 10, 16, 30).millisecondsSinceEpoch;
-        final unrecognisedAt =
-            DateTime.utc(2026, 12, 10, 17, 0).millisecondsSinceEpoch;
+        final inflowAt = DateTime.utc(
+          2026,
+          12,
+          10,
+          14,
+          5,
+        ).millisecondsSinceEpoch;
+        final outflowAt = DateTime.utc(
+          2026,
+          12,
+          10,
+          16,
+          30,
+        ).millisecondsSinceEpoch;
+        final unrecognisedAt = DateTime.utc(
+          2026,
+          12,
+          10,
+          17,
+          0,
+        ).millisecondsSinceEpoch;
 
         final pipeline = IngestionPipeline(db: db);
         await pipeline.ingest(
@@ -286,7 +323,10 @@ void main() {
           contains(const FontFeature.tabularFigures()),
         );
 
-        final rescanButton = find.widgetWithText(OutlinedButton, 'Re-scan inbox');
+        final rescanButton = find.widgetWithText(
+          OutlinedButton,
+          'Re-scan inbox',
+        );
         expect(rescanButton, findsOneWidget);
         expect(tester.getSize(rescanButton).height, greaterThanOrEqualTo(48));
 
@@ -330,7 +370,9 @@ void main() {
       (tester) async {
         await pumpWallyApp(tester);
 
-        final debugButton = find.byKey(const ValueKey('debug_paste_sms_button'));
+        final debugButton = find.byKey(
+          const ValueKey('debug_paste_sms_button'),
+        );
         expect(debugButton, findsOneWidget);
         expect(tester.getSize(debugButton).width, greaterThanOrEqualTo(48));
         expect(tester.getSize(debugButton).height, greaterThanOrEqualTo(48));
@@ -343,7 +385,10 @@ void main() {
         // Blank body triggers plain UI error without crashing.
         await tester.tap(find.widgetWithText(FilledButton, 'Ingest SMS'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('SMS body must not be blank'), findsOneWidget);
+        expect(
+          find.textContaining('SMS body must not be blank'),
+          findsOneWidget,
+        );
 
         // Paste valid MTN MoMo fixture and ingest.
         await tester.enterText(
@@ -358,7 +403,10 @@ void main() {
         );
         await tester.tap(find.widgetWithText(FilledButton, 'Ingest SMS'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('No parser registered for sender'), findsOneWidget);
+        expect(
+          find.textContaining('No parser registered for sender'),
+          findsOneWidget,
+        );
 
         await tester.enterText(
           find.byKey(const ValueKey('paste_sms_sender_field')),
@@ -402,9 +450,8 @@ void main() {
               appRouterProvider.overrideWith((ref) {
                 capturedRouter = createWallyRouter(
                   ref: ref,
-                  ledgerBuilder: (_, _) => const M2LedgerScreen(
-                    showDebugToolsOverride: false,
-                  ),
+                  ledgerBuilder: (_, _) =>
+                      const M2LedgerScreen(showDebugToolsOverride: false),
                   enableDebugRoutes: false,
                 );
                 return capturedRouter;
@@ -415,7 +462,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('debug_paste_sms_button')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('debug_paste_sms_button')),
+          findsNothing,
+        );
 
         // Navigating to /debug/paste-sms does not resolve to PasteSmsScreen.
         capturedRouter.go('/debug/paste-sms');
@@ -438,7 +488,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('debug_paste_sms_button')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('debug_paste_sms_button')),
+          findsNothing,
+        );
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
@@ -462,7 +515,13 @@ void main() {
           IncomingSms(
             sender: 'MobileMoney',
             body: sampleOutflowSms,
-            receivedAtUtcMs: DateTime.utc(2026, 12, 10, 16, 30).millisecondsSinceEpoch,
+            receivedAtUtcMs: DateTime.utc(
+              2026,
+              12,
+              10,
+              16,
+              30,
+            ).millisecondsSinceEpoch,
             smsInboxId: 1,
             source: TxnSource.smsLive,
           ),
@@ -546,7 +605,9 @@ void main() {
         expect(find.textContaining('Capture off'), findsOneWidget);
 
         bridge.permissionGranted = true;
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
         await tester.pumpAndSettle();
 
         final state = await db.appStateDao.getState();
@@ -672,56 +733,53 @@ void main() {
       },
     );
 
-    test(
-      'ScanProgressNotifier queues forceFullScan: true behind an active incremental runCatchUp',
-      () async {
-        const lastScanAt = 1790050000000;
-        await db.appStateDao.updateLastInboxScanAt(lastScanAt);
+    test('ScanProgressNotifier queues forceFullScan: true behind an active incremental runCatchUp', () async {
+      const lastScanAt = 1790050000000;
+      await db.appStateDao.updateLastInboxScanAt(lastScanAt);
 
-        final entered = Completer<void>();
-        final gate = Completer<void>();
-        bridge.firstCursorEnteredGate = entered;
-        bridge.firstCursorNextPageGate = gate;
-        bridge.inboxRecords = const [
-          InboxSmsRecord(
-            smsId: 1,
-            address: 'MobileMoney',
-            body: sampleInflowSms,
-            dateUtcMs: lastScanAt - 500000000, // older than -24h window
-          ),
-          InboxSmsRecord(
-            smsId: 2,
-            address: 'MobileMoney',
-            body: sampleOutflowSms,
-            dateUtcMs: lastScanAt - 1000, // inside -24h window
-          ),
-        ];
+      final entered = Completer<void>();
+      final gate = Completer<void>();
+      bridge.firstCursorEnteredGate = entered;
+      bridge.firstCursorNextPageGate = gate;
+      bridge.inboxRecords = const [
+        InboxSmsRecord(
+          smsId: 1,
+          address: 'MobileMoney',
+          body: sampleInflowSms,
+          dateUtcMs: lastScanAt - 500000000, // older than -24h window
+        ),
+        InboxSmsRecord(
+          smsId: 2,
+          address: 'MobileMoney',
+          body: sampleOutflowSms,
+          dateUtcMs: lastScanAt - 1000, // inside -24h window
+        ),
+      ];
 
-        final container = ProviderContainer(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-            smsBridgeProvider.overrideWithValue(bridge),
-          ],
-        );
-        addTearDown(container.dispose);
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          smsBridgeProvider.overrideWithValue(bridge),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        final notifier = container.read(scanProgressProvider.notifier);
-        final incrementalFuture = notifier.runCatchUp(forceFullScan: false);
-        await entered.future;
-        final fullFuture = notifier.runCatchUp(forceFullScan: true);
+      final notifier = container.read(scanProgressProvider.notifier);
+      final incrementalFuture = notifier.runCatchUp(forceFullScan: false);
+      await entered.future;
+      final fullFuture = notifier.runCatchUp(forceFullScan: true);
 
-        expect(container.read(scanProgressProvider).isScanning, isTrue);
-        gate.complete();
+      expect(container.read(scanProgressProvider).isScanning, isTrue);
+      gate.complete();
 
-        final results = await Future.wait([incrementalFuture, fullFuture]);
-        expect(results[0]?.newTransactions, 1);
-        expect(results[1]?.newTransactions, 1);
-        expect(bridge.openInboxCursorCalls, 2);
-        expect(container.read(scanProgressProvider).isScanning, isFalse);
+      final results = await Future.wait([incrementalFuture, fullFuture]);
+      expect(results[0]?.newTransactions, 1);
+      expect(results[1]?.newTransactions, 1);
+      expect(bridge.openInboxCursorCalls, 2);
+      expect(container.read(scanProgressProvider).isScanning, isFalse);
 
-        final txns = await db.select(db.transactions).get();
-        expect(txns, hasLength(2));
-      },
-    );
+      final txns = await db.select(db.transactions).get();
+      expect(txns, hasLength(2));
+    });
   });
 }

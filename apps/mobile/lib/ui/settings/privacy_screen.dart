@@ -1,134 +1,88 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../shared/wally_card.dart';
+import '../shared/wally_page_header.dart';
 import '../theme/wally_theme.dart';
 
-/// Plain-language privacy explanation (ETH-1, Act 843).
+/// Plain-language privacy explanation (ETH-1, Act 843): four one-line claims,
+/// each opening to the full detail behind it.
 class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
+
+  static const List<(IconData, String, String)> _claims = [
+    (
+      Icons.sms_outlined,
+      'Reads only MoMo alerts',
+      "Wally only queries SMS messages from MTN's MoMo sender (MobileMoney). "
+          'Personal messages, bank texts, and OTP codes from other senders are '
+          'never read into memory.',
+    ),
+    (
+      Icons.smartphone_outlined,
+      'Stays on this phone',
+      'Your parsed MoMo transactions, categories, counterparty rules, and '
+          'monthly budget are stored locally in an SQLite database on this '
+          'device.',
+    ),
+    (
+      Icons.wifi_off_outlined,
+      'Sends nothing anywhere',
+      'Release builds of Wally have no internet permission at all. No '
+          'analytics, no crash reporters, and no cloud sync.',
+    ),
+    (
+      Icons.ios_share_outlined,
+      'Shares only if you ask',
+      'Data leaves your phone only if you explicitly tap Share on a redacted '
+          'Unrecognised sample or export your ledger.',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
-    final semantic = WallyTheme.semanticOf(context);
-    final topInset = MediaQuery.paddingOf(context).top;
-    const headerBrand = WallyBrandPalette.light;
-    final canvas = theme.scaffoldBackgroundColor;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      value: wallyPageOverlayStyle(context),
       child: Scaffold(
         key: const ValueKey('privacy_screen'),
+        backgroundColor: brand.page,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ColoredBox(
-              color: headerBrand.deepGreen,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(4, topInset + 4, 16, 10),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Back',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          icon: Icon(
-                            Icons.arrow_back,
-                            color: headerBrand.paper,
-                          ),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Semantics(
-                                header: true,
-                                child: Text(
-                                  'Privacy',
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    color: headerBrand.paper,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                'Nothing leaves your phone',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: headerBrand.onGreenMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: canvas,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            WallyPageHeader(
+              title: 'Privacy',
+              onBack: () => Navigator.of(context).pop(),
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: const EdgeInsets.only(top: 8, bottom: 32),
                 children: [
-                  Text(
-                    'Your money data stays on your phone',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    child: Text(
+                      'Your money data stays on your phone',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  _PrivacyPoint(
-                    icon: Icons.sms_outlined,
-                    tint: brand.primaryFill,
-                    title: 'What Wally reads',
-                    body: 'Wally only queries SMS messages from MTN\'s MoMo sender (MobileMoney). Personal messages, bank texts, and OTP codes from other senders are never read into memory.',
-                    mutedColor: semantic.mutedText,
-                  ),
-                  const Divider(height: 1, indent: 56),
-                  const SizedBox(height: 16),
-                  _PrivacyPoint(
-                    icon: Icons.storage_outlined,
-                    tint: const Color(0xFF3B8296),
-                    title: 'What is stored on your phone',
-                    body: 'Your parsed MoMo transactions, categories, counterparty rules, and monthly budget are stored locally in an SQLite database on this device.',
-                    mutedColor: semantic.mutedText,
-                  ),
-                  const Divider(height: 1, indent: 56),
-                  const SizedBox(height: 16),
-                  _PrivacyPoint(
-                    icon: Icons.wifi_off_outlined,
-                    tint: const Color(0xFF2F7D6E),
-                    title: 'Nothing is sent anywhere',
-                    body: 'Release builds of Wally have no internet permission at all. No analytics, no crash reporters, and no cloud sync.',
-                    mutedColor: semantic.mutedText,
-                  ),
-                  const Divider(height: 1, indent: 56),
-                  const SizedBox(height: 16),
-                  _PrivacyPoint(
-                    icon: Icons.ios_share_outlined,
-                    tint: const Color(0xFF8E6BBF),
-                    title: 'What leaves only when you choose',
-                    body: 'Data leaves your phone only if you explicitly tap Share on a redacted Unrecognised sample or export your ledger.',
-                    mutedColor: semantic.mutedText,
+                  WallyCard(
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < _claims.length; i++) ...[
+                          if (i > 0) const WallyCardDivider(indent: 56),
+                          _PrivacyClaim(
+                            key: ValueKey('privacy_claim_$i'),
+                            icon: _claims[i].$1,
+                            claim: _claims[i].$2,
+                            detail: _claims[i].$3,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -140,65 +94,90 @@ class PrivacyScreen extends StatelessWidget {
   }
 }
 
-class _PrivacyPoint extends StatelessWidget {
-  const _PrivacyPoint({
+class _PrivacyClaim extends StatefulWidget {
+  const _PrivacyClaim({
+    super.key,
     required this.icon,
-    required this.tint,
-    required this.title,
-    required this.body,
-    required this.mutedColor,
+    required this.claim,
+    required this.detail,
   });
 
   final IconData icon;
-  final Color tint;
-  final String title;
-  final String body;
-  final Color mutedColor;
+  final String claim;
+  final String detail;
+
+  @override
+  State<_PrivacyClaim> createState() => _PrivacyClaimState();
+}
+
+class _PrivacyClaimState extends State<_PrivacyClaim> {
+  bool _open = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: tint.withValues(alpha: 0.14),
-            child: Icon(
-              icon,
-              size: 20,
-              color: legibleIconColor(
-                tint,
-                theme.scaffoldBackgroundColor,
-                theme.brightness,
+    final semantic = WallyTheme.semanticOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    void toggle() => setState(() => _open = !_open);
+    return Semantics(
+      button: true,
+      expanded: _open,
+      hint: _open ? 'Tap to collapse' : 'Tap to expand',
+      onTap: toggle,
+      child: InkWell(
+        onTap: toggle,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 24,
+                child: Icon(widget.icon, size: 22, color: semantic.mutedText),
               ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+              const SizedBox(width: 16),
+              Expanded(
+                child: AnimatedSize(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  curve: WallyMotion.easeOut,
+                  alignment: Alignment.topLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.claim,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (_open) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          widget.detail,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: semantic.mutedText,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  body,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: mutedColor,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              AnimatedRotation(
+                turns: _open ? 0.5 : 0,
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                child: Icon(Icons.expand_more, color: semantic.mutedText),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

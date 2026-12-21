@@ -379,7 +379,7 @@ void main() {
       haptics.clear();
 
       // Activity filter tab tap -> selectionClick.
-      await tester.tap(find.text('To Sort'));
+      await tester.tap(find.text('To sort'));
       await tester.pumpAndSettle();
       expect(haptics, contains('HapticFeedbackType.selectionClick'));
       haptics.clear();
@@ -480,6 +480,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav_settings')));
     await tester.pumpAndSettle();
 
+    // V2 rows use plain 22 dp icons straight on the card surface.
     final seenIcons = <IconData>{};
     for (final offset in [0.0, 260.0]) {
       if (offset > 0) {
@@ -487,22 +488,16 @@ void main() {
         await tester.pumpAndSettle();
       }
       final settingsFinder = find.byKey(const ValueKey('settings_screen'));
-      final rowTheme = Theme.of(tester.element(settingsFinder));
-      final baseCard =
-          rowTheme.cardTheme.color ?? rowTheme.scaffoldBackgroundColor;
-      final avatars = tester.widgetList<CircleAvatar>(
-        find.descendant(
-          of: settingsFinder,
-          matching: find.byType(CircleAvatar),
-        ),
+      final card = WallyTheme.brandOf(tester.element(settingsFinder))
+          .raisedSurface;
+      final icons = tester.widgetList<Icon>(
+        find.descendant(of: settingsFinder, matching: find.byType(Icon)),
       );
-      for (final avatar in avatars) {
-        final icon = avatar.child;
-        if (icon is! Icon || icon.color == null) continue;
+      for (final icon in icons) {
+        if (icon.size != 22 || icon.color == null) continue;
         seenIcons.add(icon.icon!);
-        final surface = Color.alphaBlend(avatar.backgroundColor!, baseCard);
         expect(
-          _wcagContrast(icon.color!, surface),
+          _wcagContrast(icon.color!, card),
           greaterThanOrEqualTo(4.5),
           reason: 'Icon ${icon.icon} contrast in dark Settings is too low',
         );

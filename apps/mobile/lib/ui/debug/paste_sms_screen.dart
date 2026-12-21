@@ -37,7 +37,9 @@ class _PasteSmsScreenState extends ConsumerState<PasteSmsScreen> {
     });
 
     try {
-      final outcome = await ref.read(ingestionPipelineProvider).ingest(
+      final outcome = await ref
+          .read(ingestionPipelineProvider)
+          .ingest(
             IncomingSms(
               sender: _senderController.text.trim(),
               body: _bodyController.text,
@@ -92,18 +94,14 @@ class _PasteSmsScreenState extends ConsumerState<PasteSmsScreen> {
   @override
   Widget build(BuildContext context) {
     if (!kDebugMode) {
-      return const Scaffold(
-        body: SizedBox.shrink(),
-      );
+      return const Scaffold(body: SizedBox.shrink());
     }
 
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Paste SMS (Debug)'),
-      ),
+      appBar: AppBar(title: const Text('Paste SMS (Debug)')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),

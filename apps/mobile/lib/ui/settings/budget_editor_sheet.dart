@@ -7,16 +7,13 @@ import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
 import '../shared/wally_motion_widgets.dart';
+import '../shared/wally_sheet.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens the Budget & cycle editor modal bottom sheet (FR-15, CUS-3).
 Future<void> showBudgetEditorSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    useRootNavigator: true,
+  return showWallySheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
     builder: (sheetContext) => _BudgetEditorSheetBody(parentContext: context),
   );
 }

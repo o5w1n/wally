@@ -51,7 +51,7 @@ void main() {
       expect(transfers.excludeFromTotals, isTrue);
       expect(transfers.kind, CategoryKind.transfer);
 
-      expect(bySlug['not_sorted_yet']!.name, 'Not Sorted Yet');
+      expect(bySlug['not_sorted_yet']!.name, 'To sort');
       expect(bySlug['not_sorted_yet']!.kind, CategoryKind.spend);
       expect(bySlug['cash']!.name, 'Cash');
       expect(bySlug['cash']!.kind, CategoryKind.cash);
@@ -501,7 +501,7 @@ void main() {
 
     for (final from in [1, 2]) {
       test(
-        'v$from -> v4 drops mascot_enabled and keeps every other app_state value',
+        'v$from -> current drops mascot_enabled and keeps every other app_state value',
         () async {
           final upgraded = openAt(from);
           addTearDown(upgraded.close);
@@ -523,11 +523,63 @@ void main() {
           expect(
             (await upgraded.customSelect('PRAGMA user_version').getSingle())
                 .read<int>('user_version'),
-            4,
+            upgraded.schemaVersion,
           );
         },
       );
     }
+
+    WallyDatabase openV4WithQueueNamed(String name) {
+      return WallyDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute('''
+              CREATE TABLE categories (
+                id TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                slug TEXT NOT NULL,
+                icon TEXT NOT NULL,
+                color_hex TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                exclude_from_totals INTEGER NOT NULL DEFAULT 0,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                deleted_at INTEGER NULL
+              )
+            ''');
+            raw.execute(
+              "INSERT INTO categories (id, name, slug, icon, color_hex, kind, "
+              "exclude_from_totals, is_default, sort_order) "
+              "VALUES (?, ?, 'not_sorted_yet', 'help_outline', '#F59E0B', "
+              "'spend', 0, 1, 17)",
+              [DefaultCategoryIds.notSortedYet, name],
+            );
+            raw.userVersion = 4;
+          },
+        ),
+      );
+    }
+
+    Future<String> queueName(WallyDatabase db) async {
+      final cats = await db.categoryDao.watchActiveCategories().first;
+      return cats
+          .singleWhere((c) => c.id == DefaultCategoryIds.notSortedYet)
+          .name;
+    }
+
+    test('v4 -> v5 renames the untouched queue category to To sort', () async {
+      final upgraded = openV4WithQueueNamed('Not Sorted Yet');
+      addTearDown(upgraded.close);
+
+      expect(await queueName(upgraded), 'To sort');
+    });
+
+    test('v4 -> v5 keeps a queue name the user changed', () async {
+      final upgraded = openV4WithQueueNamed('Later');
+      addTearDown(upgraded.close);
+
+      expect(await queueName(upgraded), 'Later');
+    });
 
     test('v3 -> v4 updates untouched v3 default category colours and preserves user-picked ones', () async {
       final upgraded = WallyDatabase(
@@ -619,7 +671,7 @@ void main() {
       expect(
         (await upgraded.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        4,
+        upgraded.schemaVersion,
       );
     });
   });

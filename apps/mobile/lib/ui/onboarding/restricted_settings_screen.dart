@@ -188,16 +188,18 @@ class _RestrictedSettingsScreenState
                           const SizedBox(height: 24),
                           Text(
                             'Allow restricted settings',
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium?.copyWith(
                               fontSize: 28,
                               height: 1.2,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                             ),
                           ),
                           const SizedBox(height: 12),
                           Text(
                             'Android blocks SMS permissions for apps installed outside Google Play until you allow restricted settings once.',
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.bodyLarge?.copyWith(
                               fontSize: 16,
                               height: 1.45,
@@ -255,7 +257,7 @@ class _RestrictedSettingsScreenState
                             textStyle: const TextStyle(
                               fontFamily: 'Montserrat',
                               fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           child: const Text('Open App info'),
@@ -269,7 +271,7 @@ class _RestrictedSettingsScreenState
                             textStyle: const TextStyle(
                               fontFamily: 'Montserrat',
                               fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           child: const Text('Check again'),
@@ -331,7 +333,7 @@ class _RestrictedStepRow extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'Montserrat',
               fontSize: 14,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: brand.ink,
             ),
           ),

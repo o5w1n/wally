@@ -3,18 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../shell/wally_dock.dart';
 import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
-import '../../domain/accra_cycle.dart';
 import '../../domain/safe_to_spend.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../activity/transaction_detail_sheet.dart';
-import '../quick_log/quick_log_sheet.dart';
 import '../settings/budget_editor_sheet.dart';
 import '../shared/enable_capture_sheet.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
+import '../shared/wally_card.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'today_celebration.dart';
@@ -48,7 +48,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     _scrollController.addListener(_updateStatusBarBackdrop);
     final totalMs =
         WallyStaggeredEntrance.rowDuration.inMilliseconds +
-        WallyStaggeredEntrance.staggerDelay.inMilliseconds * 4;
+        WallyStaggeredEntrance.staggerDelay.inMilliseconds * 2;
     _recentEntranceController = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: totalMs),
@@ -153,7 +153,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
       }
     }
 
-    final recent = transactions.take(5).toList();
+    final recent = transactions.take(3).toList();
     if (!isLoading && !_recentAnimatedOnce) {
       _recentAnimatedOnce = true;
       if (recent.isEmpty || MediaQuery.disableAnimationsOf(context)) {
@@ -164,9 +164,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     }
 
     final tone = todayHeroTone(safeSnapshot);
-    final cycleDates = safeSnapshot == null
-        ? null
-        : AccraCycle.formatShortDateRange(safeSnapshot.cycle);
     void toggleBlur() {
       HapticFeedback.selectionClick();
       ref.read(databaseProvider).appStateDao.setBalanceBlur(!blur);
@@ -190,35 +187,34 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
           ),
       child: Scaffold(
         key: const ValueKey('today_screen'),
+        backgroundColor: brand.page,
         body: Stack(
           children: [
             WallyLoadGate(
               isLoading: isLoading,
               skeleton: ListView(
-                padding: const EdgeInsets.only(bottom: 96),
+                padding: WallyDock.scrollPadding(context),
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   TodayHeroFrame(
                     tone: tone,
                     blur: blur,
-                    cycleDates: cycleDates,
                     annotateStatusBar: false,
                     onToggleBlur: toggleBlur,
                     child: const TodayHeroPlaceholder(),
                   ),
                   const SizedBox(height: 24),
-                  const WallyListSkeleton(rows: 5, shrinkWrap: true),
+                  const WallyListSkeleton(rows: 3, shrinkWrap: true),
                 ],
               ),
               child: ListView(
                 controller: _scrollController,
-                padding: const EdgeInsets.only(bottom: 96),
+                padding: WallyDock.scrollPadding(context),
                 children: [
                   TodayHeroFrame(
                     key: _heroKey,
                     tone: tone,
                     blur: blur,
-                    cycleDates: cycleDates,
                     annotateStatusBar: false,
                     onToggleBlur: toggleBlur,
                     child: TodayHeroCard(
@@ -264,87 +260,31 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       ),
                     ),
                   ],
-                  if (safeSnapshot != null) ...[
+                  if (safeSnapshot != null || unrecognisedCount > 0) ...[
                     const SizedBox(height: 20),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: TodayCycleMetricsStrip(
-                        key: const ValueKey('today_cycle_strip'),
-                        totals: safeSnapshot.totals,
-                        blur: blur,
-                        onTap: () => context.push('/spending'),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    TodayMoMoBalanceRow(
-                      key: const ValueKey('today_momo_balance_row'),
+                    TodaySummaryCard(
                       summaryOnly:
-                          safeSnapshot.mode == SafeToSpendMode.summaryOnly,
+                          safeSnapshot?.mode == SafeToSpendMode.summaryOnly,
                       latestBalance: latestBalance,
+                      cashPesewas: safeSnapshot?.totals.cashPoolRemaining ?? 0,
+                      unrecognisedCount: unrecognisedCount,
                       blur: blur,
                       nowUtc: nowUtc,
-                      onTap: () => context.push('/spending'),
-                    ),
-                    if (safeSnapshot.totals.cashPoolRemaining > 0) ...[
-                      const Divider(height: 1, indent: 16, endIndent: 16),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: MergeSemantics(
-                          child: SizedBox(
-                            key: const ValueKey('today_cash_pool_row'),
-                            width: double.infinity,
-                            child: Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 4,
-                              children: [
-                                Text(
-                                  'Cash on hand',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: semantic.mutedText,
-                                  ),
-                                ),
-                                WallyMoneyText(
-                                  safeSnapshot.totals.cashPoolRemaining,
-                                  key: const ValueKey('today_cash_pool_amount'),
-                                  blurred: blur,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                  if (unrecognisedCount > 0) ...[
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    TodayActionRow(
-                      key: const ValueKey('today_unrecognised_badge'),
-                      icon: Icons.help_outline,
-                      iconColor: semantic.warning,
-                      label: '$unrecognisedCount Unrecognised',
-                      onTap: () => context.go('/activity?tab=unrecognised'),
+                      onTapSpending: () => context.push('/spending'),
+                      onTapUnrecognised: () =>
+                          context.go('/activity?tab=unrecognised'),
                     ),
                   ],
-                  const Divider(height: 1),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 12, 4),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
                             'Recent',
                             style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -360,55 +300,40 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  if (recent.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'No transactions yet. New MoMo alerts appear automatically, or you can quick-log cash spending.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: semantic.mutedText,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton.tonal(
-                            onPressed: () => showQuickLogSheet(context),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(48),
-                            ),
-                            child: const Text('Quick-log spending'),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    Column(
-                      children: [
-                        for (var i = 0; i < recent.length; i++) ...[
-                          if (i > 0)
-                            const Divider(height: 1, indent: 16, endIndent: 16),
-                          WallyStaggeredEntrance(
-                            controller: _recentEntranceController,
-                            index: i,
-                            child: TransactionRow(
-                              item: recent[i],
-                              blur: blur,
-                              nowUtc: nowUtc,
-                              onTap: () => showTransactionDetailSheet(
-                                context,
-                                item: recent[i],
+                  WallyCard(
+                    key: const ValueKey('today_recent_card'),
+                    child: recent.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Text(
+                              'No activity yet',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: semantic.mutedText,
                               ),
                             ),
+                          )
+                        : Column(
+                            children: [
+                              for (var i = 0; i < recent.length; i++) ...[
+                                if (i > 0) const WallyCardDivider(),
+                                WallyStaggeredEntrance(
+                                  controller: _recentEntranceController,
+                                  index: i,
+                                  child: TransactionRow(
+                                    item: recent[i],
+                                    blur: blur,
+                                    nowUtc: nowUtc,
+                                    compactSubtitle: true,
+                                    onTap: () => showTransactionDetailSheet(
+                                      context,
+                                      item: recent[i],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
+                  ),
                 ],
               ),
             ),
@@ -423,9 +348,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                     valueListenable: _heroUnderStatusBar,
                     builder: (context, underHero, _) => ColoredBox(
                       key: const ValueKey('today_status_bar_backdrop'),
-                      color: underHero
-                          ? todayHeroFillColor(tone)
-                          : theme.scaffoldBackgroundColor,
+                      color: underHero ? todayHeroFillColor(tone) : brand.page,
                     ),
                   ),
                 ),

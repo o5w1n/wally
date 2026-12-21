@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wally_mobile/ui/shell/wally_dock.dart';
 import 'package:wally_mobile/app.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
 import 'package:wally_mobile/data/db/tables.dart';
@@ -147,7 +148,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Save GH₵35.00 expense'), findsOneWidget);
-      expect(find.text('Paid from cash I withdrew'), findsOneWidget);
+      expect(find.text('Paid from cash'), findsOneWidget);
 
       final confirmBtn = find.byKey(const ValueKey('quick_log_confirm_button'));
       await tester.ensureVisible(confirmBtn);
@@ -185,7 +186,7 @@ void main() {
 
       // Continue in manual form: typed text kept in Note (ERR-4).
       await tester.tap(
-        find.byKey(const ValueKey('quick_log_continue_manual_button')),
+        find.byKey(const ValueKey('quick_log_mode_toggle')),
       );
       await tester.pumpAndSettle();
 
@@ -224,26 +225,55 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Bottom navigation uses 3 tabs with a floating + button for Quick-log',
-    (tester) async {
-      await pumpApp(tester);
+  testWidgets('Dock holds Today, Activity, Settings; + floats above (CON-5)', (
+    tester,
+  ) async {
+    await pumpApp(tester);
 
-      expect(find.byKey(const ValueKey('nav_today')), findsOneWidget);
-      expect(find.byKey(const ValueKey('nav_activity')), findsOneWidget);
-      expect(find.byKey(const ValueKey('nav_settings')), findsOneWidget);
-      expect(find.byKey(const ValueKey('nav_quick_log_pill')), findsNothing);
+    expect(find.byKey(const ValueKey('nav_quick_log_pill')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(WallyDock),
+        matching: find.byKey(const ValueKey('nav_quick_log')),
+      ),
+      findsNothing,
+    );
 
-      final fabFinder = find.byKey(const ValueKey('nav_quick_log'));
-      expect(fabFinder, findsOneWidget);
-      final fab = tester.widget<FloatingActionButton>(fabFinder);
-      expect(fab.backgroundColor, WallyBrandPalette.light.deepGreen);
-      expect(fab.foregroundColor, WallyBrandPalette.light.paper);
+    final xs = [
+      'nav_today',
+      'nav_activity',
+      'nav_settings',
+    ].map((k) => tester.getCenter(find.byKey(ValueKey(k))).dx).toList();
+    for (var i = 1; i < xs.length; i++) {
+      expect(xs[i], greaterThan(xs[i - 1]));
+    }
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-    },
-  );
+    final dock = tester.getRect(find.byType(WallyDock));
+    final plusRect = tester.getRect(
+      find.byKey(const ValueKey('nav_quick_log')),
+    );
+    expect(plusRect.bottom, lessThanOrEqualTo(dock.top + 1));
+    expect(plusRect.center.dx, greaterThan(dock.center.dx));
+
+    final add = tester.widget<Material>(
+      find.byKey(const ValueKey('nav_quick_log')),
+    );
+    expect(add.color, WallyBrandPalette.light.deepGreen);
+    final plus = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const ValueKey('nav_quick_log')),
+        matching: find.byIcon(Icons.add),
+      ),
+    );
+    expect(plus.color, WallyBrandPalette.light.paper);
+
+    await tester.tap(find.byKey(const ValueKey('nav_settings')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nav_quick_log')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets(
     'Quick-log uses frameless parse strip and category picker without nested Card',

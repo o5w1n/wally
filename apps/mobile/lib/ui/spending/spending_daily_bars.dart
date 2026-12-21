@@ -127,14 +127,14 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
     final headerLabel = Text(
       'Daily spending',
       style: theme.textTheme.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: colors.onSurface,
       ),
     );
     final headerValue = Text(
       '$summaryPrefix · $formattedValue',
       style: theme.textTheme.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: brand.primaryFill,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
@@ -201,7 +201,7 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
               endLabel,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: endIsToday ? brand.primaryFill : semantic.mutedText,
-                fontWeight: endIsToday ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: endIsToday ? FontWeight.w600 : FontWeight.w500,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),

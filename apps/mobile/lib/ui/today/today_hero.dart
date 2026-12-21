@@ -151,7 +151,7 @@ class TodayHeroFrame extends StatelessWidget {
         key: ValueKey('today_hero_${tone.name}'),
         color: ink.fill,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(20, topInset + 8, 12, 24),
+          padding: EdgeInsets.fromLTRB(20, topInset + 10, 12, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -164,6 +164,7 @@ class TodayHeroFrame extends StatelessWidget {
                       runSpacing: 2,
                       children: [
                         Semantics(
+                          container: true,
                           header: true,
                           child: Text(
                             'Today',
@@ -207,7 +208,7 @@ class TodayHeroFrame extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Padding(padding: const EdgeInsets.only(right: 8), child: child),
             ],
           ),
