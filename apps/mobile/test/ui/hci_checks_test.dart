@@ -50,7 +50,12 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
     await tester.scrollUntilVisible(
       target,
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .hitTestable()
+          .first,
     );
     await tester.pumpAndSettle();
   }

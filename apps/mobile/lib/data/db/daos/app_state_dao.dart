@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../domain/wally_guide.dart';
 import '../tables.dart';
 import '../wally_database.dart';
 
@@ -39,6 +40,21 @@ class AppStateDao extends DatabaseAccessor<WallyDatabase>
   Future<void> setBalanceBlur(bool blur) {
     return (update(appState)..where((s) => s.id.equals(1))).write(
       AppStateCompanion(balanceBlur: Value(blur)),
+    );
+  }
+
+  Future<void> markGuideSeen(WallyGuide guide) {
+    return transaction(() async {
+      final seen = parseGuidesSeen((await getState()).guidesSeen)..add(guide);
+      await _writeGuidesSeen(seen.map((g) => g.name).join(','));
+    });
+  }
+
+  Future<void> resetGuides() => _writeGuidesSeen('');
+
+  Future<void> _writeGuidesSeen(String value) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(guidesSeen: Value(value)),
     );
   }
 

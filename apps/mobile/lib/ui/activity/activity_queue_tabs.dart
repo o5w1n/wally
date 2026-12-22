@@ -5,10 +5,12 @@ import '../shell/wally_dock.dart';
 import '../../core/accra_time.dart';
 import '../../data/db/default_categories.dart';
 import '../../data/db/wally_database.dart';
+import '../../domain/wally_guide.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_card.dart';
+import '../shared/wally_hint.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
@@ -134,6 +136,13 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
       padding: WallyDock.scrollPadding(context),
       children: [
         const SizedBox(height: 4),
+        const WallyHint(
+          guide: WallyGuide.toSort,
+          title: 'What was each one for?',
+          body:
+              "MoMo doesn't say, so Wally asks. Tap a send and pick a "
+              'category. Wally can remember that person next time.',
+        ),
         WallyCard(
           child: Column(
             children: [
@@ -332,12 +341,20 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
     return ListView(
       padding: WallyDock.scrollPadding(context),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-          child: Text(
-            "Wally couldn't read these yet",
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: WallyTheme.semanticOf(context).mutedText),
+        const SizedBox(height: 4),
+        WallyHint(
+          guide: WallyGuide.unrecognised,
+          title: "Wally couldn't read these yet",
+          body:
+              "They aren't in your totals. Tap one to see it, or to share a "
+              'copy with your details hidden.',
+          fallback: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Text(
+              "Wally couldn't read these yet",
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: WallyTheme.semanticOf(context).mutedText),
+            ),
           ),
         ),
         WallyCard(

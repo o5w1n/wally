@@ -155,6 +155,9 @@ class AppState extends Table {
       boolean().withDefault(const Constant(false))();
   BoolColumn get showWally => boolean().withDefault(const Constant(true))();
 
+  /// Comma-separated `WallyGuide` names the user has dismissed.
+  TextColumn get guidesSeen => text().withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

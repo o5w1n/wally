@@ -277,6 +277,10 @@ void main() {
 
       await pumpApp(tester);
 
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('today_unrecognised_badge')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('today_unrecognised_badge')));
       await tester.pumpAndSettle();
 
@@ -365,6 +369,10 @@ void main() {
       );
 
       await pumpApp(tester);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('today_unrecognised_badge')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('today_unrecognised_badge')));
       await tester.pumpAndSettle();
       await tester.tap(
