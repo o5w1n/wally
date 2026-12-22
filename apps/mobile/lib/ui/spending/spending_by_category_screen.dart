@@ -190,7 +190,6 @@ class _SpendingByCategoryScreenState
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: _SummaryHeaderBlock(
-            categorizedTotalPesewas: summary.totalCategorizedSpendPesewas,
             cycleOutflowPesewas: cycleTotals.totalOutflow,
             budgetPesewas: budgetPesewas,
             blurred: blur,
@@ -223,7 +222,7 @@ class _SpendingByCategoryScreenState
                     const WallyMascot(mood: WallyMood.content, size: 84),
                     const SizedBox(height: 12),
                     Text(
-                      'No categorised spending in this cycle yet',
+                      'No spending by category in this cycle yet',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyLarge?.copyWith(
                         color: semantic.mutedText,
@@ -315,14 +314,12 @@ class _SpendingByCategoryScreenState
 
 class _SummaryHeaderBlock extends StatelessWidget {
   const _SummaryHeaderBlock({
-    required this.categorizedTotalPesewas,
     required this.cycleOutflowPesewas,
     required this.budgetPesewas,
     required this.blurred,
     required this.barAnimation,
   });
 
-  final int categorizedTotalPesewas;
   final int cycleOutflowPesewas;
   final int? budgetPesewas;
   final bool blurred;
@@ -345,14 +342,14 @@ class _SummaryHeaderBlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Categorised spending',
+            'Money out',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: semantic.mutedText,
             ),
           ),
           const SizedBox(height: 4),
           WallyMoneyText(
-            categorizedTotalPesewas,
+            cycleOutflowPesewas,
             blurred: blurred,
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w600,
@@ -388,9 +385,10 @@ class _SummaryHeaderBlock extends StatelessWidget {
         children: [
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
             children: [
               WallyMoneyText(
-                categorizedTotalPesewas,
+                cycleOutflowPesewas,
                 blurred: blurred,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w600,
@@ -398,7 +396,7 @@ class _SummaryHeaderBlock extends StatelessWidget {
                 ),
               ),
               Text(
-                ' spent',
+                'money out',
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: semantic.mutedText,
                 ),
@@ -449,7 +447,8 @@ class _SummaryHeaderBlock extends StatelessWidget {
           ?progressBar,
           const SizedBox(height: 12),
           Text(
-            'Excludes cash, fees and transfers',
+            'Counts cash when you withdraw it, plus fees. '
+            'The chart shows spending by category',
             key: const ValueKey('spending_exclusions_note'),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: semantic.mutedText,
