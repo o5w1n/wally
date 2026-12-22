@@ -75,6 +75,19 @@ class MtnMomoParser implements MessageParser {
     r'Fee charged: GHS\s*(?<fee>[\d,]+\.\d{2})\.$',
   );
 
+  /// December 2026 airtime and bundle layout (fixture airtime_data/044). The
+  /// source screenshot masked the characters after the balance, so a full stop
+  /// there is optional. Limited to MTN's own payees: no other payee has been
+  /// seen in this layout.
+  static final RegExp _airtimePurchasePattern = RegExp(
+    r'^Payment for GHS\s*(?<amt>[\d,]+\.\d{2}) to '
+    r'(?<name>MTN (?:AIRTIME|BUNDLE))\s*\.\s*'
+    r'Current Balance: GHS\s*(?<bal>[\d,]+\.\d{2})\s*\.?\s*'
+    r'Transaction Id: (?<id>\d+)\. '
+    r'Fee charged: GHS\s*(?<fee>[\d,]+\.\d{2}),\s*'
+    r'Tax Charged (?:GHS\s*)?(?<tax>(?:[\d,]+(?:\.\d{1,2})?|-))\.?$',
+  );
+
   static const Set<String> _airtimeDataPayees = <String>{
     'MTN AIRTIME',
     'MTN BUNDLE',
@@ -86,7 +99,7 @@ class MtnMomoParser implements MessageParser {
   Provider get provider => Provider.mtnMomo;
 
   @override
-  int get version => 3;
+  int get version => 4;
 
   @override
   bool accepts(String sender) => sender.toLowerCase() == 'mobilemoney';
@@ -113,6 +126,11 @@ class MtnMomoParser implements MessageParser {
     final paymentMadeMatch = _paymentMadePattern.firstMatch(bodyForMatch);
     if (paymentMadeMatch != null) {
       return _parsePaymentMade(paymentMadeMatch, receivedAt);
+    }
+
+    final airtimeMatch = _airtimePurchasePattern.firstMatch(bodyForMatch);
+    if (airtimeMatch != null) {
+      return _parseAirtimePurchase(airtimeMatch, receivedAt);
     }
 
     final cashOutMatch =
@@ -221,6 +239,34 @@ class MtnMomoParser implements MessageParser {
         counterpartyName: name,
         counterpartyId: null,
         reference: _normalizeReference(match.namedGroup('ref')!),
+        providerTxnId: match.namedGroup('id')!,
+        occurredAt: receivedAt,
+      ),
+    );
+  }
+
+  static ParseResult _parseAirtimePurchase(RegExpMatch match, int receivedAt) {
+    final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
+    final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
+    final taxPesewas = _parseTaxPesewas(match.namedGroup('tax')!);
+    final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
+    if (amountPesewas == null ||
+        feePesewas == null ||
+        taxPesewas == null ||
+        balanceAfterPesewas == null) {
+      return const Unrecognised();
+    }
+
+    return Parsed(
+      ParsedTransaction(
+        type: TransactionType.airtimeData,
+        amountPesewas: amountPesewas,
+        feePesewas: feePesewas,
+        taxPesewas: taxPesewas,
+        balanceAfterPesewas: balanceAfterPesewas,
+        counterpartyName: match.namedGroup('name')!,
+        counterpartyId: null,
+        reference: null,
         providerTxnId: match.namedGroup('id')!,
         occurredAt: receivedAt,
       ),

@@ -15,6 +15,7 @@ class WallyMascotMark extends StatelessWidget {
     this.size = 108,
     this.card3Variant = WallyCard3Variant.deepGreen,
     this.card3ColorOverride,
+    this.card2ColorOverride,
     this.card1OffsetY = 0,
     this.card1Scale = 1,
     this.card1Opacity = 1,
@@ -37,6 +38,10 @@ class WallyMascotMark extends StatelessWidget {
   final double size;
   final WallyCard3Variant card3Variant;
   final Color? card3ColorOverride;
+
+  /// The charcoal middle card vanishes on a charcoal page; pass
+  /// [card2OnDark] there.
+  final Color? card2ColorOverride;
   final double card1OffsetY;
   final double card1Scale;
   final double card1Opacity;
@@ -55,6 +60,12 @@ class WallyMascotMark extends StatelessWidget {
   final double leftEyeScaleY;
   final double rightEyeScaleY;
 
+  static const Color card2OnDark = Color(0xFF565656);
+
+  /// Middle-card colour for the current theme: `null` keeps charcoal.
+  static Color? card2ColorFor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? card2OnDark : null;
+
   static const double aspectRatio =
       WallyLogoPaths.baseWidth / WallyLogoPaths.baseHeight;
 
@@ -69,6 +80,7 @@ class WallyMascotMark extends StatelessWidget {
           painter: _WallyMascotPainter(
             card3Variant: card3Variant,
             card3ColorOverride: card3ColorOverride,
+            card2ColorOverride: card2ColorOverride,
             card1OffsetY: card1OffsetY,
             card1Scale: card1Scale,
             card1Opacity: card1Opacity,
@@ -123,6 +135,11 @@ Widget wallyMascotHeroShuttle(
             size: size,
             card3Variant: WallyCard3Variant.deepGreen,
             card3ColorOverride: color,
+            card2ColorOverride: Color.lerp(
+              const Color(0xFF242424),
+              WallyMascotMark.card2ColorFor(context) ?? const Color(0xFF242424),
+              animation.value,
+            ),
           );
         },
       );
@@ -177,6 +194,7 @@ class _WallyMascotPainter extends CustomPainter {
   _WallyMascotPainter({
     required this.card3Variant,
     required this.card3ColorOverride,
+    required this.card2ColorOverride,
     required this.card1OffsetY,
     required this.card1Scale,
     required this.card1Opacity,
@@ -198,6 +216,7 @@ class _WallyMascotPainter extends CustomPainter {
 
   final WallyCard3Variant card3Variant;
   final Color? card3ColorOverride;
+  final Color? card2ColorOverride;
   final double card1OffsetY;
   final double card1Scale;
   final double card1Opacity;
@@ -254,7 +273,7 @@ class _WallyMascotPainter extends CustomPainter {
     _drawTransformedLayer(
       canvas,
       path: _card2,
-      color: _charcoal,
+      color: card2ColorOverride ?? _charcoal,
       offsetY: card2OffsetY / sy,
       scale: card2Scale,
       opacity: card2Opacity,
@@ -353,6 +372,7 @@ class _WallyMascotPainter extends CustomPainter {
   bool shouldRepaint(covariant _WallyMascotPainter oldDelegate) {
     return oldDelegate.card3Variant != card3Variant ||
         oldDelegate.card3ColorOverride != card3ColorOverride ||
+        oldDelegate.card2ColorOverride != card2ColorOverride ||
         oldDelegate.card1OffsetY != card1OffsetY ||
         oldDelegate.card1Scale != card1Scale ||
         oldDelegate.card1Opacity != card1Opacity ||

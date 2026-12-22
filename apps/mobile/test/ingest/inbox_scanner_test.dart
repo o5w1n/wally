@@ -191,7 +191,7 @@ void main() {
     });
 
     test(
-      'pages through 450 messages (200 + 200 + 50), fires progress per page, closes cursor once, and summarises outcomes',
+      'pages through 450 messages (200 + 200 + 50), fires progress every 10 messages, closes cursor once, and summarises outcomes',
       () async {
         const baseTs = 1790000000000;
         final allRecords = List<InboxSmsRecord>.generate(450, (i) {
@@ -234,7 +234,9 @@ void main() {
         expect(bridge.closeCursorCalls, 1);
         expect(bridge.requestedPageSizes, everyElement(200));
 
-        expect(progressEvents, [(200, 450), (400, 450), (450, 450)]);
+        expect(progressEvents, [
+          for (var done = 0; done <= 450; done += 10) (done, 450),
+        ]);
         expect(summary.scanned, 450);
         expect(summary.newTransactions, 447);
         expect(summary.unrecognised, 2);

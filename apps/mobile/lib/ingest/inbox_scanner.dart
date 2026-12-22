@@ -72,6 +72,7 @@ class InboxScanner {
         );
       }
 
+      onProgress?.call(0, total);
       var done = 0;
       var scanned = 0;
       var newTransactions = 0;
@@ -105,6 +106,7 @@ class InboxScanner {
                 'ingest failed (${e.runtimeType})',
               );
               done += 1;
+              _reportEvery(done, total, onProgress);
               continue;
             }
             scanned += 1;
@@ -115,9 +117,8 @@ class InboxScanner {
             }
           }
           done += 1;
+          _reportEvery(done, total, onProgress);
         }
-
-        onProgress?.call(done, total);
       }
 
       WallyLogger.info(
@@ -144,4 +145,18 @@ class InboxScanner {
       }
     }
   }
+
+  /// Most inboxes fit in one page, so progress is reported within the page
+  /// (ONB-4). Every message would rebuild the screen too often.
+  static void _reportEvery(
+    int done,
+    int total,
+    void Function(int done, int total)? onProgress,
+  ) {
+    if (done % _progressStep == 0 || done == total) {
+      onProgress?.call(done, total);
+    }
+  }
+
+  static const int _progressStep = 10;
 }

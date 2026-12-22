@@ -170,7 +170,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                                     icon: Icons.check_circle_outline,
                                     iconColor: pointIconColor,
                                     textColor: brand.ink,
-                                    text: 'Reads only MoMo alerts from MobileMoney',
+                                    text: 'Reads only MTN MoMo alerts from MobileMoney',
                                   ),
                                   const SizedBox(height: 16),
                                   _DisclosurePoint(
@@ -188,6 +188,18 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                                   ),
                                 ],
                               ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          // Android words the SMS permission group as "send
+                          // and view"; the manifest has no SEND_SMS.
+                          Text(
+                            'Android will ask to "send and view SMS". Wally can\'t send any.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 14,
+                              height: 1.4,
+                              color: brand.mutedInk,
                             ),
                           ),
                           if (isDenied) ...[

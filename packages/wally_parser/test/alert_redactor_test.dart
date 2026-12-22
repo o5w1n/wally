@@ -43,7 +43,7 @@ void main() {
       expect(redactor.vocabulary.length, 64);
     });
 
-    test('preserves GHS amounts and timestamps and masks long numbers across all 106 fixtures', () {
+    test('preserves GHS amounts and timestamps and masks long numbers across all 108 fixtures', () {
       final amountPattern = RegExp(r'GHS [\d,]+\.\d{2}');
       final timestampPattern = RegExp(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}');
       final longNumberPattern = RegExp(r'(?<![\d.,])\d{6,}(?![\d.,])');
@@ -104,7 +104,7 @@ void main() {
       }
     });
 
-    test('redact-then-parse parity holds across all 103 Parsed fixtures', () {
+    test('redact-then-parse parity holds across all 105 Parsed fixtures', () {
       var parsedCount = 0;
       for (final fixture in fixtures) {
         if (fixture.expected case Parsed(txn: final expectedTxn)) {
@@ -150,7 +150,7 @@ void main() {
           );
         }
       }
-      expect(parsedCount, 103);
+      expect(parsedCount, 105);
     });
   });
 

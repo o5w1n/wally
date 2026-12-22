@@ -289,9 +289,7 @@ void main() {
       expect(exportsDir.existsSync(), isFalse);
       expect(await db.select(db.transactions).get(), isEmpty);
       expect((await db.appStateDao.getState()).onboardingDone, isFalse);
-      final getStarted = find.byKey(
-        const ValueKey('welcome_get_started_button'),
-      );
+      final getStarted = find.byKey(const ValueKey('welcome_skip_button'));
       if (getStarted.evaluate().isNotEmpty) {
         await tester.tap(getStarted);
         await tester.pumpAndSettle();

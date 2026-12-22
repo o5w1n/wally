@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
@@ -485,6 +487,48 @@ void main() {
       expect(after.note, 'Kept user note');
       expect(after.amountPesewas, 4200);
       expect(after.userEdited, isTrue);
+    });
+
+    test('airtime alerts stored as Unrecognised by the old parser move to Airtime & Data', () async {
+      final oldPipeline = IngestionPipeline(
+        db: db,
+        registry: ParserRegistry([
+          _StubParser(
+            version: 3,
+            onParse: (_, _, _) => const Unrecognised(),
+          ),
+        ]),
+        nowUtcMs: nowUtcMs,
+        nextId: nextId,
+      );
+      await oldPipeline.ingest(
+        IncomingSms(
+          sender: 'MobileMoney',
+          body: File(
+            '../../packages/wally_parser/test/fixtures/momo/airtime_data/044.txt',
+          ).readAsStringSync().trim(),
+          receivedAtUtcMs: 1790083065000,
+          source: TxnSource.smsBackfill,
+        ),
+      );
+      final before = (await db.select(db.rawMessages).get()).single;
+      expect(before.parseStatus, ParseStatus.unrecognised);
+      expect(before.parserVersion, 3);
+
+      final upgraded = await IngestionPipeline(
+        db: db,
+        nowUtcMs: nowUtcMs,
+        nextId: nextId,
+      ).reparseUnrecognised();
+
+      expect(upgraded, 1);
+      final txn = (await db.select(db.transactions).get()).single;
+      expect(txn.categoryId, DefaultCategoryIds.airtimeData);
+      expect(txn.amountPesewas, 300);
+      expect(txn.occurredAt, 1790083065000);
+      final after = (await db.select(db.rawMessages).get()).single;
+      expect(after.parseStatus, ParseStatus.parsed);
+      expect(after.transactionId, txn.id);
     });
 
     test('6. unrecognised, notATransaction stub, and reparseUnrecognised upgrade', () async {

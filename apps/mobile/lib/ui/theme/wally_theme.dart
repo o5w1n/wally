@@ -594,6 +594,7 @@ abstract final class WallyMotion {
   );
   static const Duration sheetTransition = Duration(milliseconds: 240);
   static const Duration sheetReverseTransition = Duration(milliseconds: 200);
+  static const Duration slideChange = Duration(milliseconds: 350);
   static const Duration undoWindow = Duration(seconds: 5);
   static const Duration contentReveal = Duration(milliseconds: 200);
   static const Curve easeOut = Curves.easeOutCubic;
