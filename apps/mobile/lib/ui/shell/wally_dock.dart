@@ -52,7 +52,7 @@ class WallyDock extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: brand.raisedSurface,
-                  borderRadius: BorderRadius.circular(36),
+                  borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: brand.ink.withValues(alpha: 0.08)),
                   boxShadow: [
                     BoxShadow(
@@ -65,7 +65,7 @@ class WallyDock extends StatelessWidget {
                   ],
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(4),
                   child: Row(
                     children: [
                       _DockItem(
@@ -137,7 +137,7 @@ class _DockItem extends StatelessWidget {
 
     Widget glyph = Icon(selected ? selectedIcon : icon, size: 24, color: color);
     if (badgeCount > 0) {
-      // CON-4: To Sort counts use the amber token, never error red.
+      // CON-4: To Sort counts use the warning token, never error red.
       glyph = Badge(
         backgroundColor: semantic.warning,
         textColor: isDark ? brand.charcoal : brand.paper,

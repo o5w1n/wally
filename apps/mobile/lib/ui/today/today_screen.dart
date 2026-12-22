@@ -265,8 +265,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       toSortCount: toSortCount,
                       transactions: transactions,
                       permissionState: permissionState,
-                      onSetBudget: () => showBudgetEditorSheet(context),
-                      onSort: () => context.go('/activity?tab=to_sort'),
                       onQuickLog: () => showQuickLogSheet(context),
                       onEnableCapture: () => showEnableCaptureSheet(
                         context,
@@ -274,7 +272,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       ),
                     ),
                   if (safeSnapshot != null || unrecognisedCount > 0) ...[
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     TodaySummaryCard(
                       summaryOnly:
                           safeSnapshot?.mode == SafeToSpendMode.summaryOnly,
@@ -290,7 +288,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                   ],
                   const SizedBox(height: 24),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 12, 4),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
                     child: Row(
                       children: [
                         Expanded(
@@ -317,7 +315,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                     key: const ValueKey('today_recent_card'),
                     child: recent.isEmpty
                         ? Padding(
-                            padding: const EdgeInsets.all(20),
+                            padding: const EdgeInsets.all(16),
                             child: Text(
                               'No activity yet. Tap + to log what you spend',
                               style: theme.textTheme.bodyMedium?.copyWith(

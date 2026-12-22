@@ -305,7 +305,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               size: 100,
                               card3Variant: WallyCard3Variant.deepGreen,
                             ),
-                            const SizedBox(height: 36),
+                            const SizedBox(height: 32),
                             Text(
                               'Setting up your MoMo ledger',
                               textAlign: TextAlign.center,
@@ -332,7 +332,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 16),
                             Text(
                               scanState.total > 0
                                   ? 'Reading your MoMo messages: ${scanState.done} of ${scanState.total}'
@@ -347,7 +347,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                             Text(
                               'Everything stays on your phone.',
                               textAlign: TextAlign.center,
@@ -363,7 +363,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                   ),
                   if (hasError)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [

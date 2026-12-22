@@ -163,7 +163,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
           children: [
             Padding(
               key: const ValueKey('activity_header_band'),
-              padding: EdgeInsets.fromLTRB(20, topInset + 12, 12, 12),
+              padding: EdgeInsets.fromLTRB(16, topInset + 12, 8, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -297,7 +297,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
 }
 
 /// All · To sort · Unrecognised as one segmented control. Counts show only
-/// above 0 (VIS-3), in amber (CON-4). Each segment is as wide as its label,
+/// above 0 (VIS-3), in orange (CON-4). Each segment is as wide as its label,
 /// with the spare width shared out, and the control scrolls instead of
 /// clipping once the labels no longer fit.
 class _ActivitySegments extends StatelessWidget {
@@ -312,7 +312,7 @@ class _ActivitySegments extends StatelessWidget {
   final int unrecognisedCount;
 
   static const double _minLabelPadding = 12;
-  static const double _countGap = 6;
+  static const double _countGap = 8;
   static const List<String> _labels = ['All', 'To sort', 'Unrecognised'];
   static const TextStyle _labelStyle = TextStyle(
     fontFamily: 'Montserrat',
@@ -387,14 +387,14 @@ class _ActivitySegments extends StatelessWidget {
               isScrollable: true,
               tabAlignment: TabAlignment.start,
               dividerColor: Colors.transparent,
-              splashBorderRadius: BorderRadius.circular(20),
+              splashBorderRadius: BorderRadius.circular(999),
               indicatorSize: TabBarIndicatorSize.tab,
               indicatorPadding: const EdgeInsets.all(4),
               labelPadding: EdgeInsets.symmetric(horizontal: labelPadding),
               onTap: (_) => HapticFeedback.selectionClick(),
               indicator: BoxDecoration(
                 color: segmentPillColor(context),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(999),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.06),
@@ -492,7 +492,7 @@ class _ActivitySearchRow extends StatelessWidget {
               filled: true,
               fillColor: brand.raisedSurface,
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),
                 borderSide: BorderSide.none,
@@ -553,7 +553,7 @@ class _ActivityCaptureStatus extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.error_outline, size: 18, color: semantic.warning),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Flexible(
                 child: Text(
                   'Capture off: tap to turn on',

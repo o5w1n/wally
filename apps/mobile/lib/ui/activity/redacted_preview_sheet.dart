@@ -115,9 +115,8 @@ class _RedactedPreviewSheetBodyState
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 8,
+        left: 16,
+        right: 16,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
@@ -127,31 +126,6 @@ class _RedactedPreviewSheetBodyState
           children: _previewing ? _previewStep(context) : _messageStep(context),
         ),
       ),
-    );
-  }
-
-  Widget _header(
-    BuildContext context, {
-    required String title,
-    required Widget leading,
-  }) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        leading,
-        const SizedBox(width: 4),
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -178,15 +152,12 @@ class _RedactedPreviewSheetBodyState
     final bodyStyle = theme.textTheme.bodyLarge?.copyWith(height: 1.45);
 
     return [
-      _header(
-        context,
-        title: "Wally couldn't read this",
-        leading: IconButton(
-          tooltip: 'Close',
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      WallySheetHeader(
+        leading: WallySheetDismissButton(
+          label: 'Cancel',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.close),
         ),
+        title: "Wally couldn't read this",
       ),
       const SizedBox(height: 4),
       Text(
@@ -267,8 +238,7 @@ class _RedactedPreviewSheetBodyState
     final redacted = AlertRedactor().redactWithRanges(widget.raw.body);
 
     return [
-      _header(
-        context,
+      WallySheetHeader(
         title: 'Redacted sample',
         leading: IconButton(
           key: const ValueKey('redacted_back_button'),
@@ -302,7 +272,7 @@ class _RedactedPreviewSheetBodyState
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             color: semantic.warningContainer,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(4),
           ),
           child: Text(
             'Hidden before sharing',

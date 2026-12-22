@@ -213,7 +213,7 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
     final card = Material(
       key: const ValueKey('today_celebration_card'),
       color: brand.stepBadgeBg,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -235,7 +235,7 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
                 children: [
                   WallyIfShown(
                     child: Padding(
-                      padding: const EdgeInsets.only(right: 14),
+                      padding: const EdgeInsets.only(right: 16),
                       child: mascot,
                     ),
                   ),

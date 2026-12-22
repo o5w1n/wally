@@ -8,7 +8,7 @@ import '../theme/wally_theme.dart';
 enum TodayHeroTone { green, butter, blush }
 
 /// Under budget (or no budget) is green, the last quarter of the budget is
-/// amber (butter), over budget is crimson (blush). Integer maths only: money stays in pesewas.
+/// orange (butter), over budget is crimson (blush). Integer maths only: money stays in pesewas.
 TodayHeroTone todayHeroTone(SafeToSpendSnapshot? snapshot) {
   final budget = snapshot?.budgetPesewas;
   if (snapshot == null ||
@@ -53,14 +53,14 @@ class _ToneInk {
           muted: Color(0xFF06362D),
         ),
         (TodayHeroTone.butter, Brightness.light) => const _ToneInk(
-          fill: Color(0xFF8C560F),
-          ink: Color(0xFFFFF9F2),
-          muted: Color(0xFFFFF1DE),
+          fill: Color(0xFF8C430F),
+          ink: Color(0xFFFFF7F2),
+          muted: Color(0xFFFFEBDE),
         ),
         (TodayHeroTone.butter, Brightness.dark) => const _ToneInk(
-          fill: Color(0xFFE3AD66),
-          ink: Color(0xFF211404),
-          muted: Color(0xFF362106),
+          fill: Color(0xFFE39A66),
+          ink: Color(0xFF211004),
+          muted: Color(0xFF361A06),
         ),
         (TodayHeroTone.blush, Brightness.light) => const _ToneInk(
           fill: Color(0xFF8C0F24),
@@ -150,7 +150,7 @@ class TodayHeroFrame extends StatelessWidget {
         key: ValueKey('today_hero_${tone.name}'),
         color: ink.fill,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(20, topInset + 10, 12, 24),
+          padding: EdgeInsets.fromLTRB(16, topInset + 12, 8, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -159,7 +159,7 @@ class TodayHeroFrame extends StatelessWidget {
                   Expanded(
                     child: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 10,
+                      spacing: 8,
                       runSpacing: 2,
                       children: [
                         Semantics(
@@ -207,7 +207,7 @@ class TodayHeroFrame extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Padding(padding: const EdgeInsets.only(right: 8), child: child),
             ],
           ),

@@ -301,20 +301,16 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
 
     final cancel = Align(
       alignment: Alignment.centerLeft,
-      child: TextButton(
+      child: WallySheetDismissButton(
+        label: 'Cancel',
         onPressed: () => Navigator.of(context).pop(),
-        style: TextButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          foregroundColor: semantic.mutedText,
-        ),
-        child: const Text('Cancel'),
       ),
     );
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
+        left: 16,
+        right: 16,
         bottom: 16 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: _manualMode
@@ -445,11 +441,11 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                     filled: true,
                     fillColor: brand.page,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 20,
+                      horizontal: 16,
                       vertical: 16,
                     ),
                   ),
@@ -493,7 +489,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                           _errorText = null;
                         }),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 24),
                       QuickLogRowGroup(
                         children: [
                           if (quickCategory != null)

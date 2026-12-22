@@ -5,8 +5,8 @@ import 'package:wally_parser/wally_parser.dart';
 import '../../domain/sort_service.dart';
 
 /// Brand tokens from one green hue (169°) and Fibonacci saturation/brightness
-/// steps: 89/34 deep in light mode, 55/89 bright in dark mode. Roughly 60% page
-/// and cards, 30% green, 10% [accent].
+/// steps: 89/34 deep in light mode, 55/89 bright in dark mode. Dark surfaces are
+/// neutral near-black. Roughly 60% page and cards, 30% green, 10% [accent].
 @immutable
 class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
   final Color deepGreen;
@@ -34,8 +34,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
   /// cards read as objects without borders.
   final Color page;
 
-  /// The coral 10%: the quick-log + and accent icons. Never text (3.4:1 in
-  /// light mode) and never status, which belongs to [WallySemanticColors].
+  /// The orange 10%: the quick-log +, accent icons, and everything that needs a
+  /// look (fees, To sort, running low) through [WallySemanticColors.warning].
   final Color accent;
   final Color onAccent;
 
@@ -83,8 +83,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     subtleBorder: Color(0xFF5D8C84),
     raisedSurface: Color(0xFFFFFFFF),
     page: Color(0xFFF2FFFD),
-    accent: Color(0xFFFF3F24),
-    onAccent: Color(0xFF210704),
+    accent: Color(0xFF8C430F),
+    onAccent: Color(0xFFFFFFFF),
   );
 
   static const dark = WallyBrandPalette(
@@ -93,22 +93,22 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     blush: Color(0xFFFFE5E5),
     charcoal: Color(0xFF04211C),
     paper: Color(0xFFF2FFFD),
-    surface: Color(0xFF091412),
-    ink: Color(0xFFF2FFFD),
-    mutedInk: Color(0xFFA0B8B3),
+    surface: Color(0xFF0A0A0A),
+    ink: Color(0xFFF5F5F5),
+    mutedInk: Color(0xFFADADAD),
     onButterMuted: Color(0xFF3F3A2C),
     onBlushMuted: Color(0xFF4A3838),
     onGreenInk: Color(0xFFF2FFFD),
     onGreenMuted: Color(0xFFC5E3DE),
     primaryFill: Color(0xFF66E3CC),
     onPrimaryFill: Color(0xFF04211C),
-    stepBadgeBg: Color(0xFF183630),
-    subtleTrack: Color(0xFF183630),
-    subtleBorder: Color(0xFF6F8C87),
-    raisedSurface: Color(0xFF0F211E),
-    page: Color(0xFF091412),
-    accent: Color(0xFFFF7250),
-    onAccent: Color(0xFF210904),
+    stepBadgeBg: Color(0xFF2A2A2A),
+    subtleTrack: Color(0xFF2A2A2A),
+    subtleBorder: Color(0xFF808080),
+    raisedSurface: Color(0xFF191919),
+    page: Color(0xFF0A0A0A),
+    accent: Color(0xFFE39A66),
+    onAccent: Color(0xFF211004),
   );
 
   @override
@@ -226,9 +226,9 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
     negative: Color(0xFF8C0F24),
     negativeContainer: Color(0xFFFEE2E2),
     onNegativeContainer: Color(0xFF7F1D1D),
-    warning: Color(0xFF8C560F),
-    warningContainer: Color(0xFFFEF3C7),
-    onWarningContainer: Color(0xFF78350F),
+    warning: Color(0xFF8C430F),
+    warningContainer: Color(0xFFFBE6D6),
+    onWarningContainer: Color(0xFF6B320A),
     mutedText: Color(0xFF27574E),
   );
 
@@ -239,10 +239,10 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
     negative: Color(0xFFE3667B),
     negativeContainer: Color(0xFF7F1D1D),
     onNegativeContainer: Color(0xFFFEE2E2),
-    warning: Color(0xFFE3AD66),
-    warningContainer: Color(0xFF78350F),
-    onWarningContainer: Color(0xFFFEF3C7),
-    mutedText: Color(0xFFA0B8B3),
+    warning: Color(0xFFE39A66),
+    warningContainer: Color(0xFF6B320A),
+    onWarningContainer: Color(0xFFFBE6D6),
+    mutedText: Color(0xFFADADAD),
   );
 
   @override
@@ -342,6 +342,9 @@ abstract final class WallyTheme {
     WallyBrandPalette brand,
     WallySemanticColors semantic,
   ) {
+    // The seed tints Material's own dialog and menu surfaces green.
+    final isDark = brightness == Brightness.dark;
+    final darkRaised = isDark ? brand.raisedSurface : null;
     final scheme =
         ColorScheme.fromSeed(
           seedColor: brand.deepGreen,
@@ -356,6 +359,10 @@ abstract final class WallyTheme {
           onSurface: brand.ink,
           onSurfaceVariant: brand.mutedInk,
           outlineVariant: brand.subtleTrack,
+          surfaceContainerLow: darkRaised,
+          surfaceContainer: darkRaised,
+          surfaceContainerHigh: darkRaised,
+          surfaceContainerHighest: isDark ? brand.subtleTrack : null,
         );
     return ThemeData(
       useMaterial3: true,

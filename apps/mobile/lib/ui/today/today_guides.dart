@@ -14,7 +14,10 @@ import '../shared/wally_hint.dart';
 import '../theme/wally_theme.dart';
 
 /// Today's guidance, one piece at a time: what Safe-to-Spend means as soon as
-/// a budget exists, otherwise the Get started steps still open.
+/// a budget exists, otherwise Get started.
+///
+/// Setting a budget and sorting are buttons in the hero until they are done, so
+/// Get started lists them only once they can be ticked off.
 class TodayGuides extends ConsumerWidget {
   const TodayGuides({
     super.key,
@@ -22,8 +25,6 @@ class TodayGuides extends ConsumerWidget {
     required this.toSortCount,
     required this.transactions,
     required this.permissionState,
-    required this.onSetBudget,
-    required this.onSort,
     required this.onQuickLog,
     required this.onEnableCapture,
   });
@@ -32,8 +33,6 @@ class TodayGuides extends ConsumerWidget {
   final int toSortCount;
   final List<TransactionWithCategory> transactions;
   final SmsPermissionState? permissionState;
-  final VoidCallback onSetBudget;
-  final VoidCallback onSort;
   final VoidCallback onQuickLog;
   final VoidCallback onEnableCapture;
 
@@ -78,21 +77,9 @@ class TodayGuides extends ConsumerWidget {
           done: false,
           onTap: onEnableCapture,
         ),
-      _Step(
-        id: 'budget',
-        title: 'Set a monthly budget',
-        detail: "See what's safe to spend each day",
-        done: hasBudget,
-        onTap: onSetBudget,
-      ),
-      if (sorted || toSortCount > 0)
-        _Step(
-          id: 'sort',
-          title: 'Sort your first send',
-          detail: 'Tell Wally what the money was for',
-          done: sorted,
-          onTap: onSort,
-        ),
+      if (hasBudget)
+        const _Step.done(id: 'budget', title: 'Set a monthly budget'),
+      if (sorted) const _Step.done(id: 'sort', title: 'Sort your first send'),
       _Step(
         id: 'log',
         title: 'Log something you paid in cash',
@@ -108,7 +95,9 @@ class TodayGuides extends ConsumerWidget {
           .markGuideSeen(WallyGuide.getStarted),
     );
 
-    if (steps.every((s) => s.done)) {
+    if (hasBudget &&
+        (sorted || toSortCount == 0) &&
+        steps.every((s) => s.done)) {
       // Remember it, so removing the budget later doesn't bring the card back.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) finish();
@@ -181,11 +170,16 @@ class _Step {
     required this.onTap,
   });
 
+  const _Step.done({required this.id, required this.title})
+    : detail = '',
+      done = true,
+      onTap = null;
+
   final String id;
   final String title;
   final String detail;
   final bool done;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 }
 
 class _StepRow extends StatelessWidget {

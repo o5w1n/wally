@@ -620,6 +620,17 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('1 to sort'), findsOneWidget);
+      // Wally and the button end on the same right edge, however short the
+      // amount beside Wally is.
+      expect(
+        tester.getTopRight(find.byType(WallyMascot)).dx,
+        tester.getTopRight(pill).dx,
+      );
+      expect(
+        tester.getTopLeft(pill).dx,
+        tester.getTopLeft(find.byKey(const ValueKey('today_summary_card'))).dx +
+            16,
+      );
       expect(
         find.byKey(const ValueKey('today_unrecognised_badge')),
         findsOneWidget,

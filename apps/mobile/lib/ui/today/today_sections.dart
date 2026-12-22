@@ -29,7 +29,7 @@ class TodayCaptureBanner extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 Icon(
@@ -37,7 +37,7 @@ class TodayCaptureBanner extends StatelessWidget {
                   size: 20,
                   color: semantic.onWarningContainer,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     revoked
@@ -198,12 +198,15 @@ class TodaySummaryCard extends StatelessWidget {
                 key: const ValueKey('today_momo_balance_row'),
                 onTap: onTapSpending,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (figuresRow != null) ...[
-                        figuresRow,
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: figuresRow,
+                        ),
                         const SizedBox(height: 16),
                       ],
                       ConstrainedBox(
@@ -217,7 +220,7 @@ class TodaySummaryCard extends StatelessWidget {
             ),
           ),
           if (unrecognisedCount > 0) ...[
-            const WallyCardDivider(indent: 20),
+            const WallyCardDivider(indent: 16),
             MergeSemantics(
               child: Semantics(
                 button: true,
@@ -227,7 +230,7 @@ class TodaySummaryCard extends StatelessWidget {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 52),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
                       child: Row(
                         children: [
                           Icon(

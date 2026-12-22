@@ -300,8 +300,8 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
+        left: 16,
+        right: 16,
         top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -310,25 +310,12 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Cancel'),
-                ),
-                Text(
-                  widget.existing == null ? 'New category' : 'Edit category',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 48),
-              ],
+            WallySheetHeader(
+              leading: WallySheetDismissButton(
+                label: 'Cancel',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              title: widget.existing == null ? 'New category' : 'Edit category',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -340,7 +327,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               ),
               onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Text(
               'Icon',
               style: theme.textTheme.labelLarge?.copyWith(
@@ -370,7 +357,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Text(
               'Colour',
               style: theme.textTheme.labelLarge?.copyWith(
@@ -379,8 +366,8 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
             ),
             const SizedBox(height: 8),
             Wrap(
-              spacing: 10,
-              runSpacing: 10,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 for (final MapEntry(key: hex, value: colorName)
                     in categoryColorPalette.entries)
@@ -442,7 +429,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               },
             ),
             if (!canSave) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 'Enter a category name',
                 style: theme.textTheme.bodyMedium?.copyWith(

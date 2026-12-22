@@ -349,7 +349,7 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
               "They aren't in your totals. Tap one to see it, or to share a "
               'copy with your details hidden.',
           fallback: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(
               "Wally couldn't read these yet",
               style: Theme.of(context).textTheme.bodyMedium

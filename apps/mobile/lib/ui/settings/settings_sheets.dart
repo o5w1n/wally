@@ -25,8 +25,8 @@ Future<void> showThemePickerSheet(
       ];
       return Padding(
         padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
+          left: 16,
+          right: 16,
           top: 0,
           bottom: 24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
         ),
@@ -35,33 +35,18 @@ Future<void> showThemePickerSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    child: const Text('Cancel'),
-                  ),
-                  Text(
-                    'Theme',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                ],
+              WallySheetHeader(
+                leading: WallySheetDismissButton(
+                  label: 'Cancel',
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                ),
+                title: 'Theme',
               ),
               const SizedBox(height: 8),
               for (final (value, label, icon) in options)
                 InkWell(
                   key: ValueKey('settings_theme_option_$value'),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   onTap: () {
                     HapticFeedback.selectionClick();
                     ref.read(databaseProvider).appStateDao.setThemeMode(value);
@@ -72,7 +57,7 @@ Future<void> showThemePickerSheet(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         vertical: 8,
-                        horizontal: 6,
+                        horizontal: 8,
                       ),
                       child: Row(
                         children: [
@@ -92,7 +77,7 @@ Future<void> showThemePickerSheet(
                               ),
                             ),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 16),
                           Expanded(
                             child: Text(
                               label,
@@ -145,8 +130,8 @@ Future<void> showExportLedgerSheet(
       return Padding(
         key: const ValueKey('settings_export_sheet'),
         padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
+          left: 16,
+          right: 16,
           top: 0,
           bottom: 24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
         ),
@@ -155,27 +140,12 @@ Future<void> showExportLedgerSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    child: const Text('Cancel'),
-                  ),
-                  Text(
-                    'Export data',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                ],
+              WallySheetHeader(
+                leading: WallySheetDismissButton(
+                  label: 'Cancel',
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                ),
+                title: 'Export data',
               ),
               const SizedBox(height: 8),
               Center(

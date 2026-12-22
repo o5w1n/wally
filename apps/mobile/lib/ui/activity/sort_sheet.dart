@@ -381,7 +381,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                         color: semantic.mutedText,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 24),
                     WallyTactilePress(
                       child: FilledButton(
                         key: const ValueKey('sort_always_use_button'),
@@ -541,7 +541,7 @@ class _SortTile extends StatelessWidget {
       hint: suggested ? 'Suggested' : null,
       child: Material(
         color: suggested ? brand.page : Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -553,7 +553,7 @@ class _SortTile extends StatelessWidget {
 
   Widget _stack(ThemeData theme) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(stackPadding, 12, stackPadding, 10),
+      padding: const EdgeInsets.fromLTRB(stackPadding, 12, stackPadding, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -571,7 +571,7 @@ class _SortTile extends StatelessWidget {
 
   Widget _row(ThemeData theme) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
         children: [
           CategoryDisc(category: category, size: 44),
@@ -622,7 +622,7 @@ class _NewCategoryTile extends StatelessWidget {
       child: Material(
         key: const ValueKey('sort_new_category_tile'),
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -630,7 +630,7 @@ class _NewCategoryTile extends StatelessWidget {
               ? Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 10,
+                    vertical: 12,
                   ),
                   child: Row(
                     children: [
@@ -645,7 +645,7 @@ class _NewCategoryTile extends StatelessWidget {
                     _SortTile.stackPadding,
                     12,
                     _SortTile.stackPadding,
-                    10,
+                    12,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -886,8 +886,8 @@ class _QuickNewCategorySheetState
                   ),
                   const SizedBox(height: 8),
                   Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       for (final MapEntry(key: hex, value: colorName)
                           in categoryColorPalette.entries)
@@ -946,7 +946,7 @@ class _QuickNewCategorySheetState
                         ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
                   WallyTactilePress(
                     child: FilledButton(
                       key: const ValueKey('new_category_save_button'),

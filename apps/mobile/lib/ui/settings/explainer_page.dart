@@ -46,7 +46,7 @@ class ExplainerPage extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8, bottom: 32),
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: Text(
                       headline,
                       style: theme.textTheme.titleLarge?.copyWith(
@@ -140,7 +140,7 @@ class _ExplainerRowState extends State<_ExplainerRow> {
                         ),
                       ),
                       if (_open) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Text(
                           widget.detail,
                           style: theme.textTheme.bodyMedium?.copyWith(

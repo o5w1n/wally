@@ -154,7 +154,7 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
               headerValue,
             ],
           ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Semantics(
           label: spokenSummary,
           child: ExcludeSemantics(
@@ -182,7 +182,7 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: 8,

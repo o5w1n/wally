@@ -142,7 +142,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                           const Center(
                             child: DisclosurePadlockIllustration(size: 112),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 32),
                           // Onboarding centres its short headlines under
                           // the illustration; the list below stays
                           // start-aligned so each line is easy to scan.
@@ -163,7 +163,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                               borderRadius: BorderRadius.circular(24),
                             ),
                             child: Padding(
-                              padding: const EdgeInsets.all(20),
+                              padding: const EdgeInsets.all(16),
                               child: Column(
                                 children: [
                                   _DisclosurePoint(
@@ -203,12 +203,12 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                             ),
                           ),
                           if (isDenied) ...[
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 24),
                             Container(
-                              padding: const EdgeInsets.all(14),
+                              padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
                                 color: brand.stepBadgeBg,
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               child: Text(
                                 'SMS permission was not granted. You can allow it now or choose Not now to enter transactions manually.',
@@ -225,7 +225,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -237,7 +237,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                             backgroundColor: brand.primaryFill,
                             foregroundColor: brand.onPrimaryFill,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
+                              horizontal: 16,
                               vertical: 12,
                             ),
                             textStyle: const TextStyle(
@@ -303,7 +303,7 @@ class _DisclosurePoint extends StatelessWidget {
           padding: const EdgeInsets.only(top: 2),
           child: Icon(icon, color: iconColor, size: 22),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 16),
         Expanded(
           child: Text(
             text,

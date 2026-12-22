@@ -189,7 +189,7 @@ class _SpendingByCategoryScreenState
       WallyCard(
         key: const ValueKey('spending_summary_card'),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: _SummaryHeaderBlock(
             cycleOutflowPesewas: cycleTotals.totalOutflow,
             budgetPesewas: budgetPesewas,
@@ -238,7 +238,7 @@ class _SpendingByCategoryScreenState
               )
             else ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
                 child: SpendingDonutChart(
                   items: summary.items,
                   totalPesewas: summary.totalCategorizedSpendPesewas,
@@ -273,7 +273,7 @@ class _SpendingByCategoryScreenState
         WallyCard(
           key: const ValueKey('spending_daily_card'),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             child: SpendingDailyBars(
               points: dailyPoints,
               blurred: blur,
@@ -387,7 +387,7 @@ class _SummaryHeaderBlock extends StatelessWidget {
         children: [
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
+            spacing: 8,
             children: [
               WallyMoneyText(
                 cycleOutflowPesewas,
@@ -418,7 +418,7 @@ class _SummaryHeaderBlock extends StatelessWidget {
 
       progressBar = ExcludeSemantics(
         child: Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.only(top: 12),
           child: AnimatedBuilder(
             animation: barAnimation,
             builder: (context, _) {

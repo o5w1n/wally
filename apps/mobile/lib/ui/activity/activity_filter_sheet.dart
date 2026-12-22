@@ -96,7 +96,11 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
                       _categoryId = null;
                     })
                   : null,
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: EdgeInsets.zero,
+                alignment: AlignmentDirectional.centerEnd,
+              ),
               child: const Text('Reset'),
             ),
           ),

@@ -231,14 +231,14 @@ class _RestrictedSettingsScreenState
                             brand: brand,
                             textTheme: theme.textTheme,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           _RestrictedStepRow(
                             number: '2',
                             text: 'Tap the three-dot menu, then Allow restricted settings',
                             brand: brand,
                             textTheme: theme.textTheme,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           _RestrictedStepRow(
                             number: '3',
                             text: 'Return here and tap Check again',
@@ -261,7 +261,7 @@ class _RestrictedSettingsScreenState
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -356,7 +356,7 @@ class _RestrictedStepRow extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 16),
         Expanded(
           child: Text(
             text,

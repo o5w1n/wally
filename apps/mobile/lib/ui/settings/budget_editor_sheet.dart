@@ -113,8 +113,8 @@ class _BudgetEditorSheetBodyState
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
+        left: 16,
+        right: 16,
         top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -123,25 +123,12 @@ class _BudgetEditorSheetBodyState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Cancel'),
-                ),
-                Text(
-                  'Budget & cycle',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 48),
-              ],
+            WallySheetHeader(
+              leading: WallySheetDismissButton(
+                label: 'Cancel',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              title: 'Budget & cycle',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -184,7 +171,7 @@ class _BudgetEditorSheetBodyState
               ),
               onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             DropdownButtonFormField<int>(
               key: const ValueKey('budget_editor_cycle_day_field'),
               // Lets long labels ellipsize instead of overflowing (A11Y-5).
@@ -193,6 +180,7 @@ class _BudgetEditorSheetBodyState
               decoration: const InputDecoration(
                 labelText: 'Cycle start day',
                 helperText: 'Day of month your budget resets (1-28)',
+                helperMaxLines: 3,
                 border: OutlineInputBorder(),
               ),
               items: List.generate(28, (i) => i + 1)
@@ -225,7 +213,7 @@ class _BudgetEditorSheetBodyState
                 ),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             WallyTactilePress(
               child: FilledButton(
                 key: const ValueKey('budget_editor_save_button'),
@@ -240,6 +228,7 @@ class _BudgetEditorSheetBodyState
                   canSave
                       ? 'Save ${Money.formatGhs(parsed)} budget'
                       : 'Save budget',
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
@@ -247,7 +236,7 @@ class _BudgetEditorSheetBodyState
               ),
             ),
             if (_hadBudget) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               TextButton(
                 key: const ValueKey('budget_editor_clear_button'),
                 onPressed: _saving ? null : _clearBudget,

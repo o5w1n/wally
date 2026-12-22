@@ -296,7 +296,7 @@ class _DeckCard extends StatelessWidget {
         ],
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: lerpDouble(16, 20, front)!),
+        padding: EdgeInsets.symmetric(horizontal: lerpDouble(16, 24, front)!),
         child: Column(
           children: [
             SizedBox(

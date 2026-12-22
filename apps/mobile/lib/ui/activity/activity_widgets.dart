@@ -91,14 +91,14 @@ class ActivitySummaryStrip extends StatelessWidget {
             blur: blur,
             color: semantic.positive,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           _SummaryStackedRow(
             label: 'Money out',
             pesewas: totals.totalOutflow,
             blur: blur,
             color: colors.onSurface,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           _SummaryStackedRow(
             label: 'Fees',
             pesewas: totals.fees,
@@ -111,7 +111,7 @@ class ActivitySummaryStrip extends StatelessWidget {
     }
 
     // Two figures fit side by side on a 360 dp phone; a third wraps
-    // mid-amount, so Fees sits on its own line below.
+    // mid-amount, so Fees sits on its own line, its amount under Money out.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -139,13 +139,31 @@ class ActivitySummaryStrip extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        _SummaryStackedRow(
-          label: 'Fees',
-          pesewas: totals.fees,
-          blur: blur,
-          color: semantic.warning,
-          labelColor: semantic.warning,
-          compact: true,
+        MergeSemantics(
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Fees',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.warning,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: WallyMoneyText(
+                  totals.fees,
+                  key: const ValueKey('activity_fees_amount'),
+                  blurred: blur,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: semantic.warning,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -205,7 +223,6 @@ class _SummaryStackedRow extends StatelessWidget {
     required this.color,
     this.showSign = false,
     this.labelColor,
-    this.compact = false,
   });
 
   final String label;
@@ -215,16 +232,11 @@ class _SummaryStackedRow extends StatelessWidget {
   final bool showSign;
   final Color? labelColor;
 
-  /// A secondary line: the amount at body size instead of title size.
-  final bool compact;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
-    final amountStyle = compact
-        ? theme.textTheme.bodyLarge
-        : theme.textTheme.titleMedium;
+    final amountStyle = theme.textTheme.titleMedium;
     return MergeSemantics(
       child: SizedBox(
         width: double.infinity,

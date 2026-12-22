@@ -206,8 +206,8 @@ class _OnboardingBudgetScreenState
                               filled: true,
                               fillColor: brand.raisedSurface,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 20,
+                                horizontal: 16,
+                                vertical: 16,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),
@@ -271,7 +271,7 @@ class _OnboardingBudgetScreenState
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 18,
+                                    horizontal: 16,
                                     vertical: 12,
                                   ),
                                   shape: const StadiumBorder(),
@@ -317,7 +317,7 @@ class _OnboardingBudgetScreenState
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

@@ -18,14 +18,14 @@ abstract final class CategoryColors {
     '#0D9488': (light: Color(0xFF0F8C8C), dark: Color(0xFF14B8B8)),
     '#6366F1': (light: Color(0xFF0F128C), dark: Color(0xFF6668E3)),
     '#2F7D6E': (light: Color(0xFF398C0F), dark: Color(0xFF90E366)),
-    '#F97316': (light: Color(0xFFB84B14), dark: Color(0xFFE39066)),
+    '#F97316': (light: Color(0xFF0F428C), dark: Color(0xFF6696E3)),
     '#EC4899': (light: Color(0xFF8C0F4E), dark: Color(0xFFE366A5)),
     '#14B8A6': (light: Color(0xFF8C0F8C), dark: Color(0xFFE366E3)),
     '#059669': (light: Color(0xFF6D8C0F), dark: Color(0xFFC4E366)),
     '#6B7280': (light: Color(0xFF81868C), dark: Color(0xFFA9AFB8)),
-    '#D97706': (light: Color(0xFF8C560F), dark: Color(0xFFE3AD66)),
+    '#D97706': (light: Color(0xFFB5662E), dark: Color(0xFFC4713A)),
     '#16A34A': (light: Color(0xFF0A5716), dark: Color(0xFF66E37B)),
-    '#F59E0B': (light: Color(0xFFB87C14), dark: Color(0xFFE39919)),
+    '#F59E0B': (light: Color(0xFF8C430F), dark: Color(0xFFE39A66)),
   };
 
   static String _normalizeHex(String hex) {

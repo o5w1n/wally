@@ -250,7 +250,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
           WallyCard(
             key: const ValueKey('activity_summary_card'),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               child: ActivitySummaryStrip(
                 totals: cycleTotals,
                 blur: widget.blur,
@@ -264,7 +264,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Wrap(
               spacing: 8,
-              runSpacing: 6,
+              runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (widget.directionFilter != ActivityDirectionFilter.all)
@@ -353,7 +353,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     'Your MoMo sends and cash purchases appear here once logged or scanned.',
                     textAlign: TextAlign.center,
@@ -380,7 +380,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     'Switch cycles above or log cash spending.',
                     textAlign: TextAlign.center,
@@ -395,7 +395,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
         else
           for (final group in groups) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
               child: MergeSemantics(
                 child: SizedBox(
                   width: double.infinity,

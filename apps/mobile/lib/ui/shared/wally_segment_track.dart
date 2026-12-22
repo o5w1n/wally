@@ -64,7 +64,7 @@ class WallySegmentTrack<T> extends StatelessWidget {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: brand.ink.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(999),
           ),
           child: stacked
               ? Column(

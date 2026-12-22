@@ -112,7 +112,7 @@ class _NotificationPromptScreenState
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _NudgePreview(iconColor: iconColor),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 32),
                           Semantics(
                             header: true,
                             child: Text(
@@ -214,7 +214,7 @@ class _NudgePreview extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -241,7 +241,7 @@ class _NudgePreview extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Wrap(
-                spacing: 20,
+                spacing: 16,
                 runSpacing: 8,
                 children: [
                   for (final name in const ['Food', 'Family', 'Transport'])

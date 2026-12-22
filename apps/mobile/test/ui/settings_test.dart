@@ -194,6 +194,10 @@ void main() {
         find.byKey(const ValueKey('settings_categories_tile')),
         -200,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings_categories_tile')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_categories_tile')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('categories_screen')), findsOneWidget);
@@ -303,6 +307,10 @@ void main() {
         find.byKey(const ValueKey('settings_budget_tile')),
         -200,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings_budget_tile')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_budget_tile')));
       await tester.pumpAndSettle();
       final saveBudgetBtn = tester.widget<FilledButton>(

@@ -194,7 +194,7 @@ class TodayHeroCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     // A long amount shrinks to fit rather than breaking
                     // mid-number beside Wally.
                     FittedBox(
@@ -222,7 +222,7 @@ class TodayHeroCard extends StatelessWidget {
                         children: [
                           ExcludeSemantics(
                             child: Padding(
-                              padding: const EdgeInsets.only(top: 2, right: 6),
+                              padding: const EdgeInsets.only(top: 2, right: 8),
                               child: Icon(
                                 Icons.error_outline,
                                 size: 18,
@@ -323,7 +323,7 @@ class _HeroToSortButton extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
+                  horizontal: 16,
                   vertical: 12,
                 ),
                 child: Center(
@@ -396,11 +396,15 @@ class _HeroWithWally extends StatelessWidget {
         ],
       );
     }
-    return Stack(
-      children: [
-        child,
-        Positioned(top: 0, right: 0, child: wally),
-      ],
+    // Full width, or the stack shrinks to the amount and Wally drifts inward.
+    return SizedBox(
+      width: double.infinity,
+      child: Stack(
+        children: [
+          child,
+          Positioned(top: 0, right: 0, child: wally),
+        ],
+      ),
     );
   }
 }
