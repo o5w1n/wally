@@ -26,8 +26,8 @@ class SpendingDailyBars extends StatefulWidget {
 
 class _SpendingDailyBarsState extends State<SpendingDailyBars>
     with SingleTickerProviderStateMixin {
-  static const int _barDurationMs = 260;
-  static const int _staggerMs = 20;
+  static final int _barDurationMs = WallyMotion.standard.inMilliseconds;
+  static final int _staggerMs = WallyMotion.barStagger.inMilliseconds;
 
   late final AnimationController _controller;
   bool _started = false;
@@ -37,7 +37,7 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: _barDurationMs + 13 * _staggerMs),
+      duration: WallyMotion.standard + WallyMotion.barStagger * 13,
     );
   }
 
@@ -272,7 +272,7 @@ class _DailyBarsPainter extends CustomPainter {
       final localT = end > start
           ? ((progress - start) / (end - start)).clamp(0.0, 1.0)
           : 1.0;
-      final eased = Curves.easeOutCubic.transform(localT);
+      final eased = WallyMotion.easeOut.transform(localT);
 
       // Integer ratio converted to height only at the final paint step.
       final ratio = 0.18 + 0.82 * (amount / maxPesewas);

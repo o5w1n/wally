@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/db/tables.dart';
 import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
 
@@ -222,23 +223,26 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton(
-                          onPressed: _submitting ? null : _onAllowPressed,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.primaryFill,
-                            foregroundColor: brand.onPrimaryFill,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
+                        WallyTactilePress(
+                          enabled: !_submitting,
+                          child: FilledButton(
+                            onPressed: _submitting ? null : _onAllowPressed,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              shape: const StadiumBorder(),
+                              backgroundColor: brand.primaryFill,
+                              foregroundColor: brand.onPrimaryFill,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                             ),
-                          ),
-                          // ONB-1: the label names the outcome (Play
-                          // prominent disclosure), so it is never shortened.
-                          child: const Text(
-                            'Allow Wally to read MoMo messages',
-                            textAlign: TextAlign.center,
+                            // ONB-1: the label names the outcome (Play
+                            // prominent disclosure), so it is never shortened.
+                            child: const Text(
+                              'Allow Wally to read MoMo messages',
+                              textAlign: TextAlign.center,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 8),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../../providers/app_providers.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// One-time onboarding step right after SMS permission is granted, explaining
@@ -140,18 +141,21 @@ class _NotificationPromptScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton(
-                          key: const ValueKey(
-                            'onboarding_notifications_allow_button',
+                        WallyTactilePress(
+                          enabled: !_submitting,
+                          child: FilledButton(
+                            key: const ValueKey(
+                              'onboarding_notifications_allow_button',
+                            ),
+                            onPressed: _submitting ? null : _onAllowPressed,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              shape: const StadiumBorder(),
+                              backgroundColor: brand.primaryFill,
+                              foregroundColor: brand.onPrimaryFill,
+                            ),
+                            child: const Text('Turn on notifications'),
                           ),
-                          onPressed: _submitting ? null : _onAllowPressed,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.primaryFill,
-                            foregroundColor: brand.onPrimaryFill,
-                          ),
-                          child: const Text('Turn on notifications'),
                         ),
                         const SizedBox(height: 8),
                         TextButton(

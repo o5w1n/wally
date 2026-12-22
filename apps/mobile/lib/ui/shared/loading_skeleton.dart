@@ -97,7 +97,7 @@ class WallyLoadGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return AnimatedSwitcher(
-      duration: reduceMotion ? Duration.zero : WallyMotion.contentReveal,
+      duration: reduceMotion ? Duration.zero : WallyMotion.quick,
       switchInCurve: WallyMotion.easeOut,
       switchOutCurve: WallyMotion.easeOut,
       layoutBuilder: (current, previous) => Stack(

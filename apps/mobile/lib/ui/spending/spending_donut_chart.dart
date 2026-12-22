@@ -55,16 +55,16 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
     super.initState();
     _sweepController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 680),
+      duration: WallyMotion.count,
     );
     _selectController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 240),
+      duration: WallyMotion.standard,
       value: 1.0,
     );
     _countController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 350),
+      duration: WallyMotion.slow,
       value: 1.0,
     );
     _countToPesewas = _targetCentrePesewas(widget.selectedCategoryId);
@@ -140,7 +140,7 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
   }
 
   int _currentCountPesewas() {
-    final t = Curves.easeOutCubic.transform(_countController.value);
+    final t = WallyMotion.easeOut.transform(_countController.value);
     return _countFromPesewas +
         ((_countToPesewas - _countFromPesewas) * t).round();
   }
@@ -285,7 +285,7 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
                               slices: slices,
                               selectedCategoryId: widget.selectedCategoryId,
                               previousSelectedId: _previousSelectedId,
-                              sweepProgress: Curves.easeOutCubic.transform(
+                              sweepProgress: WallyMotion.easeOut.transform(
                                 _sweepController.value,
                               ),
                               selectProgress: _selectController.value,
@@ -465,12 +465,12 @@ class _DonutPainter extends CustomPainter {
     final ringRadius = size.width / 2 - outerPadding - strokeWidth / 2;
     if (ringRadius <= 0) return;
 
-    final dimCurve = Curves.easeOutCubic.transform(
+    final dimCurve = WallyMotion.easeOut.transform(
       (selectProgress / 0.75).clamp(0.0, 1.0),
     );
-    final liftIn = Curves.easeOutBack.transform(selectProgress.clamp(0.0, 1.0));
+    final liftIn = WallyMotion.lift.transform(selectProgress.clamp(0.0, 1.0));
     final liftOut =
-        1.0 - Curves.easeOutCubic.transform(selectProgress.clamp(0.0, 1.0));
+        1.0 - WallyMotion.easeOut.transform(selectProgress.clamp(0.0, 1.0));
     final hasSelection = selectedCategoryId != null;
 
     final paint = Paint()

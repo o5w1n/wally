@@ -7,6 +7,7 @@ import '../../domain/wally_guide.dart';
 import '../../providers/app_providers.dart';
 import '../theme/wally_theme.dart';
 import 'wally_card.dart';
+import 'wally_motion_widgets.dart';
 
 /// A one-time explanation, in the page rather than over it, that stays until
 /// the user taps "Got it". Shows [fallback] once seen.
@@ -27,7 +28,10 @@ class WallyHint extends ConsumerWidget {
   final double gapBelow;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      WallySizeChange(child: _content(context, ref));
+
+  Widget _content(BuildContext context, WidgetRef ref) {
     if (!ref.watch(showGuideProvider(guide))) return fallback;
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);

@@ -7,6 +7,7 @@ import 'package:wally_parser/wally_parser.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
 
@@ -312,26 +313,31 @@ class _OnboardingBudgetScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton(
-                          key: const ValueKey('onboarding_save_budget_button'),
-                          onPressed: _saving || !canSave
-                              ? null
-                              : _saveAndFinish,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(56),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.primaryFill,
-                            foregroundColor: brand.onPrimaryFill,
-                          ),
-                          child: Text(
-                            canSave
-                                ? 'Save ${Money.formatGhs(parsed)} budget'
-                                : 'Save budget',
-                            semanticsLabel: canSave
-                                ? 'Save ${spokenCedis(parsed)} budget'
-                                : null,
-                            style: const TextStyle(
-                              fontFeatures: [FontFeature.tabularFigures()],
+                        WallyTactilePress(
+                          enabled: !(_saving || !canSave),
+                          child: FilledButton(
+                            key: const ValueKey(
+                              'onboarding_save_budget_button',
+                            ),
+                            onPressed: _saving || !canSave
+                                ? null
+                                : _saveAndFinish,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(56),
+                              shape: const StadiumBorder(),
+                              backgroundColor: brand.primaryFill,
+                              foregroundColor: brand.onPrimaryFill,
+                            ),
+                            child: Text(
+                              canSave
+                                  ? 'Save ${Money.formatGhs(parsed)} budget'
+                                  : 'Save budget',
+                              semanticsLabel: canSave
+                                  ? 'Save ${spokenCedis(parsed)} budget'
+                                  : null,
+                              style: const TextStyle(
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ),
                         ),

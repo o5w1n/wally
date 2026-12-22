@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/db/tables.dart';
 import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
 
@@ -259,15 +260,18 @@ class _RestrictedSettingsScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton(
-                          onPressed: _busy ? null : _openAppInfo,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.primaryFill,
-                            foregroundColor: brand.onPrimaryFill,
+                        WallyTactilePress(
+                          enabled: !_busy,
+                          child: FilledButton(
+                            onPressed: _busy ? null : _openAppInfo,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              shape: const StadiumBorder(),
+                              backgroundColor: brand.primaryFill,
+                              foregroundColor: brand.onPrimaryFill,
+                            ),
+                            child: const Text('Open App info'),
                           ),
-                          child: const Text('Open App info'),
                         ),
                         const SizedBox(height: 8),
                         TextButton(

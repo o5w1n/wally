@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../../data/db/wally_database.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
 import 'scan_card_stack.dart';
@@ -207,15 +208,18 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                      child: FilledButton(
-                        onPressed: _finishing ? null : _continueToBudgetSetup,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(56),
-                          shape: const StadiumBorder(),
-                          backgroundColor: brand.onGreenInk,
-                          foregroundColor: brand.deepGreen,
+                      child: WallyTactilePress(
+                        enabled: !_finishing,
+                        child: FilledButton(
+                          onPressed: _finishing ? null : _continueToBudgetSetup,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(56),
+                            shape: const StadiumBorder(),
+                            backgroundColor: brand.onGreenInk,
+                            foregroundColor: brand.deepGreen,
+                          ),
+                          child: const Text('Continue'),
                         ),
-                        child: const Text('Continue'),
                       ),
                     ),
                   ],
@@ -346,15 +350,18 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          FilledButton(
-                            onPressed: _finishing ? null : _retryFirstScan,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                              shape: const StadiumBorder(),
-                              backgroundColor: brand.primaryFill,
-                              foregroundColor: brand.onPrimaryFill,
+                          WallyTactilePress(
+                            enabled: !_finishing,
+                            child: FilledButton(
+                              onPressed: _finishing ? null : _retryFirstScan,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52),
+                                shape: const StadiumBorder(),
+                                backgroundColor: brand.primaryFill,
+                                foregroundColor: brand.onPrimaryFill,
+                              ),
+                              child: const Text('Try scan again'),
                             ),
-                            child: const Text('Try scan again'),
                           ),
                           const SizedBox(height: 8),
                           TextButton(
@@ -406,10 +413,7 @@ class _PayoffCountUpAmountState extends State<_PayoffCountUpAmount>
   void initState() {
     super.initState();
     _startTarget = widget.targetPesewas;
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
+    _controller = AnimationController(vsync: this, duration: WallyMotion.count);
   }
 
   @override
@@ -456,7 +460,7 @@ class _PayoffCountUpAmountState extends State<_PayoffCountUpAmount>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final eased = Curves.easeOutCubic.transform(_controller.value);
+        final eased = WallyMotion.easeOut.transform(_controller.value);
         final displayPesewas = _controller.isCompleted || eased >= 1.0
             ? widget.targetPesewas
             : (widget.targetPesewas * eased).round();

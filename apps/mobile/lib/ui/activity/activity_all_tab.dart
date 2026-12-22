@@ -13,6 +13,7 @@ import '../shared/cycle_switcher.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_card.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
@@ -71,12 +72,11 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
   @override
   void initState() {
     super.initState();
-    final totalMs =
-        activityRowEntranceDuration.inMilliseconds +
-        activityRowStaggerDelay.inMilliseconds * (activityMaxStaggeredRows - 1);
     _entranceController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: totalMs),
+      duration: WallyStaggeredEntrance.durationFor(
+        WallyStaggeredEntrance.maxStaggeredRows,
+      ),
       value: widget.animateOnFirstLoad ? 0 : 1,
     );
   }
@@ -360,15 +360,17 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                     ),
                   ),
                   const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => showQuickLogSheet(context),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: brand.primaryFill,
-                      foregroundColor: brand.onPrimaryFill,
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size(180, 48),
+                  WallyTactilePress(
+                    child: FilledButton(
+                      onPressed: () => showQuickLogSheet(context),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: brand.primaryFill,
+                        foregroundColor: brand.onPrimaryFill,
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size(180, 48),
+                      ),
+                      child: const Text('Quick-log spending'),
                     ),
-                    child: const Text('Quick-log spending'),
                   ),
                 ] else ...[
                   Text(
@@ -424,7 +426,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                 children: [
                   for (var i = 0; i < group.items.length; i++) ...[
                     if (i > 0) const WallyCardDivider(),
-                    ActivityStaggeredRowEntrance(
+                    WallyStaggeredEntrance(
                       controller: _entranceController,
                       index: group.firstAnimIndex + i,
                       child: TransactionRow(

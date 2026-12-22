@@ -7,6 +7,7 @@ import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../shared/wally_sheet.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens an unrecognised SMS: the full message as received, why it isn't in
@@ -206,17 +207,20 @@ class _RedactedPreviewSheetBodyState
               ),
       ),
       const SizedBox(height: 24),
-      FilledButton.icon(
-        key: const ValueKey('share_redacted_start_button'),
-        onPressed: _busy ? null : () => setState(() => _previewing = true),
-        style: FilledButton.styleFrom(
-          backgroundColor: brand.primaryFill,
-          foregroundColor: brand.onPrimaryFill,
-          shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(48),
+      WallyTactilePress(
+        enabled: !_busy,
+        child: FilledButton.icon(
+          key: const ValueKey('share_redacted_start_button'),
+          onPressed: _busy ? null : () => setState(() => _previewing = true),
+          style: FilledButton.styleFrom(
+            backgroundColor: brand.primaryFill,
+            foregroundColor: brand.onPrimaryFill,
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(48),
+          ),
+          icon: const Icon(Icons.ios_share, size: 20),
+          label: const Text('Share a redacted sample'),
         ),
-        icon: const Icon(Icons.ios_share, size: 20),
-        label: const Text('Share a redacted sample'),
       ),
       const SizedBox(height: 4),
       TextButton(
@@ -284,17 +288,20 @@ class _RedactedPreviewSheetBodyState
         ),
       ),
       const SizedBox(height: 24),
-      FilledButton.icon(
-        key: const ValueKey('share_redacted_button'),
-        onPressed: _busy ? null : () => _onShare(redacted.text),
-        style: FilledButton.styleFrom(
-          backgroundColor: brand.primaryFill,
-          foregroundColor: brand.onPrimaryFill,
-          shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(48),
+      WallyTactilePress(
+        enabled: !_busy,
+        child: FilledButton.icon(
+          key: const ValueKey('share_redacted_button'),
+          onPressed: _busy ? null : () => _onShare(redacted.text),
+          style: FilledButton.styleFrom(
+            backgroundColor: brand.primaryFill,
+            foregroundColor: brand.onPrimaryFill,
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(48),
+          ),
+          icon: const Icon(Icons.ios_share, size: 20),
+          label: const Text('Share'),
         ),
-        icon: const Icon(Icons.ios_share, size: 20),
-        label: const Text('Share'),
       ),
     ];
   }

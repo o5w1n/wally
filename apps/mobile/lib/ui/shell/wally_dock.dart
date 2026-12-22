@@ -162,7 +162,7 @@ class _DockItem extends StatelessWidget {
           onTap: onTap,
           customBorder: const StadiumBorder(),
           child: AnimatedContainer(
-            duration: WallyMotion.filterPill,
+            duration: WallyMotion.quick,
             curve: WallyMotion.easeOut,
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.symmetric(vertical: 8),

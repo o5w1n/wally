@@ -46,7 +46,7 @@ class _SpendingByCategoryScreenState
     super.initState();
     _budgetBarController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 500),
+      duration: WallyMotion.count,
     );
   }
 
@@ -421,7 +421,7 @@ class _SummaryHeaderBlock extends StatelessWidget {
             animation: barAnimation,
             builder: (context, _) {
               final animatedValue =
-                  barRatio * Curves.easeOutCubic.transform(barAnimation.value);
+                  barRatio * WallyMotion.easeOut.transform(barAnimation.value);
               return ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: SizedBox(

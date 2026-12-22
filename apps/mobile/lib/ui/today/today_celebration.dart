@@ -127,11 +127,11 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 280),
+      duration: WallyMotion.standard,
     );
     final curved = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutCubic,
+      curve: WallyMotion.easeOut,
     );
     _fade = curved;
     _slide = Tween<Offset>(

@@ -427,6 +427,18 @@ abstract final class WallyType {
   );
 }
 
+/// Android's own page change (predictive back included), at Wally's pace.
+class _WallyPageTransitionsBuilder
+    extends PredictiveBackPageTransitionsBuilder {
+  const _WallyPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => WallyMotion.slow;
+
+  @override
+  Duration get reverseTransitionDuration => WallyMotion.standard;
+}
+
 abstract final class WallyTheme {
   static ThemeData light() => _build(
     Brightness.light,
@@ -468,6 +480,9 @@ abstract final class WallyTheme {
       useMaterial3: true,
       fontFamily: 'Montserrat',
       textTheme: WallyType.textTheme,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {TargetPlatform.android: _WallyPageTransitionsBuilder()},
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(textStyle: WallyType.button),
       ),
@@ -641,22 +656,32 @@ class WallyMoneyText extends StatelessWidget {
 
 /// Measured motion constants from the UX design brief (§5, `motion-spec.md` §4, A11Y-4).
 abstract final class WallyMotion {
-  static const Duration heroCountUp = Duration(milliseconds: 550);
-  static const Duration heroTick = heroCountUp;
-  static const Duration filterPill = Duration(milliseconds: 180);
+  /// A small state change: a pill, a tab, a crossfade, a sheet leaving.
+  static const Duration quick = Duration(milliseconds: 180);
+
+  /// Something arriving or resizing: a sheet, a row, a card. Pages leave in
+  /// this time too, so going back is always faster than going in.
+  static const Duration standard = Duration(milliseconds: 240);
+
+  /// A whole screen changing: a pushed page, a welcome slide.
+  static const Duration slow = Duration(milliseconds: 350);
+
+  /// Money counting up and charts drawing in.
+  static const Duration count = Duration(milliseconds: 550);
+
+  static const Duration rowStagger = Duration(milliseconds: 35);
+  static const Duration barStagger = Duration(milliseconds: 20);
   static const Duration pressDown = Duration(milliseconds: 90);
-  static const Duration pressUp = Duration(milliseconds: 180);
   static const SpringDescription pressSpring = SpringDescription(
     mass: 1,
     stiffness: 450,
     damping: 26,
   );
-  static const Duration sheetTransition = Duration(milliseconds: 240);
-  static const Duration sheetReverseTransition = Duration(milliseconds: 200);
-  static const Duration slideChange = Duration(milliseconds: 350);
   static const Duration undoWindow = Duration(seconds: 5);
-  static const Duration contentReveal = Duration(milliseconds: 200);
   static const Curve easeOut = Curves.easeOutCubic;
+
+  /// Overshoots a little: the chosen chart slice lifting out.
+  static const Curve lift = Curves.easeOutBack;
 
   /// Drawer curve: fast start, long settle. Used flipped for the exit, because
   /// a route's reverse curve runs backwards and an unflipped ease-out exits as
@@ -668,8 +693,8 @@ abstract final class WallyMotion {
       return AnimationStyle.noAnimation;
     }
     return AnimationStyle(
-      duration: sheetTransition,
-      reverseDuration: sheetReverseTransition,
+      duration: standard,
+      reverseDuration: quick,
       curve: drawer,
       reverseCurve: drawer.flipped,
     );

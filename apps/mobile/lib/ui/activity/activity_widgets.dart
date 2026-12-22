@@ -8,59 +8,6 @@ enum ActivityDirectionFilter { all, outflow, inflow }
 /// Text scale at which multi-column strips stack vertically (A11Y-5).
 const double activityStackedFilterScale = 1.5;
 
-const Duration activityRowEntranceDuration = Duration(milliseconds: 220);
-const Duration activityRowStaggerDelay = Duration(milliseconds: 35);
-const int activityMaxStaggeredRows = 8;
-
-/// First-load staggered vertical rise + fade for up to [activityMaxStaggeredRows].
-class ActivityStaggeredRowEntrance extends StatelessWidget {
-  const ActivityStaggeredRowEntrance({
-    super.key,
-    required this.controller,
-    required this.index,
-    required this.child,
-  });
-
-  final AnimationController controller;
-  final int index;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (index >= activityMaxStaggeredRows || controller.value == 1) {
-      return child;
-    }
-    final totalMs = controller.duration?.inMilliseconds ?? 1;
-    final start = (activityRowStaggerDelay.inMilliseconds * index) / totalMs;
-    final end =
-        (activityRowStaggerDelay.inMilliseconds * index +
-            activityRowEntranceDuration.inMilliseconds) /
-        totalMs;
-    final anim = CurvedAnimation(
-      parent: controller,
-      curve: Interval(
-        start.clamp(0.0, 1.0),
-        end.clamp(0.0, 1.0),
-        curve: Curves.easeOutCubic,
-      ),
-    );
-    return AnimatedBuilder(
-      animation: anim,
-      child: child,
-      builder: (context, child) {
-        final t = anim.value;
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, 14 * (1 - t)),
-            child: child,
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// Compact Money in · Money out · Fees summary strip for the selected cycle.
 class ActivitySummaryStrip extends StatelessWidget {
   const ActivitySummaryStrip({

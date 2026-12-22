@@ -48,12 +48,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
   void initState() {
     super.initState();
     _scrollController.addListener(_updateStatusBarBackdrop);
-    final totalMs =
-        WallyStaggeredEntrance.rowDuration.inMilliseconds +
-        WallyStaggeredEntrance.staggerDelay.inMilliseconds * 2;
     _recentEntranceController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: totalMs),
+      duration: WallyStaggeredEntrance.durationFor(3),
       value: 0,
     );
   }
@@ -260,15 +257,17 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       ),
                     ),
                   ] else
-                    TodayGuides(
-                      hasBudget: plan?.budgetPesewas != null,
-                      toSortCount: toSortCount,
-                      transactions: transactions,
-                      permissionState: permissionState,
-                      onQuickLog: () => showQuickLogSheet(context),
-                      onEnableCapture: () => showEnableCaptureSheet(
-                        context,
+                    WallySizeChange(
+                      child: TodayGuides(
+                        hasBudget: plan?.budgetPesewas != null,
+                        toSortCount: toSortCount,
+                        transactions: transactions,
                         permissionState: permissionState,
+                        onQuickLog: () => showQuickLogSheet(context),
+                        onEnableCapture: () => showEnableCaptureSheet(
+                          context,
+                          permissionState: permissionState,
+                        ),
                       ),
                     ),
                   if (safeSnapshot != null || unrecognisedCount > 0) ...[

@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../../domain/accra_cycle.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_sheet.dart';
 import '../theme/wally_theme.dart';
+import 'cycle_day_sheet.dart';
 
 /// Opens the Budget & cycle editor modal bottom sheet (FR-15, CUS-3).
 Future<void> showBudgetEditorSheet(BuildContext context) {
@@ -100,6 +102,13 @@ class _BudgetEditorSheetBodyState
     }
   }
 
+  Future<void> _pickCycleDay() async {
+    FocusScope.of(context).unfocus();
+    final day = await showCycleDaySheet(context, selectedDay: _cycleStartDay);
+    if (day == null || !mounted) return;
+    setState(() => _cycleStartDay = day);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -170,37 +179,31 @@ class _BudgetEditorSheetBodyState
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<int>(
-              key: const ValueKey('budget_editor_cycle_day_field'),
-              // Lets long labels ellipsize instead of overflowing (A11Y-5).
-              isExpanded: true,
-              initialValue: _cycleStartDay,
-              style: theme.textTheme.bodyLarge,
-              decoration: const InputDecoration(
-                labelText: 'Cycle start day',
-                helperText: 'Day of month your budget resets (1-28)',
-                helperMaxLines: 3,
-                border: OutlineInputBorder(),
-              ),
-              items: List.generate(28, (i) => i + 1)
-                  .map(
-                    (day) => DropdownMenuItem<int>(
-                      value: day,
-                      child: Text(
-                        day == 1
-                            ? '1st of every month'
-                            : 'Day $day of every month',
-                      ),
+            Semantics(
+              button: true,
+              child: InkWell(
+                key: const ValueKey('budget_editor_cycle_day_field'),
+                borderRadius: BorderRadius.circular(4),
+                onTap: _saving ? null : _pickCycleDay,
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Cycle start day',
+                    helperText:
+                        'Next reset: ${AccraCycle.formatNextReset(ref.watch(clockProvider)(), _cycleStartDay)}',
+                    helperMaxLines: 3,
+                    border: const OutlineInputBorder(),
+                    suffixIcon: Icon(
+                      Icons.calendar_today_outlined,
+                      size: 20,
+                      color: semantic.mutedText,
                     ),
-                  )
-                  .toList(),
-              onChanged: _saving
-                  ? null
-                  : (val) {
-                      if (val != null) {
-                        setState(() => _cycleStartDay = val);
-                      }
-                    },
+                  ),
+                  child: Text(
+                    ordinalDay(_cycleStartDay),
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+              ),
             ),
             if (!canSave) ...[
               const SizedBox(height: 8),

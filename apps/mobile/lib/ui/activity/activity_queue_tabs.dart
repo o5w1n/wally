@@ -10,11 +10,11 @@ import '../../providers/daily_loop_providers.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_card.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_hint.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
-import 'activity_widgets.dart';
 import 'redacted_preview_sheet.dart';
 import 'sort_sheet.dart';
 
@@ -45,12 +45,11 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
   @override
   void initState() {
     super.initState();
-    final totalMs =
-        activityRowEntranceDuration.inMilliseconds +
-        activityRowStaggerDelay.inMilliseconds * (activityMaxStaggeredRows - 1);
     _entranceController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: totalMs),
+      duration: WallyStaggeredEntrance.durationFor(
+        WallyStaggeredEntrance.maxStaggeredRows,
+      ),
       value: widget.animateOnFirstLoad ? 0 : 1,
     );
   }
@@ -148,7 +147,7 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
             children: [
               for (var i = 0; i < toSort.length; i++) ...[
                 if (i > 0) const WallyCardDivider(),
-                ActivityStaggeredRowEntrance(
+                WallyStaggeredEntrance(
                   controller: _entranceController,
                   index: i,
                   child: TransactionRow(
@@ -254,12 +253,11 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
   @override
   void initState() {
     super.initState();
-    final totalMs =
-        activityRowEntranceDuration.inMilliseconds +
-        activityRowStaggerDelay.inMilliseconds * (activityMaxStaggeredRows - 1);
     _entranceController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: totalMs),
+      duration: WallyStaggeredEntrance.durationFor(
+        WallyStaggeredEntrance.maxStaggeredRows,
+      ),
       value: widget.animateOnFirstLoad ? 0 : 1,
     );
   }
@@ -382,7 +380,7 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
     );
     // Standing alone as a row's second line, it starts with a capital.
     final when = '${relative[0].toUpperCase()}${relative.substring(1)}';
-    return ActivityStaggeredRowEntrance(
+    return WallyStaggeredEntrance(
       controller: _entranceController,
       index: itemIndex,
       child: Semantics(

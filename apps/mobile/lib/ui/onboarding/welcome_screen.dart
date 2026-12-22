@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'wally_mascot_mark.dart';
 import 'welcome_slides.dart';
@@ -21,7 +22,7 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen>
     with SingleTickerProviderStateMixin {
-  static const Duration _entrance = Duration(milliseconds: 1400);
+  static final Duration _entrance = WallyMotion.slow * 4;
 
   late final AnimationController _intro = AnimationController(
     vsync: this,
@@ -66,7 +67,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     } else {
       _pages.animateToPage(
         index,
-        duration: WallyMotion.slideChange,
+        duration: WallyMotion.slow,
         curve: WallyMotion.easeOut,
       );
     }
@@ -381,7 +382,7 @@ class _Dots extends StatelessWidget {
     final brand = WallyTheme.brandOf(context);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : WallyMotion.contentReveal;
+        : WallyMotion.quick;
     return Semantics(
       label: 'Step ${index + 1} of ${welcomeSlides.length}',
       child: Row(
@@ -460,16 +461,18 @@ class _Actions extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              FilledButton(
-                key: const ValueKey('welcome_next_button'),
-                onPressed: onNext,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  shape: const StadiumBorder(),
-                  backgroundColor: brand.primaryFill,
-                  foregroundColor: brand.onPrimaryFill,
+              WallyTactilePress(
+                child: FilledButton(
+                  key: const ValueKey('welcome_next_button'),
+                  onPressed: onNext,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                    shape: const StadiumBorder(),
+                    backgroundColor: brand.primaryFill,
+                    foregroundColor: brand.onPrimaryFill,
+                  ),
+                  child: Text(isLast ? 'Get started' : 'Next'),
                 ),
-                child: Text(isLast ? 'Get started' : 'Next'),
               ),
               // Keeps its space on the last slide so Next stays put.
               Visibility(

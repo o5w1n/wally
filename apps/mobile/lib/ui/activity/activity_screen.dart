@@ -73,9 +73,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
       length: 3,
       vsync: this,
       initialIndex: previous?.index ?? _tabIndexFor(widget.initialTab),
-      animationDuration: reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
+      animationDuration: reduceMotion ? Duration.zero : WallyMotion.quick,
     );
     previous?.dispose();
   }

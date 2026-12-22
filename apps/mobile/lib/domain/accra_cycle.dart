@@ -161,6 +161,15 @@ abstract final class AccraCycle {
         '${endInclusive.day} ${_months[endInclusive.month - 1]}';
   }
 
+  /// The next day the budget resets after [nowUtc], as `25 Dec`.
+  static String formatNextReset(DateTime nowUtc, int cycleStartDay) {
+    final next = DateTime.fromMillisecondsSinceEpoch(
+      forInstant(nowUtc, cycleStartDay).range.endUtcMs,
+      isUtc: true,
+    );
+    return '${next.day} ${_months[next.month - 1]}';
+  }
+
   /// Title prefix for a completed cycle celebration (e.g. `November` or `Last cycle`).
   static String formatPreviousCycleTitle(
     AccraCycleRange cycle,
