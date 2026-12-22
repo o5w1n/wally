@@ -177,8 +177,8 @@ class CategoryDisc extends StatelessWidget {
 
 /// Paper or charcoal, whichever reads better on [fill].
 Color discGlyphColor(Color fill) {
-  const paper = Color(0xFFFFFBF2);
-  const charcoal = Color(0xFF242424);
+  final paper = WallyBrandPalette.light.paper;
+  final charcoal = WallyBrandPalette.light.charcoal;
   double ratio(Color a, Color b) {
     final la = a.computeLuminance();
     final lb = b.computeLuminance();

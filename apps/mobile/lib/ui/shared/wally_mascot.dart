@@ -21,7 +21,6 @@ class WallyMascot extends StatefulWidget {
     this.mood = WallyMood.content,
     this.size = 84,
     this.semanticLabel,
-    this.bodyColor,
     this.eyeColor,
     this.onTap,
   });
@@ -35,8 +34,6 @@ class WallyMascot extends StatefulWidget {
   /// Overrides the default MAS-6 label, e.g. to include the amount or count.
   final String? semanticLabel;
 
-  /// Defaults to Blush. Pass Paper when Wally sits on a Blush surface.
-  final Color? bodyColor;
   final Color? eyeColor;
 
   /// Called after the tap hop starts.
@@ -154,7 +151,6 @@ class _WallyMascotState extends State<WallyMascot>
 
   @override
   Widget build(BuildContext context) {
-    final body = widget.bodyColor ?? _blush;
     final eyes = widget.eyeColor ?? _charcoal;
     return Semantics(
       image: true,
@@ -170,7 +166,6 @@ class _WallyMascotState extends State<WallyMascot>
               builder: (context, _) => CustomPaint(
                 painter: _WallyPainter(
                   pose: _currentPose(),
-                  bodyColor: body,
                   eyeColor: eyes,
                   pawColor: _paw,
                 ),
@@ -299,13 +294,11 @@ class WallyPose {
 class _WallyPainter extends CustomPainter {
   _WallyPainter({
     required this.pose,
-    required this.bodyColor,
     required this.eyeColor,
     required this.pawColor,
   });
 
   final WallyPose pose;
-  final Color bodyColor;
   final Color eyeColor;
   final Color pawColor;
 
@@ -386,7 +379,7 @@ class _WallyPainter extends CustomPainter {
     canvas.translate(-size.width / 2, -size.height * _baseline);
     canvas.translate(left, top);
 
-    canvas.drawPath(_bodyPath(w, h), Paint()..color = bodyColor);
+    canvas.drawPath(_bodyPath(w, h), Paint()..color = _blush);
 
     final eyePaint = Paint()..color = eyeColor;
     final ew = _eyeW * w;
@@ -399,7 +392,7 @@ class _WallyPainter extends CustomPainter {
     _drawEye(canvas, Offset(exR, ey), ew, eh, eyePaint, pose.wink);
 
     if (pose.lid > 0) {
-      final lidPaint = Paint()..color = bodyColor;
+      final lidPaint = Paint()..color = _blush;
       for (final x in [exL, exR]) {
         canvas.drawRect(
           Rect.fromLTRB(

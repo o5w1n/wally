@@ -88,7 +88,7 @@ class _NotificationPromptScreenState
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final isDark = theme.brightness == Brightness.dark;
-    final iconColor = isDark ? brand.butter : brand.deepGreen;
+    final iconColor = brand.primaryFill;
     final overlayStyle =
         (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(statusBarColor: Colors.transparent);

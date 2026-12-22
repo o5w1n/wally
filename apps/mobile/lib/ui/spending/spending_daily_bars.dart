@@ -116,13 +116,11 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
         : 'Daily spending over ${points.length} days, '
               '${summaryPrefix.toLowerCase()} ${spokenCedis(summaryPesewas)}';
 
-    final trackColor = isDark
-        ? const Color(0xFF383838)
-        : const Color(0xFFEFE9DA);
+    final trackColor = brand.subtleTrack;
     final normalFill = isDark
-        ? const Color(0xFF5C6964)
-        : const Color(0xFFC8C0AF);
-    final highlightFill = isDark ? brand.butter : brand.deepGreen;
+        ? const Color(0xFF5D8C84)
+        : const Color(0xFF91B8B1);
+    final highlightFill = brand.primaryFill;
 
     final headerLabel = Text(
       'Daily spending',

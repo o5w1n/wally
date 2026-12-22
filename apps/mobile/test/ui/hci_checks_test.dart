@@ -19,6 +19,7 @@ import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/quick_log/amount_input_formatter.dart';
 import 'package:wally_mobile/ui/shared/loading_skeleton.dart';
+import 'package:wally_mobile/ui/theme/category_colors.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_parser/wally_parser.dart';
 
@@ -404,14 +405,46 @@ void main() {
         check('charcoal/blush', brand.charcoal, brand.blush);
         check('onBlushMuted/blush', brand.onBlushMuted, brand.blush);
         check('ink/stepBadgeBg', brand.ink, brand.stepBadgeBg);
+        check('mutedInk/stepBadgeBg', brand.mutedInk, brand.stepBadgeBg);
+        check('ink/raisedSurface', brand.ink, brand.raisedSurface);
+        check('mutedInk/raisedSurface', brand.mutedInk, brand.raisedSurface);
+        check('primaryFill/page', brand.primaryFill, brand.page);
+        check(
+          'primaryFill/raisedSurface',
+          brand.primaryFill,
+          brand.raisedSurface,
+        );
+        check('onAccent/accent', brand.onAccent, brand.accent);
         expect(failures, isEmpty);
+      });
+
+      test('$name accent and control outlines meet 3:1 on page and card', () {
+        final brand = theme.extension<WallyBrandPalette>()!;
+        for (final surface in [brand.page, brand.raisedSurface]) {
+          expect(_contrast(brand.accent, surface), greaterThanOrEqualTo(3));
+          expect(
+            _contrast(brand.subtleBorder, surface),
+            greaterThanOrEqualTo(3),
+          );
+        }
+      });
+
+      test('$name default categories are each drawn in their own colour', () {
+        final fills = {
+          for (final seed in defaultCategorySeeds)
+            CategoryColors.resolveFill(seed.colorHex.value, theme.brightness),
+        };
+        expect(fills, hasLength(defaultCategorySeeds.length));
       });
 
       test('$name category icons meet 3:1 on their row tint', () {
         final card = theme.cardTheme.color ?? theme.colorScheme.surface;
         final failures = <String>[];
         for (final seed in defaultCategorySeeds) {
-          final raw = parseHexColor(seed.colorHex.value);
+          final raw = CategoryColors.resolveFill(
+            seed.colorHex.value,
+            theme.brightness,
+          );
           final tint = Color.alphaBlend(raw.withValues(alpha: 0.14), card);
           final icon = legibleIconColor(raw, card, theme.brightness);
           final ratio = _contrast(icon, tint);

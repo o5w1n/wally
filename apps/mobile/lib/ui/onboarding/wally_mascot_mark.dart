@@ -126,7 +126,7 @@ Widget wallyMascotHeroShuttle(
         builder: (context, _) {
           final color = startsPaper
               ? Color.lerp(
-                  const Color(0xFFFFFBF2),
+                  const Color(0xFFF2FFFD),
                   const Color(0xFF044035),
                   Curves.easeInOut.transform(animation.value),
                 )
@@ -147,7 +147,7 @@ Widget wallyMascotHeroShuttle(
   );
 }
 
-/// Draws ONLY Card 3 in solid Paper (#FFFBF2) in the same coordinate frame as [WallyMascotMark].
+/// Draws ONLY Card 3 in solid Paper (#F2FFFD) in the same coordinate frame as [WallyMascotMark].
 ///
 /// Splash wraps this overlay in the exact same circular reveal clipper as the Deep Green
 /// background layer so Card 3 recolours smoothly in step with the wave edge.
@@ -239,7 +239,7 @@ class _WallyMascotPainter extends CustomPainter {
   static const Color _charcoal = Color(0xFF242424);
   static const Color _blush = Color(0xFFFFE5E5);
   static const Color _deepGreen = Color(0xFF044035);
-  static const Color _paper = Color(0xFFFFFBF2);
+  static const Color _paper = Color(0xFFF2FFFD);
 
   static final Path _card1 = WallyLogoPaths.card1Path();
   static final Path _card2 = WallyLogoPaths.card2Path();
@@ -429,7 +429,7 @@ class _WallyCard3OverlayPainter extends CustomPainter {
     canvas.drawPath(
       _card3,
       Paint()
-        ..color = const Color(0xFFFFFBF2).withValues(alpha: a)
+        ..color = const Color(0xFFF2FFFD).withValues(alpha: a)
         ..style = PaintingStyle.fill,
     );
     canvas.restore();

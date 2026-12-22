@@ -96,7 +96,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
     final hasError = effectiveError != null && !scanState.isScanning;
     final isReady = summary != null && !scanState.isScanning && !hasError;
 
-    // Screen 08 (Payoff) always sits on Deep Green (#044035) in light and dark mode.
+    // Screen 08 (Payoff) always sits on Deep Green in light and dark mode.
     if (isReady) {
       final recent =
           ref
@@ -171,7 +171,9 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                       children: [
                                         _PayoffCountUpAmount(
                                           targetPesewas: payoff.outflowPesewas,
-                                          color: brand.butter,
+                                          color: WallyBrandPalette
+                                              .dark
+                                              .primaryFill,
                                           style: theme.textTheme.displaySmall,
                                         ),
                                         const SizedBox(height: 4),
@@ -218,8 +220,8 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(56),
                           shape: const StadiumBorder(),
-                          backgroundColor: brand.butter,
-                          foregroundColor: brand.charcoal,
+                          backgroundColor: brand.onGreenInk,
+                          foregroundColor: brand.deepGreen,
                           textStyle: const TextStyle(
                             fontFamily: 'Montserrat',
                             fontSize: 16,

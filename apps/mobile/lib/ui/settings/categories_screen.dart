@@ -407,7 +407,10 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: parseHexColor(hex),
+                            color: CategoryColors.resolveFill(
+                              hex,
+                              theme.brightness,
+                            ),
                             shape: BoxShape.circle,
                             border: _colorHex.toUpperCase() == hex.toUpperCase()
                                 ? Border.all(

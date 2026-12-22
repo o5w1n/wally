@@ -102,7 +102,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final pointIconColor = isDark ? brand.butter : brand.deepGreen;
+    final pointIconColor = brand.primaryFill;
     final overlayStyle =
         (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(statusBarColor: Colors.transparent);

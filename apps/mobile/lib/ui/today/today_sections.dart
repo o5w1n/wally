@@ -169,7 +169,7 @@ class TodaySummaryCard extends StatelessWidget {
         Icon(
           Icons.pie_chart_outline_rounded,
           size: 20,
-          color: brand.primaryFill,
+          color: brand.accent,
         ),
         const SizedBox(width: 8),
         Expanded(

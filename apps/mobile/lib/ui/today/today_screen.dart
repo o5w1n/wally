@@ -177,7 +177,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 ? SystemUiOverlayStyle.light
                 : SystemUiOverlayStyle.dark)
             .copyWith(statusBarColor: Colors.transparent);
-    final heroBar = todayHeroStatusBarStyle(tone);
+    final heroBar = todayHeroStatusBarStyle(theme.brightness);
     final topInset = MediaQuery.paddingOf(context).top;
 
     return ValueListenableBuilder<bool>(
@@ -230,9 +230,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                           ? null
                           : transactions.first.transaction.occurredAt,
                       showWally: ref.watch(showWallyProvider),
-                      wallyBody: tone == TodayHeroTone.blush
-                          ? brand.paper
-                          : null,
                       animateInitialAmount: !_heroAnimatedOnce,
                       onInitialAmountAnimated: () => _heroAnimatedOnce = true,
                       onSetBudget: () => showBudgetEditorSheet(context),
@@ -364,7 +361,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                     valueListenable: _heroUnderStatusBar,
                     builder: (context, underHero, _) => ColoredBox(
                       key: const ValueKey('today_status_bar_backdrop'),
-                      color: underHero ? todayHeroFillColor(tone) : brand.page,
+                      color: underHero
+                          ? todayHeroFillColor(tone, theme.brightness)
+                          : brand.page,
                     ),
                   ),
                 ),

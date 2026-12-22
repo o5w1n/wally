@@ -4,7 +4,9 @@ import 'package:wally_parser/wally_parser.dart';
 
 import '../../domain/sort_service.dart';
 
-/// Onboarding and brand surface tokens anchored to the Wally logo palette.
+/// Brand tokens from one green hue (169°) and Fibonacci saturation/brightness
+/// steps: 89/34 deep in light mode, 55/89 bright in dark mode. Roughly 60% page
+/// and cards, 30% green, 10% [accent].
 @immutable
 class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
   final Color deepGreen;
@@ -32,6 +34,11 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
   /// cards read as objects without borders.
   final Color page;
 
+  /// The coral 10%: the quick-log + and accent icons. Never text (3.4:1 in
+  /// light mode) and never status, which belongs to [WallySemanticColors].
+  final Color accent;
+  final Color onAccent;
+
   const WallyBrandPalette({
     required this.deepGreen,
     required this.butter,
@@ -52,50 +59,56 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     required this.subtleBorder,
     required this.raisedSurface,
     required this.page,
+    required this.accent,
+    required this.onAccent,
   });
 
   static const light = WallyBrandPalette(
-    deepGreen: Color(0xFF044035),
+    deepGreen: Color(0xFF0A5749),
     butter: Color(0xFFFFD67C),
     blush: Color(0xFFFFE5E5),
-    charcoal: Color(0xFF242424),
-    paper: Color(0xFFFFFBF2),
-    surface: Color(0xFFFFFBF2),
-    ink: Color(0xFF242424),
-    mutedInk: Color(0xFF545454),
+    charcoal: Color(0xFF04211C),
+    paper: Color(0xFFF2FFFD),
+    surface: Color(0xFFF2FFFD),
+    ink: Color(0xFF06362D),
+    mutedInk: Color(0xFF27574E),
     onButterMuted: Color(0xFF3F3A2C),
     onBlushMuted: Color(0xFF4A3838),
-    onGreenInk: Color(0xFFFFFBF2),
-    onGreenMuted: Color(0xFFD4E4DF),
-    primaryFill: Color(0xFF044035),
-    onPrimaryFill: Color(0xFFFFFBF2),
-    stepBadgeBg: Color(0xFFEFE8D8),
-    subtleTrack: Color(0xFFE6DFCF),
-    subtleBorder: Color(0xFF757063),
-    raisedSurface: Color(0xFFFFFBF2),
-    page: Color(0xFFF4EEE1),
+    onGreenInk: Color(0xFFF2FFFD),
+    onGreenMuted: Color(0xFFC5E3DE),
+    primaryFill: Color(0xFF0A5749),
+    onPrimaryFill: Color(0xFFF2FFFD),
+    stepBadgeBg: Color(0xFFC5E3DE),
+    subtleTrack: Color(0xFFD1E3E0),
+    subtleBorder: Color(0xFF5D8C84),
+    raisedSurface: Color(0xFFFFFFFF),
+    page: Color(0xFFF2FFFD),
+    accent: Color(0xFFFF3F24),
+    onAccent: Color(0xFF210704),
   );
 
   static const dark = WallyBrandPalette(
-    deepGreen: Color(0xFF044035),
+    deepGreen: Color(0xFF0A5749),
     butter: Color(0xFFFFD67C),
     blush: Color(0xFFFFE5E5),
-    charcoal: Color(0xFF242424),
-    paper: Color(0xFFFFFBF2),
-    surface: Color(0xFF242424),
-    ink: Color(0xFFFFFBF2),
-    mutedInk: Color(0xFFD4E4DF),
+    charcoal: Color(0xFF04211C),
+    paper: Color(0xFFF2FFFD),
+    surface: Color(0xFF091412),
+    ink: Color(0xFFF2FFFD),
+    mutedInk: Color(0xFFA0B8B3),
     onButterMuted: Color(0xFF3F3A2C),
     onBlushMuted: Color(0xFF4A3838),
-    onGreenInk: Color(0xFFFFFBF2),
-    onGreenMuted: Color(0xFFD4E4DF),
-    primaryFill: Color(0xFFFFD67C),
-    onPrimaryFill: Color(0xFF242424),
-    stepBadgeBg: Color(0xFF343434),
-    subtleTrack: Color(0xFF3B3B3B),
-    subtleBorder: Color(0xFF9FB2AC),
-    raisedSurface: Color(0xFF2E2E2E),
-    page: Color(0xFF242424),
+    onGreenInk: Color(0xFFF2FFFD),
+    onGreenMuted: Color(0xFFC5E3DE),
+    primaryFill: Color(0xFF66E3CC),
+    onPrimaryFill: Color(0xFF04211C),
+    stepBadgeBg: Color(0xFF183630),
+    subtleTrack: Color(0xFF183630),
+    subtleBorder: Color(0xFF6F8C87),
+    raisedSurface: Color(0xFF0F211E),
+    page: Color(0xFF091412),
+    accent: Color(0xFFFF7250),
+    onAccent: Color(0xFF210904),
   );
 
   @override
@@ -119,6 +132,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     Color? subtleBorder,
     Color? raisedSurface,
     Color? page,
+    Color? accent,
+    Color? onAccent,
   }) {
     return WallyBrandPalette(
       deepGreen: deepGreen ?? this.deepGreen,
@@ -140,6 +155,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
       subtleBorder: subtleBorder ?? this.subtleBorder,
       raisedSurface: raisedSurface ?? this.raisedSurface,
       page: page ?? this.page,
+      accent: accent ?? this.accent,
+      onAccent: onAccent ?? this.onAccent,
     );
   }
 
@@ -169,6 +186,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
       subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
       raisedSurface: Color.lerp(raisedSurface, other.raisedSurface, t)!,
       page: Color.lerp(page, other.page, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
     );
   }
 }
@@ -201,29 +220,29 @@ class WallySemanticColors extends ThemeExtension<WallySemanticColors> {
   });
 
   static const light = WallySemanticColors(
-    positive: Color(0xFF047857),
+    positive: Color(0xFF0A5728),
     positiveContainer: Color(0xFFD1FAE5),
     onPositiveContainer: Color(0xFF064E3B),
-    negative: Color(0xFFB91C1C),
+    negative: Color(0xFF8C0F24),
     negativeContainer: Color(0xFFFEE2E2),
     onNegativeContainer: Color(0xFF7F1D1D),
-    warning: Color(0xFFB45309),
+    warning: Color(0xFF8C560F),
     warningContainer: Color(0xFFFEF3C7),
     onWarningContainer: Color(0xFF78350F),
-    mutedText: Color(0xFF545454),
+    mutedText: Color(0xFF27574E),
   );
 
   static const dark = WallySemanticColors(
-    positive: Color(0xFF34D399),
+    positive: Color(0xFF66E398),
     positiveContainer: Color(0xFF064E3B),
     onPositiveContainer: Color(0xFFD1FAE5),
-    negative: Color(0xFFF87171),
+    negative: Color(0xFFE3667B),
     negativeContainer: Color(0xFF7F1D1D),
     onNegativeContainer: Color(0xFFFEE2E2),
-    warning: Color(0xFFFBBF24),
+    warning: Color(0xFFE3AD66),
     warningContainer: Color(0xFF78350F),
     onWarningContainer: Color(0xFFFEF3C7),
-    mutedText: Color(0xFFD4E4DF),
+    mutedText: Color(0xFFA0B8B3),
   );
 
   @override
@@ -309,107 +328,30 @@ Color segmentPillColor(BuildContext context) {
 }
 
 abstract final class WallyTheme {
-  static ThemeData light() {
-    const brand = WallyBrandPalette.light;
-    final scheme =
-        ColorScheme.fromSeed(
-          seedColor: brand.deepGreen,
-          brightness: Brightness.light,
-          surface: brand.surface,
-        ).copyWith(
-          primary: brand.deepGreen,
-          onPrimary: brand.paper,
-          surface: brand.surface,
-          onSurface: brand.ink,
-          onSurfaceVariant: brand.mutedInk,
-          outlineVariant: brand.subtleTrack,
-        );
-    return ThemeData(
-      useMaterial3: true,
-      fontFamily: 'Montserrat',
-      colorScheme: scheme,
-      scaffoldBackgroundColor: brand.surface,
-      cardTheme: const CardThemeData(
-        elevation: 0,
-        color: Color(0xFFFFFBF2),
-        margin: EdgeInsets.zero,
-      ),
-      dividerTheme: DividerThemeData(color: brand.subtleTrack, thickness: 1),
-      // A11Y-1: badge counts at the 12sp floor (Material's default is 11sp).
-      badgeTheme: const BadgeThemeData(
-        textStyle: TextStyle(
-          fontFamily: 'Montserrat',
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      // A11Y-1: labels and field metadata at 14sp (Material uses 12sp).
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: brand.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        indicatorColor: brand.deepGreen.withValues(alpha: 0.14),
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: states.contains(WidgetState.selected)
-                ? brand.deepGreen
-                : brand.mutedInk,
-          ),
-        ),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            fontSize: 14,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
-                : FontWeight.w500,
-            color: states.contains(WidgetState.selected)
-                ? brand.deepGreen
-                : brand.mutedInk,
-          ),
-        ),
-      ),
-      inputDecorationTheme: const InputDecorationTheme(
-        helperStyle: TextStyle(fontSize: 14),
-        errorStyle: TextStyle(
-          fontSize: 14,
-          fontFeatures: [FontFeature.tabularFigures()],
-        ),
-      ),
-      // Plain ripple over Material 3's InkSparkle: quieter, and cheaper on
-      // low-end phones (MOB-3).
-      splashFactory: InkRipple.splashFactory,
-      // Every sheet shows it can be dragged away.
-      // Floating, so the bar rides above the dock and the + instead of
-      // spanning the screen behind them.
-      snackBarTheme: const SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-        ),
-      ),
-      bottomSheetTheme: BottomSheetThemeData(
-        showDragHandle: true,
-        backgroundColor: brand.paper,
-        surfaceTintColor: Colors.transparent,
-        dragHandleColor: brand.subtleBorder.withValues(alpha: 0.45),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-      ),
-      extensions: const [WallySemanticColors.light, WallyBrandPalette.light],
-    );
-  }
+  static ThemeData light() => _build(
+    Brightness.light,
+    WallyBrandPalette.light,
+    WallySemanticColors.light,
+  );
 
-  static ThemeData dark() {
-    const brand = WallyBrandPalette.dark;
+  static ThemeData dark() =>
+      _build(Brightness.dark, WallyBrandPalette.dark, WallySemanticColors.dark);
+
+  static ThemeData _build(
+    Brightness brightness,
+    WallyBrandPalette brand,
+    WallySemanticColors semantic,
+  ) {
     final scheme =
         ColorScheme.fromSeed(
           seedColor: brand.deepGreen,
-          brightness: Brightness.dark,
+          brightness: brightness,
           surface: brand.surface,
         ).copyWith(
-          primary: brand.butter,
-          onPrimary: brand.charcoal,
+          primary: brand.primaryFill,
+          onPrimary: brand.onPrimaryFill,
+          error: semantic.negative,
+          onError: brand.onPrimaryFill,
           surface: brand.surface,
           onSurface: brand.ink,
           onSurfaceVariant: brand.mutedInk,
@@ -420,9 +362,9 @@ abstract final class WallyTheme {
       fontFamily: 'Montserrat',
       colorScheme: scheme,
       scaffoldBackgroundColor: brand.surface,
-      cardTheme: const CardThemeData(
+      cardTheme: CardThemeData(
         elevation: 0,
-        color: Color(0xFF2E2E2E),
+        color: brand.raisedSurface,
         margin: EdgeInsets.zero,
       ),
       dividerTheme: DividerThemeData(color: brand.subtleTrack, thickness: 1),
@@ -439,11 +381,11 @@ abstract final class WallyTheme {
         backgroundColor: brand.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: brand.butter.withValues(alpha: 0.18),
+        indicatorColor: brand.primaryFill.withValues(alpha: 0.14),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? brand.butter
+                ? brand.primaryFill
                 : brand.mutedInk,
           ),
         ),
@@ -454,7 +396,7 @@ abstract final class WallyTheme {
                 ? FontWeight.w700
                 : FontWeight.w500,
             color: states.contains(WidgetState.selected)
-                ? brand.butter
+                ? brand.primaryFill
                 : brand.mutedInk,
           ),
         ),
@@ -480,14 +422,14 @@ abstract final class WallyTheme {
       ),
       bottomSheetTheme: BottomSheetThemeData(
         showDragHandle: true,
-        backgroundColor: const Color(0xFF2E2E2E),
+        backgroundColor: brand.raisedSurface,
         surfaceTintColor: Colors.transparent,
         dragHandleColor: brand.subtleBorder.withValues(alpha: 0.45),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
-      extensions: const [WallySemanticColors.dark, WallyBrandPalette.dark],
+      extensions: [semantic, brand],
     );
   }
 

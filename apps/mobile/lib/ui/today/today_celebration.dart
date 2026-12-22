@@ -177,7 +177,7 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
         Text(
           widget.celebration.title,
           style: theme.textTheme.titleMedium?.copyWith(
-            color: brand.charcoal,
+            color: brand.ink,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -185,7 +185,7 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
         Text(
           widget.celebration.body,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: brand.onButterMuted,
+            color: brand.mutedInk,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -196,7 +196,7 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
             key: const ValueKey('today_celebration_dismiss'),
             onPressed: widget.onDismiss,
             style: TextButton.styleFrom(
-              foregroundColor: brand.deepGreen,
+              foregroundColor: brand.primaryFill,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
               tapTargetSize: MaterialTapTargetSize.padded,
@@ -212,7 +212,7 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
 
     final card = Material(
       key: const ValueKey('today_celebration_card'),
-      color: brand.butter,
+      color: brand.stepBadgeBg,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: Padding(

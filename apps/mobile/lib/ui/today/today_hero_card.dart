@@ -34,7 +34,6 @@ class TodayHeroCard extends StatelessWidget {
     required this.nowUtc,
     required this.toSortCount,
     required this.latestOccurredAtMs,
-    required this.wallyBody,
     this.showWally = true,
     this.animateInitialAmount = false,
     this.onInitialAmountAnimated,
@@ -49,7 +48,6 @@ class TodayHeroCard extends StatelessWidget {
   final DateTime nowUtc;
   final int toSortCount;
   final int? latestOccurredAtMs;
-  final Color? wallyBody;
   final bool showWally;
   final bool animateInitialAmount;
   final VoidCallback? onInitialAmountAnimated;
@@ -65,7 +63,6 @@ class TodayHeroCard extends StatelessWidget {
           toSortCount: toSortCount,
           latestOccurredAtMs: latestOccurredAtMs,
           nowUtc: nowUtc,
-          bodyColor: wallyBody,
         );
 
   @override
@@ -73,7 +70,6 @@ class TodayHeroCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final semantic = WallyTheme.semanticOf(context);
-    const brand = WallyBrandPalette.light;
 
     final snapshot = safeAsync.asData?.value;
     if (snapshot == null) {
@@ -143,8 +139,8 @@ class TodayHeroCard extends StatelessWidget {
                 key: const ValueKey('today_set_budget_button'),
                 onPressed: onSetBudget,
                 style: FilledButton.styleFrom(
-                  backgroundColor: brand.butter,
-                  foregroundColor: brand.charcoal,
+                  backgroundColor: colors.onSurface,
+                  foregroundColor: todayHeroFillColor(tone, theme.brightness),
                   shape: const StadiumBorder(),
                   minimumSize: const Size.fromHeight(48),
                 ),
@@ -156,14 +152,12 @@ class TodayHeroCard extends StatelessWidget {
             ),
             if (toSortCount > 0) ...[
               const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _HeroToSortPill(
-                  key: const ValueKey('today_to_sort_badge'),
-                  count: toSortCount,
-                  tone: tone,
-                  onTap: onTapToSort,
-                ),
+              _HeroToSortButton(
+                key: const ValueKey('today_to_sort_badge'),
+                count: toSortCount,
+                tone: tone,
+                outlined: true,
+                onTap: onTapToSort,
               ),
             ],
           ],
@@ -274,14 +268,11 @@ class TodayHeroCard extends StatelessWidget {
           ),
           if (toSortCount > 0) ...[
             const SizedBox(height: 16),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: _HeroToSortPill(
-                key: const ValueKey('today_to_sort_badge'),
-                count: toSortCount,
-                tone: tone,
-                onTap: onTapToSort,
-              ),
+            _HeroToSortButton(
+              key: const ValueKey('today_to_sort_badge'),
+              count: toSortCount,
+              tone: tone,
+              onTap: onTapToSort,
             ),
           ],
         ],
@@ -290,26 +281,27 @@ class TodayHeroCard extends StatelessWidget {
   }
 }
 
-class _HeroToSortPill extends StatelessWidget {
-  const _HeroToSortPill({
+/// Full width, like the budget button it sits under; [outlined] when that
+/// button is showing, so only one of the two is filled.
+class _HeroToSortButton extends StatelessWidget {
+  const _HeroToSortButton({
     super.key,
     required this.count,
     required this.tone,
+    this.outlined = false,
     required this.onTap,
   });
 
   final int count;
   final TodayHeroTone tone;
+  final bool outlined;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const brand = WallyBrandPalette.light;
-    final pillBg = tone == TodayHeroTone.butter
-        ? brand.deepGreen
-        : brand.butter;
-    final pillFg = tone == TodayHeroTone.butter ? brand.paper : brand.charcoal;
+    final ink = theme.colorScheme.onSurface;
+    final label = outlined ? ink : todayHeroFillColor(tone, theme.brightness);
 
     // A bare InkWell makes no semantics boundary, so without this container
     // its tap would absorb the title and Wally's mood into one node.
@@ -318,8 +310,12 @@ class _HeroToSortPill extends StatelessWidget {
       button: true,
       child: WallyTactilePress(
         child: Material(
-          color: pillBg,
-          shape: const StadiumBorder(),
+          color: outlined ? Colors.transparent : ink,
+          shape: StadiumBorder(
+            side: outlined
+                ? BorderSide(color: ink, width: 1.5)
+                : BorderSide.none,
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -330,22 +326,17 @@ class _HeroToSortPill extends StatelessWidget {
                   horizontal: 18,
                   vertical: 12,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        '$count to sort',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: pillFg,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
+                child: Center(
+                  heightFactor: 1,
+                  child: Text(
+                    '$count to sort',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: label,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    const SizedBox(width: 6),
-                    Icon(Icons.chevron_right, size: 20, color: pillFg),
-                  ],
+                  ),
                 ),
               ),
             ),

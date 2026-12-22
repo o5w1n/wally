@@ -224,7 +224,7 @@ class WallyQuickLogButton extends StatelessWidget {
         child: WallyTactilePress(
           child: Material(
             key: const ValueKey('nav_quick_log'),
-            color: brand.primaryFill,
+            color: brand.accent,
             shape: const CircleBorder(),
             elevation: 6,
             shadowColor: Colors.black.withValues(alpha: 0.5),
@@ -233,7 +233,7 @@ class WallyQuickLogButton extends StatelessWidget {
               onTap: onPressed,
               child: SizedBox.square(
                 dimension: size,
-                child: Icon(Icons.add, size: 28, color: brand.onPrimaryFill),
+                child: Icon(Icons.add, size: 28, color: brand.onAccent),
               ),
             ),
           ),

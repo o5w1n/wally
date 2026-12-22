@@ -185,7 +185,7 @@ Future<void> showExportLedgerSheet(
                   child: Icon(
                     Icons.description_outlined,
                     size: 28,
-                    color: brand.butter,
+                    color: brand.onGreenInk,
                   ),
                 ),
               ),

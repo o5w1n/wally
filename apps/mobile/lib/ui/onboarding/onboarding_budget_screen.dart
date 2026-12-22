@@ -204,14 +204,22 @@ class _OnboardingBudgetScreenState
                                 color: brand.mutedInk,
                               ),
                               filled: true,
-                              fillColor: brand.stepBadgeBg,
+                              fillColor: brand.raisedSurface,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 20,
                                 vertical: 20,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide.none,
+                                borderSide: BorderSide(
+                                  color: brand.subtleBorder,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide(
+                                  color: brand.subtleBorder,
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),
@@ -267,8 +275,8 @@ class _OnboardingBudgetScreenState
                                     vertical: 12,
                                   ),
                                   shape: const StadiumBorder(),
-                                  backgroundColor: brand.butter,
-                                  foregroundColor: brand.charcoal,
+                                  backgroundColor: brand.stepBadgeBg,
+                                  foregroundColor: brand.ink,
                                   textStyle: const TextStyle(
                                     fontFamily: 'Montserrat',
                                     fontSize: 14,

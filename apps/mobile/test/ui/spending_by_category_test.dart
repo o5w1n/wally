@@ -227,8 +227,8 @@ void main() {
 
     for (final brightness in [Brightness.light, Brightness.dark]) {
       final cardSurface = brightness == Brightness.dark
-          ? const Color(0xFF2E2E2E)
-          : WallyBrandPalette.light.paper;
+          ? WallyBrandPalette.dark.raisedSurface
+          : WallyBrandPalette.light.raisedSurface;
       for (final cat in spendCats) {
         final slice = CategoryColors.resolveFill(cat.colorHex, brightness);
         final hsl = HSLColor.fromColor(slice);

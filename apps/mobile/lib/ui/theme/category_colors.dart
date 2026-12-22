@@ -4,16 +4,28 @@ import 'wally_theme.dart';
 
 /// Shared category colour resolver backed by each category's stored DB `colorHex`.
 ///
-/// Maps the six updated v4 default light hexes onto their Dark Mode pairs from
-/// `motion-spec.md` §2 while keeping any user-chosen colour intact.
+/// The stored hex is an identity, not the drawn colour: Wally's own hexes map
+/// to a deep shade in light mode and a bright one in dark mode. Any other
+/// colour is drawn as stored.
 abstract final class CategoryColors {
-  static const Map<String, Color> _darkVariantByLightHex = {
-    '#044035': Color(0xFF149A7E),
-    '#F4B942': Color(0xFFFFD67C),
-    '#3B8296': Color(0xFF5CA8BE),
-    '#8E6BBF': Color(0xFFA78BFA),
-    '#C9956B': Color(0xFFE0AE84),
-    '#2F7D6E': Color(0xFF38A89D),
+  static const Map<String, ({Color light, Color dark})> _pairByHex = {
+    '#044035': (light: Color(0xFF0A5749), dark: Color(0xFF66E3CC)),
+    '#10B981': (light: Color(0xFF0F8C4E), dark: Color(0xFF66E3A5)),
+    '#F4B942': (light: Color(0xFF8C6B0F), dark: Color(0xFFFFDA73)),
+    '#3B8296': (light: Color(0xFF0F718C), dark: Color(0xFF66C8E3)),
+    '#8E6BBF': (light: Color(0xFF5F3F8C), dark: Color(0xFFB696E3)),
+    '#C9956B': (light: Color(0xFF8C623F), dark: Color(0xFFE3B996)),
+    '#0D9488': (light: Color(0xFF0F8C8C), dark: Color(0xFF14B8B8)),
+    '#6366F1': (light: Color(0xFF0F128C), dark: Color(0xFF6668E3)),
+    '#2F7D6E': (light: Color(0xFF398C0F), dark: Color(0xFF90E366)),
+    '#F97316': (light: Color(0xFFB84B14), dark: Color(0xFFE39066)),
+    '#EC4899': (light: Color(0xFF8C0F4E), dark: Color(0xFFE366A5)),
+    '#14B8A6': (light: Color(0xFF8C0F8C), dark: Color(0xFFE366E3)),
+    '#059669': (light: Color(0xFF6D8C0F), dark: Color(0xFFC4E366)),
+    '#6B7280': (light: Color(0xFF81868C), dark: Color(0xFFA9AFB8)),
+    '#D97706': (light: Color(0xFF8C560F), dark: Color(0xFFE3AD66)),
+    '#16A34A': (light: Color(0xFF0A5716), dark: Color(0xFF66E37B)),
+    '#F59E0B': (light: Color(0xFFB87C14), dark: Color(0xFFE39919)),
   };
 
   static String _normalizeHex(String hex) {
@@ -28,10 +40,11 @@ abstract final class CategoryColors {
     Color fallback = const Color(0xFF64748B),
   }) {
     final normalized = _normalizeHex(colorHex);
+    final pair = _pairByHex[normalized];
+    if (pair != null) {
+      return brightness == Brightness.dark ? pair.dark : pair.light;
+    }
     if (brightness == Brightness.dark) {
-      final mappedDark = _darkVariantByLightHex[normalized];
-      if (mappedDark != null) return mappedDark;
-
       final parsed = parseHexColor(colorHex, fallback: fallback);
       if (parsed.computeLuminance() < 0.14) {
         return HSLColor.fromColor(parsed).withLightness(0.55).toColor();

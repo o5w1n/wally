@@ -336,7 +336,6 @@ class _SummaryHeaderBlock extends StatelessWidget {
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final budget = budgetPesewas;
 
     Widget headlineRow;
@@ -378,9 +377,7 @@ class _SummaryHeaderBlock extends StatelessWidget {
       final barRatio = budget > 0
           ? (cycleOutflowPesewas / budget).clamp(0.0, 1.0)
           : 0.0;
-      final fillColor = isOver
-          ? semantic.negative
-          : (isDark ? const Color(0xFF149A7E) : brand.deepGreen);
+      final fillColor = isOver ? semantic.negative : brand.primaryFill;
 
       headlineRow = Wrap(
         alignment: WrapAlignment.spaceBetween,

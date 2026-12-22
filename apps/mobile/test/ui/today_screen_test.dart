@@ -803,7 +803,7 @@ void main() {
       expect(backdropFinder, findsOneWidget);
       expect(
         tester.widget<ColoredBox>(backdropFinder).color,
-        todayHeroFillColor(TodayHeroTone.green),
+        todayHeroFillColor(TodayHeroTone.green, Brightness.light),
       );
 
       await tester.drag(find.byType(ListView).first, const Offset(0, -450));
