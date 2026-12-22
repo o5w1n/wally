@@ -209,9 +209,7 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
                     header: true,
                     child: Text(
                       'Turn on MoMo capture',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: theme.textTheme.titleLarge,
                     ),
                   ),
                 ),
@@ -245,7 +243,7 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
                           TextSpan(
                             text: '${i + 1}. ',
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: brand.primaryFill,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),

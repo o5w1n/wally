@@ -169,7 +169,6 @@ class TodayHeroFrame extends StatelessWidget {
                             'Today',
                             style: base.textTheme.headlineSmall?.copyWith(
                               color: ink.ink,
-                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),

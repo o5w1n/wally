@@ -92,7 +92,6 @@ class TodayHeroCard extends StatelessWidget {
                       'MoMo balance',
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: semantic.mutedText,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -107,9 +106,6 @@ class TodayHeroCard extends StatelessWidget {
                           animateInitial: animateInitialAmount,
                           onInitialAnimated: onInitialAmountAnimated,
                           style: theme.textTheme.displaySmall?.copyWith(
-                            fontSize: 40,
-                            height: 1.1,
-                            fontWeight: FontWeight.w600,
                             color: colors.onSurface,
                           ),
                         ),
@@ -126,7 +122,6 @@ class TodayHeroCard extends StatelessWidget {
                         'No MoMo balance yet',
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: semantic.mutedText,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
                   ],
@@ -146,7 +141,7 @@ class TodayHeroCard extends StatelessWidget {
                 ),
                 child: const Text(
                   'Set a monthly budget',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -208,9 +203,6 @@ class TodayHeroCard extends StatelessWidget {
                         animateInitial: animateInitialAmount,
                         onInitialAnimated: onInitialAmountAnimated,
                         style: theme.textTheme.displaySmall?.copyWith(
-                          fontSize: 42,
-                          height: 1.1,
-                          fontWeight: FontWeight.w600,
                           color: colors.onSurface,
                         ),
                       ),
@@ -331,9 +323,8 @@ class _HeroToSortButton extends StatelessWidget {
                   child: Text(
                     '$count to sort',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.labelLarge?.copyWith(
+                    style: WallyType.button.copyWith(
                       color: label,
-                      fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),

@@ -108,8 +108,12 @@ class _BudgetEditorSheetBodyState
     final parsed = Money.tryParsePesewas(_amountController.text.trim());
     final canSave = parsed != null && parsed > 0;
     final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    final amountFontSize = largeText ? 28.0 : 36.0;
-    final prefixFontSize = largeText ? 18.0 : 22.0;
+    final amountStyle = largeText
+        ? theme.textTheme.headlineMedium
+        : theme.textTheme.headlineLarge;
+    final prefixStyle = largeText
+        ? theme.textTheme.titleMedium
+        : theme.textTheme.titleLarge;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -138,9 +142,7 @@ class _BudgetEditorSheetBodyState
                 decimal: true,
               ),
               inputFormatters: [AmountInputFormatter()],
-              style: theme.textTheme.displaySmall?.copyWith(
-                fontSize: amountFontSize,
-                fontWeight: FontWeight.w700,
+              style: amountStyle?.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
               decoration: InputDecoration(
@@ -153,16 +155,12 @@ class _BudgetEditorSheetBodyState
                   color: semantic.mutedText,
                 ),
                 prefixText: 'GH₵ ',
-                prefixStyle: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: prefixFontSize,
-                  fontWeight: FontWeight.w600,
+                prefixStyle: prefixStyle?.copyWith(
                   color: semantic.mutedText,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
                 hintText: '1500.00',
-                hintStyle: theme.textTheme.displaySmall?.copyWith(
-                  fontSize: amountFontSize,
-                  fontWeight: FontWeight.w600,
+                hintStyle: amountStyle?.copyWith(
                   color: semantic.mutedText.withValues(alpha: 0.6),
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -177,6 +175,7 @@ class _BudgetEditorSheetBodyState
               // Lets long labels ellipsize instead of overflowing (A11Y-5).
               isExpanded: true,
               initialValue: _cycleStartDay,
+              style: theme.textTheme.bodyLarge,
               decoration: const InputDecoration(
                 labelText: 'Cycle start day',
                 helperText: 'Day of month your budget resets (1-28)',

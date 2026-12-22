@@ -47,12 +47,7 @@ class ExplainerPage extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: Text(
-                      headline,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    child: Text(headline, style: theme.textTheme.titleLarge),
                   ),
                   WallyCard(
                     child: Column(

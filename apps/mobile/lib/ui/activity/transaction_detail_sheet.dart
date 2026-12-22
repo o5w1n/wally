@@ -470,10 +470,7 @@ class _TransactionDetailSheetBodyState
                   blurred: blur,
                   showSign: isInflow,
                   smallPesewas: true,
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    fontSize: 34,
-                    height: 1.15,
-                    fontWeight: FontWeight.w600,
+                  style: theme.textTheme.headlineLarge?.copyWith(
                     color: isInflow ? semantic.positive : null,
                   ),
                 ),

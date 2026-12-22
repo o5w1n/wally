@@ -349,9 +349,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                   Text(
                     'No transactions yet',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -376,9 +374,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                   Text(
                     'No transactions in this cycle',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -405,12 +401,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                     spacing: 8,
                     runSpacing: 2,
                     children: [
-                      Text(
-                        group.title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      Text(group.title, style: theme.textTheme.titleSmall),
                       if (group.netPesewas != 0)
                         WallyMoneyText(
                           group.netPesewas,

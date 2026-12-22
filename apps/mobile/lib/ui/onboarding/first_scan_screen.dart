@@ -152,12 +152,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                   'All done',
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.headlineMedium
-                                      ?.copyWith(
-                                        fontSize: 28,
-                                        height: 1.2,
-                                        fontWeight: FontWeight.w600,
-                                        color: brand.onGreenInk,
-                                      ),
+                                      ?.copyWith(color: brand.onGreenInk),
                                 ),
                                 if (payoff != null) ...[
                                   const SizedBox(height: 24),
@@ -182,7 +177,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                           textAlign: TextAlign.center,
                                           style: theme.textTheme.bodyLarge
                                               ?.copyWith(
-                                                fontSize: 16,
                                                 fontWeight: FontWeight.w500,
                                                 color: brand.onGreenInk,
                                               ),
@@ -199,8 +193,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                   ),
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontSize: 14,
-                                    height: 1.4,
                                     color: brand.onGreenMuted,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
@@ -222,11 +214,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                           shape: const StadiumBorder(),
                           backgroundColor: brand.onGreenInk,
                           foregroundColor: brand.deepGreen,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
                         ),
                         child: const Text('Continue'),
                       ),
@@ -283,8 +270,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               'Could not finish reading messages',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w600,
                                 color: brand.ink,
                               ),
                             ),
@@ -293,7 +278,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               effectiveError,
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 16,
                                 color: brand.mutedInk,
                               ),
                             ),
@@ -310,9 +294,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               'Setting up your MoMo ledger',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontSize: 24,
-                                height: 1.25,
-                                fontWeight: FontWeight.w600,
                                 color: brand.ink,
                               ),
                             ),
@@ -339,7 +320,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                   : 'Checking your MoMo messages...',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 16,
                                 fontWeight: FontWeight.w600,
                                 color: brand.ink,
                                 fontFeatures: const [
@@ -352,7 +332,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               'Everything stays on your phone.',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                fontSize: 14,
                                 color: brand.mutedInk,
                               ),
                             ),
@@ -374,11 +353,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               shape: const StadiumBorder(),
                               backgroundColor: brand.primaryFill,
                               foregroundColor: brand.onPrimaryFill,
-                              textStyle: const TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
                             ),
                             child: const Text('Try scan again'),
                           ),
@@ -390,11 +364,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                             style: TextButton.styleFrom(
                               minimumSize: const Size.fromHeight(48),
                               foregroundColor: brand.ink,
-                              textStyle: const TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
                             ),
                             child: const Text('Use manual entry instead'),
                           ),

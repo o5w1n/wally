@@ -328,8 +328,6 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
                                           textAlign: TextAlign.center,
                                           style: theme.textTheme.headlineSmall
                                               ?.copyWith(
-                                                fontSize: 24,
-                                                fontWeight: FontWeight.w600,
                                                 color: colors.onSurface,
                                                 fontFeatures: const [
                                                   FontFeature.tabularFigures(),
@@ -372,8 +370,6 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
                                           textAlign: TextAlign.center,
                                           style: theme.textTheme.titleLarge
                                               ?.copyWith(
-                                                fontSize: 22,
-                                                fontWeight: FontWeight.w600,
                                                 color: selectedCenterColor,
                                                 fontFeatures: const [
                                                   FontFeature.tabularFigures(),

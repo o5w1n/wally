@@ -327,6 +327,106 @@ Color segmentPillColor(BuildContext context) {
       : brand.raisedSurface;
 }
 
+/// One type scale: Montserrat in three weights. The face is already wide, so
+/// body text has no extra tracking and large text is drawn slightly tighter.
+abstract final class WallyType {
+  static const TextStyle button = TextStyle(
+    fontFamily: 'Montserrat',
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    height: 1.4,
+    letterSpacing: 0,
+    // Centres the label in its button.
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+
+  /// Text-only buttons, a step quieter than a filled one beside them.
+  static final TextStyle quietButton = button.copyWith(
+    fontWeight: FontWeight.w500,
+  );
+
+  static const TextTheme textTheme = TextTheme(
+    displaySmall: TextStyle(
+      fontSize: 40,
+      fontWeight: FontWeight.w600,
+      height: 1.1,
+      letterSpacing: -0.8,
+    ),
+    headlineLarge: TextStyle(
+      fontSize: 34,
+      fontWeight: FontWeight.w600,
+      height: 1.15,
+      letterSpacing: -0.6,
+    ),
+    headlineMedium: TextStyle(
+      fontSize: 28,
+      fontWeight: FontWeight.w600,
+      height: 1.2,
+      letterSpacing: -0.4,
+    ),
+    headlineSmall: TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.w600,
+      height: 1.25,
+      letterSpacing: -0.3,
+    ),
+    titleLarge: TextStyle(
+      fontSize: 20,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+      letterSpacing: -0.2,
+    ),
+    titleMedium: TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      height: 1.4,
+      letterSpacing: 0,
+    ),
+    titleSmall: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      height: 1.4,
+      letterSpacing: 0,
+    ),
+    bodyLarge: TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w400,
+      height: 1.45,
+      letterSpacing: 0,
+    ),
+    bodyMedium: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w400,
+      height: 1.4,
+      letterSpacing: 0,
+    ),
+    bodySmall: TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+      height: 1.35,
+      letterSpacing: 0,
+    ),
+    labelLarge: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      height: 1.4,
+      letterSpacing: 0,
+    ),
+    labelMedium: TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      height: 1.35,
+      letterSpacing: 0,
+    ),
+    labelSmall: TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      height: 1.35,
+      letterSpacing: 0,
+    ),
+  );
+}
+
 abstract final class WallyTheme {
   static ThemeData light() => _build(
     Brightness.light,
@@ -367,6 +467,16 @@ abstract final class WallyTheme {
     return ThemeData(
       useMaterial3: true,
       fontFamily: 'Montserrat',
+      textTheme: WallyType.textTheme,
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(textStyle: WallyType.button),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(textStyle: WallyType.button),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(textStyle: WallyType.quietButton),
+      ),
       colorScheme: scheme,
       scaffoldBackgroundColor: brand.surface,
       cardTheme: CardThemeData(
@@ -400,7 +510,7 @@ abstract final class WallyTheme {
           (states) => TextStyle(
             fontSize: 14,
             fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
+                ? FontWeight.w600
                 : FontWeight.w500,
             color: states.contains(WidgetState.selected)
                 ? brand.primaryFill

@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +98,12 @@ void main() {
     // The hero's own buttons carry these two, so the card doesn't repeat them.
     expect(k('today_set_budget_button'), findsOneWidget);
     expect(k('today_to_sort_badge'), findsOneWidget);
+    double labelSize(String text) => tester
+        .renderObject<RenderParagraph>(find.text(text))
+        .text
+        .style!
+        .fontSize!;
+    expect(labelSize('1 to sort'), labelSize('Set a monthly budget'));
     expect(k('get_started_budget'), findsNothing);
     expect(k('get_started_sort'), findsNothing);
     expect(find.text('Set a monthly budget'), findsOneWidget);

@@ -204,10 +204,7 @@ class _SummaryColumn extends StatelessWidget {
             pesewas,
             blurred: blur,
             showSign: showSign,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
+            style: theme.textTheme.titleMedium?.copyWith(color: color),
           ),
         ],
       ),

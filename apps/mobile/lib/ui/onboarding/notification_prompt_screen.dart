@@ -119,7 +119,6 @@ class _NotificationPromptScreenState
                               'Sort a send without opening Wally',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
                                 color: brand.ink,
                               ),
                             ),
@@ -151,11 +150,6 @@ class _NotificationPromptScreenState
                             shape: const StadiumBorder(),
                             backgroundColor: brand.primaryFill,
                             foregroundColor: brand.onPrimaryFill,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
                           ),
                           child: const Text('Turn on notifications'),
                         ),
@@ -168,11 +162,6 @@ class _NotificationPromptScreenState
                           style: TextButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: brand.ink,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
                           ),
                           child: const Text('Not now'),
                         ),

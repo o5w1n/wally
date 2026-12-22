@@ -308,11 +308,7 @@ class _TopSheet extends StatelessWidget {
                         ],
                       ),
                       textAlign: TextAlign.center,
-                      style: textTheme.displaySmall?.copyWith(
-                        fontSize: 34,
-                        height: 1.15,
-                        letterSpacing: -0.5,
-                        fontWeight: FontWeight.w600,
+                      style: textTheme.headlineLarge?.copyWith(
                         color: brand.ink,
                       ),
                     ),
@@ -460,12 +456,7 @@ class _Actions extends StatelessWidget {
                 builder: (slide) => Text(
                   slide.body,
                   textAlign: TextAlign.center,
-                  style: textTheme.bodyLarge?.copyWith(
-                    fontSize: 16,
-                    height: 1.45,
-                    letterSpacing: 0,
-                    color: brand.mutedInk,
-                  ),
+                  style: textTheme.bodyLarge?.copyWith(color: brand.mutedInk),
                 ),
               ),
               const SizedBox(height: 16),
@@ -477,11 +468,6 @@ class _Actions extends StatelessWidget {
                   shape: const StadiumBorder(),
                   backgroundColor: brand.primaryFill,
                   foregroundColor: brand.onPrimaryFill,
-                  textStyle: const TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
                 ),
                 child: Text(isLast ? 'Get started' : 'Next'),
               ),
@@ -497,11 +483,6 @@ class _Actions extends StatelessWidget {
                   style: TextButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                     foregroundColor: brand.ink,
-                    textStyle: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                    ),
                   ),
                   child: const Text('Skip'),
                 ),

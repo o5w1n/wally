@@ -189,8 +189,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                                   header: true,
                                   child: Text(
                                     'Activity',
-                                    style: theme.textTheme.headlineSmall
-                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                    style: theme.textTheme.headlineSmall,
                                   ),
                                 ),
                                 const SizedBox(height: 2),

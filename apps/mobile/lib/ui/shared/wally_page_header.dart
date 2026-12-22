@@ -31,12 +31,7 @@ class WallyPageHeader extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(
-                title,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: Text(title, style: theme.textTheme.headlineSmall),
             ),
           ),
         ],

@@ -123,9 +123,7 @@ class TodayGuides extends ConsumerWidget {
                       header: true,
                       child: Text(
                         'Get started',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: theme.textTheme.titleMedium,
                       ),
                     ),
                   ),

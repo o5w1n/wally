@@ -294,9 +294,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                         Expanded(
                           child: Text(
                             'Recent',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: theme.textTheme.titleMedium,
                           ),
                         ),
                         TextButton(

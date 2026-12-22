@@ -151,9 +151,6 @@ class _OnboardingBudgetScreenState
                             'Set a monthly budget',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium?.copyWith(
-                              fontSize: 28,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                             ),
                           ),
@@ -162,8 +159,6 @@ class _OnboardingBudgetScreenState
                             'It sets your daily Safe\u2011to\u2011Spend',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 16,
-                              height: 1.45,
                               color: brand.mutedInk,
                             ),
                           ),
@@ -180,8 +175,6 @@ class _OnboardingBudgetScreenState
                             // Keeps GH₵ beside the first digit.
                             textAlign: TextAlign.start,
                             style: theme.textTheme.displaySmall?.copyWith(
-                              fontSize: 40,
-                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -304,8 +297,6 @@ class _OnboardingBudgetScreenState
                             key: const ValueKey('onboarding_budget_helper'),
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              height: 1.4,
                               color: brand.mutedInk,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -331,11 +322,6 @@ class _OnboardingBudgetScreenState
                             shape: const StadiumBorder(),
                             backgroundColor: brand.primaryFill,
                             foregroundColor: brand.onPrimaryFill,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
                           ),
                           child: Text(
                             canSave
@@ -356,11 +342,6 @@ class _OnboardingBudgetScreenState
                           style: TextButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: brand.ink,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
                           ),
                           child: const Text('Skip for now'),
                         ),

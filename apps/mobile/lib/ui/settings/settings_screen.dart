@@ -270,12 +270,7 @@ class SettingsScreen extends ConsumerWidget {
       padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 8),
       child: Semantics(
         header: true,
-        child: Text(
-          'Settings',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        child: Text('Settings', style: theme.textTheme.headlineSmall),
       ),
     );
 

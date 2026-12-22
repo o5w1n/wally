@@ -99,9 +99,7 @@ class TodaySummaryCard extends StatelessWidget {
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final balance = summaryOnly ? null : latestBalance?.balanceAfterPesewas;
-    final figure = theme.textTheme.titleLarge?.copyWith(
-      fontWeight: FontWeight.w600,
-    );
+    final figure = theme.textTheme.titleLarge;
     final meta = theme.textTheme.bodyMedium?.copyWith(
       color: semantic.mutedText,
     );
@@ -166,11 +164,7 @@ class TodaySummaryCard extends StatelessWidget {
 
     final spendingLink = Row(
       children: [
-        Icon(
-          Icons.pie_chart_outline_rounded,
-          size: 20,
-          color: brand.accent,
-        ),
+        Icon(Icons.pie_chart_outline_rounded, size: 20, color: brand.accent),
         const SizedBox(width: 8),
         Expanded(
           child: Text(

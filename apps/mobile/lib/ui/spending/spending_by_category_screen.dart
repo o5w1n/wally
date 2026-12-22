@@ -356,7 +356,6 @@ class _SummaryHeaderBlock extends StatelessWidget {
             cycleOutflowPesewas,
             blurred: blurred,
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w600,
               color: colors.onSurface,
             ),
           ),
@@ -393,7 +392,6 @@ class _SummaryHeaderBlock extends StatelessWidget {
                 cycleOutflowPesewas,
                 blurred: blurred,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
                   color: colors.onSurface,
                 ),
               ),

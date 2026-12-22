@@ -208,9 +208,6 @@ class _RestrictedSettingsScreenState
                             'Allow restricted settings',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium?.copyWith(
-                              fontSize: 28,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                             ),
                           ),
@@ -219,8 +216,6 @@ class _RestrictedSettingsScreenState
                             'Android blocks SMS permissions for apps installed outside Google Play until you allow restricted settings once.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 16,
-                              height: 1.45,
                               color: brand.mutedInk,
                             ),
                           ),
@@ -250,7 +245,6 @@ class _RestrictedSettingsScreenState
                             Text(
                               _statusMessage!,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                fontSize: 14,
                                 color: semantic.warning,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -272,11 +266,6 @@ class _RestrictedSettingsScreenState
                             shape: const StadiumBorder(),
                             backgroundColor: brand.primaryFill,
                             foregroundColor: brand.onPrimaryFill,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
                           ),
                           child: const Text('Open App info'),
                         ),
@@ -286,11 +275,6 @@ class _RestrictedSettingsScreenState
                           style: TextButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: brand.ink,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
                           ),
                           child: const Text('Check again'),
                         ),
@@ -361,8 +345,6 @@ class _RestrictedStepRow extends StatelessWidget {
           child: Text(
             text,
             style: textTheme.bodyLarge?.copyWith(
-              fontSize: 16,
-              height: 1.35,
               fontWeight: FontWeight.w500,
               color: brand.ink,
             ),

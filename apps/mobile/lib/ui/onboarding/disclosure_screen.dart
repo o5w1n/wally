@@ -150,9 +150,6 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                             'Let Wally read your MoMo messages',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium?.copyWith(
-                              fontSize: 28,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                             ),
                           ),
@@ -197,8 +194,6 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                             'Android will ask to "send and view SMS". Wally can\'t send any.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              height: 1.4,
                               color: brand.mutedInk,
                             ),
                           ),
@@ -213,8 +208,6 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                               child: Text(
                                 'SMS permission was not granted. You can allow it now or choose Not now to enter transactions manually.',
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontSize: 14,
-                                  height: 1.4,
                                   color: brand.ink,
                                 ),
                               ),
@@ -240,11 +233,6 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                               horizontal: 16,
                               vertical: 12,
                             ),
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
                           ),
                           // ONB-1: the label names the outcome (Play
                           // prominent disclosure), so it is never shortened.
@@ -259,11 +247,6 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                           style: TextButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: brand.ink,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
                           ),
                           child: const Text('Not now'),
                         ),
@@ -307,11 +290,7 @@ class _DisclosurePoint extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontSize: 16,
-              height: 1.4,
-              color: textColor,
-            ),
+            style: theme.textTheme.bodyLarge?.copyWith(color: textColor),
           ),
         ),
       ],

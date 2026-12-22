@@ -472,11 +472,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                           fit: BoxFit.scaleDown,
                           child: WallyMoneyText(
                             draft.amountPesewas!,
-                            style: theme.textTheme.displaySmall?.copyWith(
-                              fontSize: 40,
-                              height: 1.1,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: theme.textTheme.displaySmall,
                           ),
                         ),
                       ),

@@ -48,7 +48,6 @@ class WallyCycleSwitcher extends StatelessWidget {
                   label,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),

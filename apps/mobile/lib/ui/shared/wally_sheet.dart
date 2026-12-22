@@ -42,9 +42,7 @@ class WallySheetHeader extends StatelessWidget {
               title,
               maxLines: 1,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+              style: theme.textTheme.titleMedium,
             ),
           ),
         ),

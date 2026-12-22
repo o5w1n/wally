@@ -342,10 +342,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                           child: WallyMoneyText(
                             txn.amountPesewas,
                             showSign: isInflow,
-                            style: theme.textTheme.displaySmall?.copyWith(
-                              fontSize: 34,
-                              height: 1.15,
-                              fontWeight: FontWeight.w600,
+                            style: theme.textTheme.headlineLarge?.copyWith(
                               color: isInflow ? semantic.positive : null,
                             ),
                           ),
@@ -368,9 +365,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                   if (_chosenCategory != null) ...[
                     Text(
                       'Always use ${_chosenCategory!.name} for $_counterpartyLabel?',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -493,10 +488,7 @@ int _sortColumns(
   final style = _SortTile.labelStyle(Theme.of(context));
   final scaler = MediaQuery.textScalerOf(context);
   var widest = 0.0;
-  final labels = [
-    ...categories.map((c) => c.name),
-    'New category',
-  ];
+  final labels = [...categories.map((c) => c.name), 'New category'];
   for (final label in labels) {
     for (final word in label.split(' ')) {
       final painter = TextPainter(
@@ -589,10 +581,7 @@ class _SortTile extends StatelessWidget {
 }
 
 class _NewCategoryTile extends StatelessWidget {
-  const _NewCategoryTile({
-    required this.horizontal,
-    required this.onTap,
-  });
+  const _NewCategoryTile({required this.horizontal, required this.onTap});
 
   final bool horizontal;
   final VoidCallback? onTap;
@@ -610,9 +599,8 @@ class _NewCategoryTile extends StatelessWidget {
       ),
       child: Icon(Icons.add, size: size * 0.46, color: brand.primaryFill),
     );
-    final labelStyle = _SortTile.labelStyle(
-      theme,
-    )?.copyWith(color: brand.primaryFill);
+    final labelStyle = _SortTile.labelStyle(theme)
+        ?.copyWith(color: brand.primaryFill);
 
     return Semantics(
       button: true,
@@ -859,9 +847,9 @@ class _QuickNewCategorySheetState
                     if (_isSortable(duplicate))
                       TextButton(
                         key: const ValueKey('new_category_use_existing_button'),
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pop(_UseExistingCategory(duplicate)),
+                        onPressed: () =>
+                            Navigator.of(context)
+                                .pop(_UseExistingCategory(duplicate)),
                         style: TextButton.styleFrom(
                           minimumSize: const Size.fromHeight(48),
                           foregroundColor: brand.primaryFill,

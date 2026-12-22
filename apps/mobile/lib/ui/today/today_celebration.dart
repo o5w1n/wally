@@ -176,10 +176,7 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
       children: [
         Text(
           widget.celebration.title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: brand.ink,
-            fontWeight: FontWeight.w700,
-          ),
+          style: theme.textTheme.titleMedium?.copyWith(color: brand.ink),
         ),
         const SizedBox(height: 4),
         Text(
@@ -203,7 +200,7 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
             ),
             child: const Text(
               'Dismiss',
-              style: TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
         ),

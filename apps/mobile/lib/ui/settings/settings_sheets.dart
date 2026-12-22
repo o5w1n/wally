@@ -83,7 +83,7 @@ Future<void> showThemePickerSheet(
                               label,
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 fontWeight: value == currentMode
-                                    ? FontWeight.w700
+                                    ? FontWeight.w600
                                     : FontWeight.w500,
                               ),
                             ),
@@ -163,9 +163,7 @@ Future<void> showExportLedgerSheet(
               Text(
                 'Export your ledger',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 4),
               Text(
