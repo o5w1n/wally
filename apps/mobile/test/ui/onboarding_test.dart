@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -190,6 +191,18 @@ class _FakeSmsBridge implements SmsBridge {
 }
 
 void main() {
+  // The stand-in test font wraps more than Montserrat, which would shrink the
+  // slide art further than any phone does.
+  setUpAll(() async {
+    final font = FontLoader('Montserrat');
+    for (final file in Directory('assets/fonts').listSync()) {
+      if (file is! File || !file.path.contains('Montserrat')) continue;
+      final bytes = file.readAsBytesSync();
+      font.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await font.load();
+  });
+
   const sampleSms1 =
       'Payment made for GHS 40.00 to KOFI ADJEI MENSAH. '
       'Current Balance: GHS 801.53. Available Balance: GHS 801.53. '
@@ -233,7 +246,7 @@ void main() {
 
   Future<void> openDisclosure(WidgetTester tester) async {
     await pumpWallyApp(tester);
-    final getStarted = find.byKey(const ValueKey('welcome_get_started_button'));
+    final getStarted = find.byKey(const ValueKey('welcome_skip_button'));
     if (getStarted.evaluate().isNotEmpty) {
       await tester.tap(getStarted);
       await tester.pumpAndSettle();
@@ -266,15 +279,173 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Your MoMo,\nsorted'), findsOneWidget);
-        expect(find.byType(PageView), findsNothing);
+        expect(find.byType(PageView), findsOneWidget);
 
-        // Get started leads to Disclosure
+        // Skip leads to Disclosure
         await tester.tap(
-          find.byKey(const ValueKey('welcome_get_started_button')).first,
+          find.byKey(const ValueKey('welcome_skip_button')).first,
         );
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('onboarding_disclosure_screen')),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'Next walks the five slides, Back steps back, and the last one opens the disclosure',
+      (tester) async {
+        await pumpWallyApp(tester);
+        final next = find.byKey(const ValueKey('welcome_next_button'));
+        final semantics = tester.ensureSemantics();
+
+        for (var step = 1; step < 5; step++) {
+          expect(find.bySemanticsLabel('Step $step of 5'), findsOneWidget);
+          expect(find.widgetWithText(FilledButton, 'Next'), findsOneWidget);
+          await tester.tap(next);
+          await tester.pumpAndSettle();
+        }
+        expect(find.bySemanticsLabel('Step 5 of 5'), findsOneWidget);
+        expect(find.text('Move your money or send SMS'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('welcome_skip_button')).hitTestable(),
+          findsNothing,
+        );
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Step 4 of 5'), findsOneWidget);
+
+        await tester.fling(
+          find.byKey(const ValueKey('welcome_pages')),
+          const Offset(-300, 0),
+          1000,
+        );
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Step 5 of 5'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Get started'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('onboarding_disclosure_screen')),
+          findsOneWidget,
+        );
+        expect(find.textContaining("Wally can't send any"), findsOneWidget);
+        semantics.dispose();
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'slides keep 12sp text on a 360x640 phone, move without animation, and start from the top',
+      (tester) async {
+        tester.view.physicalSize = const Size(720, 1280);
+        tester.view.devicePixelRatio = 2.0;
+        tester.view.padding = const FakeViewPadding(top: 48);
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(() {
+          tester.view.reset();
+          tester.platformDispatcher.clearAllTestValues();
+        });
+        await pumpWallyApp(tester);
+        // The reduced-motion splash holds on a timer, not on frames.
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+
+        final next = find.byKey(const ValueKey('welcome_next_button'));
+        final pages = find.byKey(const ValueKey('welcome_pages'));
+        for (var slide = 2; slide <= 5; slide++) {
+          await tester.ensureVisible(next);
+          await tester.pump();
+          await tester.tap(next);
+          await tester.pump();
+          await tester.pump();
+          expect(
+            find.text(slide == 5 ? 'Get started' : 'Next'),
+            findsOneWidget,
+          );
+          expect(tester.widget<PageView>(pages).controller?.page, slide - 1);
+          expect(tester.getTopLeft(pages).dy, 24);
+
+          final texts = find.descendant(
+            of: pages,
+            matching: find.byType(RichText),
+          );
+          expect(texts, findsWidgets);
+          for (final element in texts.evaluate()) {
+            final text = element.widget as RichText;
+            final style = (text.text as TextSpan).style;
+            // Icons are glyphs too; only words have a floor.
+            if (style?.fontFamily != 'Montserrat') continue;
+            final box = element.renderObject! as RenderBox;
+            final scale = box.getTransformTo(null).entry(0, 0);
+            expect(
+              text.textScaler.scale(style!.fontSize!) * scale,
+              greaterThanOrEqualTo(12),
+              reason: 'slide $slide x$scale: ${text.text.toPlainText()}',
+            );
+          }
+        }
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'budget step previews the daily amount and never suggests a part month',
+      (tester) async {
+        bridge.permissionGranted = true;
+        bridge.inboxRecords = [
+          InboxSmsRecord(
+            smsId: 1,
+            address: 'MobileMoney',
+            body: sampleSms1,
+            dateUtcMs: DateTime.utc(2026, 12, 13).millisecondsSinceEpoch,
+          ),
+        ];
+        await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
+        await db.appStateDao.setNotificationPermissionAsked(true);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              smsBridgeProvider.overrideWithValue(bridge),
+              clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 22)),
+            ],
+            child: const WallyApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Money out this month'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('onboarding_use_reference_button')),
+          findsNothing,
+        );
+        final field = find.byKey(
+          const ValueKey('onboarding_budget_amount_field'),
+        );
+        // (540 - 40 already spent) over the 10 days left.
+        await tester.enterText(field, '540');
+        await tester.pumpAndSettle();
+        expect(
+          find.text('About GH₵50.00 a day for the next 10 days'),
+          findsOneWidget,
+        );
+        await tester.enterText(field, '40');
+        await tester.pumpAndSettle();
+        expect(
+          find.text("You've already spent GH₵40.00 this cycle"),
           findsOneWidget,
         );
 
@@ -586,9 +757,7 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // At 2x text the welcome scrolls; the action sits below the wall.
-        final getStarted = find.byKey(
-          const ValueKey('welcome_get_started_button'),
-        );
+        final getStarted = find.byKey(const ValueKey('welcome_skip_button'));
         await tester.ensureVisible(getStarted);
         await tester.pumpAndSettle();
         await tester.tap(getStarted);
@@ -719,9 +888,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(
-          find.byKey(const ValueKey('welcome_get_started_button')),
-        );
+        await tester.tap(find.byKey(const ValueKey('welcome_skip_button')));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Allow Wally to read MoMo messages'));
@@ -731,7 +898,7 @@ void main() {
           find.byKey(const ValueKey('first_scan_payoff_block')),
           findsOneWidget,
         );
-        expect(find.text('MoMo outflow last month'), findsOneWidget);
+        expect(find.text('Money out last month'), findsOneWidget);
         expect(find.text('GH₵40'), findsOneWidget);
         expect(find.text('1 transaction found'), findsOneWidget);
 
@@ -746,10 +913,7 @@ void main() {
           find.byKey(const ValueKey('onboarding_cycle_day_field')),
           findsNothing,
         );
-        expect(
-          find.text("Last month's MoMo outflow: GH₵40.00"),
-          findsOneWidget,
-        );
+        expect(find.text('Same as last month: GH₵40.00'), findsOneWidget);
 
         await tester.tap(
           find.byKey(const ValueKey('onboarding_use_reference_button')),
@@ -828,7 +992,7 @@ void main() {
         await tester.dragFrom(const Offset(200, 200), const Offset(60, 40));
         await tester.pumpAndSettle();
         expect(
-          find.byKey(const ValueKey('welcome_get_started_button')),
+          find.byKey(const ValueKey('welcome_skip_button')),
           findsOneWidget,
         );
 

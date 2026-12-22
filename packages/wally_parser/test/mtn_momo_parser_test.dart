@@ -17,7 +17,7 @@ void main() {
   group('MtnMomoParser metadata and sender matching', () {
     test('reports expected provider and version', () {
       expect(parser.provider, Provider.mtnMomo);
-      expect(parser.version, 3);
+      expect(parser.version, 4);
     });
 
     test('accepts MobileMoney case-insensitively and rejects others', () {
@@ -34,9 +34,9 @@ void main() {
   });
 
   group('Quail + 2026 MTN MoMo fixtures', () {
-    test('contains all 106 fixtures (and at least 50)', () {
+    test('contains all 108 fixtures (and at least 50)', () {
       expect(fixtures.length, greaterThanOrEqualTo(50));
-      expect(fixtures.length, 106);
+      expect(fixtures.length, 108);
     });
 
     test('fixture folders match expected TransactionType or unrecognised', () {
@@ -104,6 +104,24 @@ void main() {
             occurredAt: fallbackTimestamp,
           ),
         ),
+      );
+    });
+
+    test('reads the "Payment for" airtime layout only for MTN payees', () {
+      String sms(String payee) =>
+          'Payment for GHS3.00 to $payee .Current Balance: GHS 12.34 . '
+          'Transaction Id: 90000000001. Fee charged: GHS0.00,Tax Charged 0.';
+
+      final airtime = parser.parse(
+        'MobileMoney',
+        sms('MTN AIRTIME'),
+        fallbackTimestamp,
+      );
+      expect((airtime as Parsed).txn.type, TransactionType.airtimeData);
+      expect(airtime.txn.occurredAt, fallbackTimestamp);
+      expect(
+        parser.parse('MobileMoney', sms('AMA MENSAH'), fallbackTimestamp),
+        isA<Unrecognised>(),
       );
     });
 

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wally_parser/wally_parser.dart';
 
 import '../../providers/app_providers.dart';
 import '../theme/wally_theme.dart';
@@ -30,8 +31,9 @@ class _NotificationPromptScreenState
 
   Future<void> _skipIfAlreadyAllowed() async {
     if (!mounted) return;
-    final allowed =
-        await ref.read(notificationPermissionProvider.notifier).refresh();
+    final allowed = await ref
+        .read(notificationPermissionProvider.notifier)
+        .refresh();
     if (!mounted || !allowed) return;
     await ref
         .read(databaseProvider)
@@ -45,8 +47,9 @@ class _NotificationPromptScreenState
     if (_submitting) return;
     setState(() => _submitting = true);
     try {
-      final allowed =
-          await ref.read(smsBridgeProvider).requestNotificationPermission();
+      final allowed = await ref
+          .read(smsBridgeProvider)
+          .requestNotificationPermission();
       if (!mounted) return;
       ref.read(notificationPermissionProvider.notifier).setKnown(allowed);
       await ref
@@ -108,26 +111,12 @@ class _NotificationPromptScreenState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Center(
-                            child: Container(
-                              width: 96,
-                              height: 96,
-                              decoration: BoxDecoration(
-                                color: brand.ink.withValues(alpha: 0.06),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.notifications_active_outlined,
-                                size: 44,
-                                color: iconColor,
-                              ),
-                            ),
-                          ),
+                          _NudgePreview(iconColor: iconColor),
                           const SizedBox(height: 28),
                           Semantics(
                             header: true,
                             child: Text(
-                              'Nudges for new sends',
+                              'Sort a send without opening Wally',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.w600,
@@ -193,6 +182,76 @@ class _NotificationPromptScreenState
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pictures the real prompt: its title, the send, and three category buttons.
+class _NudgePreview extends StatelessWidget {
+  const _NudgePreview({required this.iconColor});
+
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = WallyTheme.brandOf(context);
+    TextStyle style(Color color, {FontWeight weight = FontWeight.w500}) =>
+        TextStyle(
+          fontFamily: 'Montserrat',
+          fontSize: 14,
+          fontWeight: weight,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
+
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: brand.stepBadgeBg,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.notifications_active_outlined,
+                    size: 20,
+                    color: iconColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Text('Wally', style: style(brand.mutedInk)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'What was this for?',
+                style: style(brand.ink, weight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${Money.formatGhs(3500)} to Auntie Esi',
+                style: style(brand.ink),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 20,
+                runSpacing: 8,
+                children: [
+                  for (final name in const ['Food', 'Family', 'Transport'])
+                    Text(
+                      name,
+                      style: style(brand.primaryFill, weight: FontWeight.w600),
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

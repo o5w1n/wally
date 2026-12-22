@@ -296,7 +296,10 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               ),
                             ),
                           ] else ...[
-                            const WallyMascotMark(
+                            WallyMascotMark(
+                              card2ColorOverride: WallyMascotMark.card2ColorFor(
+                                context,
+                              ),
                               size: 100,
                               card3Variant: WallyCard3Variant.deepGreen,
                             ),

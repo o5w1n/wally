@@ -67,9 +67,15 @@ final _screens = <_Screen>[
     (_) async {},
     onboarding: _Onboarding.notStarted,
   ),
+  for (var slide = 2; slide <= 5; slide++)
+    _Screen('Onboarding welcome $slide', (t) async {
+      for (var i = 1; i < slide; i++) {
+        await _tapKey(t, 'welcome_next_button');
+      }
+    }, onboarding: _Onboarding.notStarted),
   _Screen(
     'Onboarding disclosure',
-    (t) => _tapKey(t, 'welcome_get_started_button'),
+    (t) => _tapKey(t, 'welcome_skip_button'),
     onboarding: _Onboarding.notStarted,
   ),
   _Screen(

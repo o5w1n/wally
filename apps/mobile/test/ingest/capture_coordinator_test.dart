@@ -446,7 +446,7 @@ void main() {
       expect(summary, isNotNull);
       expect(summary!.newTransactions, 1);
       expect(bridge.sinceUtcMsHistory.single, isNull);
-      expect(progress, [(1, 1)]);
+      expect(progress, [(0, 1), (1, 1)]);
 
       final state = await db.appStateDao.getState();
       expect(state.smsPermissionState, SmsPermissionState.granted);

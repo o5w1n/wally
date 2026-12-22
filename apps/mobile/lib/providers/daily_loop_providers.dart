@@ -133,6 +133,23 @@ final safeToSpendProvider = Provider<AsyncValue<SafeToSpendSnapshot>>((ref) {
   );
 });
 
+/// What Safe-to-Spend would read today with a budget of [budgetPesewas], for
+/// the live preview while the user types one.
+final safeToSpendPreviewProvider = Provider.autoDispose
+    .family<SafeToSpendSnapshot?, int>((ref, budgetPesewas) {
+      final plan = ref.watch(budgetPlanStreamProvider).asData?.value;
+      if (plan == null) return null;
+      return SafeToSpend.compute(
+        plan: BudgetPlanData(
+          id: plan.id,
+          cycleStartDay: plan.cycleStartDay,
+          budgetPesewas: budgetPesewas,
+        ),
+        nowUtc: ref.watch(clockProvider)(),
+        totals: ref.watch(currentCycleTotalsProvider),
+      );
+    });
+
 final sortServiceProvider = Provider<SortService>((ref) {
   return SortService(
     ref.watch(databaseProvider),
@@ -200,12 +217,15 @@ class OnboardingOutflowSnapshot {
   const OnboardingOutflowSnapshot({
     required this.outflowPesewas,
     required this.periodLabel,
-    required this.anchorPrefix,
+    this.isFullMonth = false,
   });
 
   final int outflowPesewas;
   final String periodLabel;
-  final String anchorPrefix;
+
+  /// Only a whole month is a fair budget suggestion: part of one would set a
+  /// budget that is already spent.
+  final bool isFullMonth;
 }
 
 /// Computes a real MoMo outflow payoff from scanned transactions (exact int pesewas).
@@ -230,8 +250,8 @@ final onboardingReferenceOutflowProvider = Provider<OnboardingOutflowSnapshot?>(
     if (prevOutflow > 0) {
       return OnboardingOutflowSnapshot(
         outflowPesewas: prevOutflow,
-        periodLabel: 'MoMo outflow last month',
-        anchorPrefix: "Last month's MoMo outflow",
+        periodLabel: 'Money out last month',
+        isFullMonth: true,
       );
     }
 
@@ -250,8 +270,7 @@ final onboardingReferenceOutflowProvider = Provider<OnboardingOutflowSnapshot?>(
     if (curOutflow > 0) {
       return OnboardingOutflowSnapshot(
         outflowPesewas: curOutflow,
-        periodLabel: 'MoMo outflow this month',
-        anchorPrefix: "This month's MoMo outflow",
+        periodLabel: 'Money out this month',
       );
     }
 
@@ -262,8 +281,7 @@ final onboardingReferenceOutflowProvider = Provider<OnboardingOutflowSnapshot?>(
     if (totalOutflow > 0) {
       return OnboardingOutflowSnapshot(
         outflowPesewas: totalOutflow,
-        periodLabel: 'MoMo outflow so far',
-        anchorPrefix: 'Scanned MoMo outflow',
+        periodLabel: 'Money out so far',
       );
     }
 

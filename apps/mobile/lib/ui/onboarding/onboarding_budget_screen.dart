@@ -102,6 +102,22 @@ class _OnboardingBudgetScreenState
     final raw = _amountController.text.trim();
     final parsed = Money.tryParsePesewas(raw);
     final canSave = parsed != null && parsed > 0;
+    final preview = canSave
+        ? ref.watch(safeToSpendPreviewProvider(parsed))
+        : null;
+    final String helper;
+    if (!canSave && raw.isNotEmpty) {
+      helper = 'Enter an amount above GH₵0.00';
+    } else if (preview == null) {
+      helper = 'Resets on the 1st. Set your payday in Settings';
+    } else if (preview.safeTodayPesewas <= 0) {
+      helper =
+          'You\'ve already spent ${Money.formatGhs(preview.totals.totalOutflow)} this cycle';
+    } else {
+      final days = preview.daysLeft;
+      helper =
+          'About ${Money.formatGhs(preview.safeTodayPesewas)} a day for the next $days ${days == 1 ? 'day' : 'days'}';
+    }
 
     final overlayStyle =
         (theme.brightness == Brightness.dark
@@ -161,7 +177,8 @@ class _OnboardingBudgetScreenState
                               decimal: true,
                             ),
                             inputFormatters: [AmountInputFormatter()],
-                            textAlign: TextAlign.center,
+                            // Keeps GH₵ beside the first digit.
+                            textAlign: TextAlign.start,
                             style: theme.textTheme.displaySmall?.copyWith(
                               fontSize: 40,
                               fontWeight: FontWeight.w600,
@@ -225,7 +242,7 @@ class _OnboardingBudgetScreenState
                               });
                             },
                           ),
-                          if (refOutflow != null) ...[
+                          if (refOutflow != null && refOutflow.isFullMonth) ...[
                             const SizedBox(height: 16),
                             Center(
                               child: TextButton.icon(
@@ -260,9 +277,9 @@ class _OnboardingBudgetScreenState
                                 ),
                                 icon: const Icon(Icons.history, size: 18),
                                 label: Text(
-                                  '${refOutflow.anchorPrefix}: ${Money.formatGhs(refOutflow.outflowPesewas)}',
+                                  'Same as last month: ${Money.formatGhs(refOutflow.outflowPesewas)}',
                                   semanticsLabel:
-                                      'Use ${refOutflow.anchorPrefix}: ${spokenCedis(refOutflow.outflowPesewas)}',
+                                      'Use the same as last month: ${spokenCedis(refOutflow.outflowPesewas)}',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontFeatures: [
@@ -275,9 +292,8 @@ class _OnboardingBudgetScreenState
                           ],
                           const SizedBox(height: 16),
                           Text(
-                            !canSave && raw.isNotEmpty
-                                ? 'Enter an amount above GH₵0.00'
-                                : 'Resets on the 1st. Set your payday in Settings',
+                            helper,
+                            key: const ValueKey('onboarding_budget_helper'),
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontSize: 14,

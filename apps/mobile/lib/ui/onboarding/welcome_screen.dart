@@ -1,7 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -10,9 +8,10 @@ import 'package:wally_parser/wally_parser.dart';
 
 import '../theme/wally_theme.dart';
 import 'wally_mascot_mark.dart';
+import 'welcome_slides.dart';
 
-/// One welcome step (ONB-5): a wall of everyday MoMo moments around Wally,
-/// one headline, one action. Replaces the four-slide carousel.
+/// The welcome step (ONB-5): five slides that show what Wally does before it
+/// asks for SMS access. Next walks through them; Skip goes to the disclosure.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -21,25 +20,19 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   static const Duration _entrance = Duration(milliseconds: 1400);
 
   late final AnimationController _intro = AnimationController(
     vsync: this,
     duration: _entrance,
   );
-  late final AnimationController _settle = AnimationController.unbounded(
-    vsync: this,
-  );
-  final ValueNotifier<Offset> _drag = ValueNotifier(Offset.zero);
-  Offset _released = Offset.zero;
+  final PageController _pages = PageController();
+  final ScrollController _scroll = ScrollController();
+  int _index = 0;
   bool _started = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _settle.addListener(() => _drag.value = _released * _settle.value);
-  }
+  bool get _isLast => _index == welcomeSlides.length - 1;
 
   @override
   void didChangeDependencies() {
@@ -56,33 +49,35 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   @override
   void dispose() {
     _intro.dispose();
-    _settle.dispose();
-    _drag.dispose();
+    _pages.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  void _onDragStart(DragStartDetails _) {
-    _settle.stop();
-    HapticFeedback.selectionClick();
-  }
+  /// Fractional slide position, so colour, words and art follow the finger.
+  double get _position => _pages.hasClients && _pages.position.haveDimensions
+      ? _pages.page ?? _index.toDouble()
+      : _index.toDouble();
 
-  void _onDragUpdate(DragUpdateDetails details) {
-    final next = _drag.value + details.delta;
-    const limit = 48.0;
-    final length = next.distance;
-    _drag.value = length > limit ? next * (limit / length) : next;
-  }
-
-  void _onDragEnd(DragEndDetails _) {
-    _released = _drag.value;
+  void _goTo(int index) {
+    if (index < 0 || index >= welcomeSlides.length) return;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _drag.value = Offset.zero;
-      return;
+      _pages.jumpToPage(index);
+    } else {
+      _pages.animateToPage(
+        index,
+        duration: WallyMotion.slideChange,
+        curve: WallyMotion.easeOut,
+      );
     }
-    // Critically damped: the wall eases home without overshooting.
-    const spring = SpringDescription(mass: 1, stiffness: 300, damping: 35);
-    _settle.value = 1;
-    _settle.animateWith(SpringSimulation(spring, 1, 0, 0));
+  }
+
+  void _openDisclosure() => context.go('/onboarding/disclosure');
+
+  void _onPageChanged(int index) {
+    HapticFeedback.selectionClick();
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() => _index = index);
   }
 
   @override
@@ -93,45 +88,77 @@ class _WelcomeScreenState extends State<WelcomeScreen>
         (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(statusBarColor: Colors.transparent);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: overlay,
-      child: Scaffold(
-        key: const ValueKey('onboarding_welcome_screen'),
-        backgroundColor: isDark ? brand.surface : brand.stepBadgeBg,
-        // Large text scrolls; otherwise the wall takes whatever height the
-        // headline and actions leave.
-        body: LayoutBuilder(
-          builder: (context, viewport) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: viewport.maxHeight),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _TopSheet(
-                        intro: _intro,
-                        drag: _drag,
-                        onDragStart: _onDragStart,
-                        onDragUpdate: _onDragUpdate,
-                        onDragEnd: _onDragEnd,
-                      ),
-                    ),
-                    _Actions(
-                      reveal: CurvedAnimation(
-                        parent: _intro,
-                        curve: const Interval(
-                          0.6,
-                          1,
-                          curve: WallyMotion.easeOut,
-                        ),
-                      ),
-                      onGetStarted: () => context.go('/onboarding/disclosure'),
-                    ),
-                  ],
+    return PopScope(
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goTo(_index - 1);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlay,
+        child: Scaffold(
+          key: const ValueKey('onboarding_welcome_screen'),
+          backgroundColor: isDark ? brand.surface : brand.stepBadgeBg,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Outside the scroll view, so nothing slides under the clock.
+              AnimatedBuilder(
+                animation: _pages,
+                builder: (context, _) => ColoredBox(
+                  color: _sheetColor(context, _position),
+                  child: SizedBox(height: MediaQuery.paddingOf(context).top),
                 ),
               ),
-            ),
+              // Large text and short phones scroll; otherwise the slide takes
+              // whatever height the headline and actions leave.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, viewport) => SingleChildScrollView(
+                    controller: _scroll,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: viewport.maxHeight,
+                      ),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _TopSheet(
+                                intro: _intro,
+                                pages: _pages,
+                                position: () => _position,
+                                index: _index,
+                                onPageChanged: _onPageChanged,
+                                onFling: (step) => _goTo(_index + step),
+                              ),
+                            ),
+                            _Actions(
+                              reveal: CurvedAnimation(
+                                parent: _intro,
+                                curve: const Interval(
+                                  0.6,
+                                  1,
+                                  curve: WallyMotion.easeOut,
+                                ),
+                              ),
+                              pages: _pages,
+                              position: () => _position,
+                              index: _index,
+                              isLast: _isLast,
+                              onNext: _isLast
+                                  ? _openDisclosure
+                                  : () => _goTo(_index + 1),
+                              onSkip: _openDisclosure,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -139,39 +166,66 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 }
 
+/// Each slide owns a brand colour; swiping blends one into the next. Dark mode
+/// stays on one surface, where butter ink would vanish on butter.
+Color _sheetColor(BuildContext context, double position) {
+  final brand = WallyTheme.brandOf(context);
+  if (Theme.of(context).brightness == Brightness.dark) {
+    return brand.raisedSurface;
+  }
+  final fills = [
+    brand.raisedSurface,
+    brand.butter,
+    brand.blush,
+    brand.butter,
+    brand.raisedSurface,
+  ];
+  final at = position.clamp(0.0, fills.length - 1.0);
+  final from = at.floor();
+  final to = math.min(from + 1, fills.length - 1);
+  return Color.lerp(fills[from], fills[to], at - from) ?? fills[from];
+}
+
 class _TopSheet extends StatelessWidget {
   const _TopSheet({
     required this.intro,
-    required this.drag,
-    required this.onDragStart,
-    required this.onDragUpdate,
-    required this.onDragEnd,
+    required this.pages,
+    required this.position,
+    required this.index,
+    required this.onPageChanged,
+    required this.onFling,
   });
 
   final Animation<double> intro;
-  final ValueListenable<Offset> drag;
-  final GestureDragStartCallback onDragStart;
-  final GestureDragUpdateCallback onDragUpdate;
-  final GestureDragEndCallback onDragEnd;
+  final PageController pages;
+  final ValueGetter<double> position;
+  final int index;
+  final ValueChanged<int> onPageChanged;
+  final ValueChanged<int> onFling;
 
   @override
   Widget build(BuildContext context) {
     final brand = WallyTheme.brandOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     const radius = BorderRadius.vertical(bottom: Radius.circular(40));
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: brand.raisedSurface,
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
+    return AnimatedBuilder(
+      animation: pages,
+      builder: (context, child) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: _sheetColor(context, position()),
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: child,
       ),
       child: ClipRRect(
         borderRadius: radius,
@@ -179,76 +233,96 @@ class _TopSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                // Decorative: a toy for the finger, not a control for TalkBack.
-                excludeFromSemantics: true,
-                onPanStart: onDragStart,
-                onPanUpdate: onDragUpdate,
-                onPanEnd: onDragEnd,
-                child: ExcludeSemantics(
-                  // The wall starts below the status bar so its icons never
-                  // sit on a card.
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.paddingOf(context).top,
-                    ),
-                    child: _WallMinHeight(
-                      child: _MomentWall(intro: intro, drag: drag),
-                    ),
+              child: _SlideMinHeight(
+                minHeight: MediaQuery.textScalerOf(context).scale(1) > 1.3
+                    ? 420
+                    : 280,
+                child: PageView.builder(
+                  key: const ValueKey('welcome_pages'),
+                  controller: pages,
+                  itemCount: welcomeSlides.length,
+                  onPageChanged: onPageChanged,
+                  itemBuilder: (context, i) => AnimatedBuilder(
+                    animation: pages,
+                    builder: (context, _) {
+                      final offset = position() - i;
+                      if (i == 0) {
+                        return ExcludeSemantics(
+                          // Cards run past the slide; fade that edge
+                          // instead of slicing them.
+                          child: ShaderMask(
+                            blendMode: BlendMode.dstIn,
+                            shaderCallback: (bounds) => const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black,
+                                Colors.black,
+                                Colors.transparent,
+                              ],
+                              stops: [0, 0.06, 0.96, 1],
+                            ).createShader(bounds),
+                            child: _MomentWall(
+                              intro: intro,
+                              shift: reduceMotion ? 0 : -offset * 48,
+                            ),
+                          ),
+                        );
+                      }
+                      return WelcomeSlideArt(
+                        index: i,
+                        arrival: reduceMotion
+                            ? 1
+                            : (1 - offset.abs()).clamp(0.0, 1.0),
+                      );
+                    },
                   ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 16, 28, 0),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.5,
-                child: Column(
-                  children: [
-                    Text(
-                      'Wally',
-                      style: textTheme.titleMedium?.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: brand.mutedInk,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text.rich(
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity.abs() > 100) onFling(velocity < 0 ? 1 : -1);
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.5,
+                  child: _SlideWords(
+                    pages: pages,
+                    position: position,
+                    index: index,
+                    isHeader: true,
+                    builder: (slide) => Text.rich(
                       TextSpan(
-                        text: 'Your MoMo,\n',
+                        text: '${slide.lead}\n',
                         children: [
                           TextSpan(
-                            text: 'sorted',
+                            text: slide.accent,
                             style: TextStyle(color: brand.primaryFill),
                           ),
                         ],
                       ),
                       textAlign: TextAlign.center,
                       style: textTheme.displaySmall?.copyWith(
-                        fontSize: 40,
-                        height: 1.1,
+                        fontSize: 34,
+                        height: 1.15,
+                        letterSpacing: -0.5,
                         fontWeight: FontWeight.w600,
                         color: brand.ink,
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: brand.ink.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: _Dots(index: index),
             ),
           ],
         ),
@@ -257,11 +331,104 @@ class _TopSheet extends StatelessWidget {
   }
 }
 
+/// Stacks every slide's words so the tallest sets the height and the button
+/// never moves between slides. Only the current one is read out.
+class _SlideWords extends StatelessWidget {
+  const _SlideWords({
+    required this.pages,
+    required this.position,
+    required this.index,
+    required this.builder,
+    this.isHeader = false,
+  });
+
+  final PageController pages;
+  final ValueGetter<double> position;
+  final int index;
+  final Widget Function(WelcomeSlideCopy slide) builder;
+  final bool isHeader;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: pages,
+      builder: (context, _) => Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          for (final (i, slide) in welcomeSlides.indexed)
+            ExcludeSemantics(
+              excluding: i != index,
+              child: Opacity(
+                // Fades out by the halfway point, so two headlines never
+                // overlap.
+                opacity: (1 - (position() - i).abs() * 2).clamp(0.0, 1.0),
+                child: Semantics(
+                  header: isHeader,
+                  liveRegion: isHeader,
+                  child: builder(slide),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Dots extends StatelessWidget {
+  const _Dots({required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = WallyTheme.brandOf(context);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : WallyMotion.contentReveal;
+    return Semantics(
+      label: 'Step ${index + 1} of ${welcomeSlides.length}',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < welcomeSlides.length; i++)
+            AnimatedContainer(
+              duration: duration,
+              curve: WallyMotion.easeOut,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: i == index ? 24 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: i == index
+                    ? brand.primaryFill
+                    : brand.ink.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Actions extends StatelessWidget {
-  const _Actions({required this.reveal, required this.onGetStarted});
+  const _Actions({
+    required this.reveal,
+    required this.pages,
+    required this.position,
+    required this.index,
+    required this.isLast,
+    required this.onNext,
+    required this.onSkip,
+  });
 
   final Animation<double> reveal;
-  final VoidCallback onGetStarted;
+  final PageController pages;
+  final ValueGetter<double> position;
+  final int index;
+  final bool isLast;
+  final VoidCallback onNext;
+  final VoidCallback onSkip;
 
   @override
   Widget build(BuildContext context) {
@@ -270,7 +437,7 @@ class _Actions extends StatelessWidget {
 
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.only(bottom: 16),
+      minimum: const EdgeInsets.only(bottom: 12),
       child: AnimatedBuilder(
         animation: reveal,
         builder: (context, child) => Opacity(
@@ -281,24 +448,30 @@ class _Actions extends StatelessWidget {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Every MoMo alert becomes a clear daily ledger',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyLarge?.copyWith(
-                  fontSize: 16,
-                  height: 1.45,
-                  color: brand.mutedInk,
+              _SlideWords(
+                pages: pages,
+                position: position,
+                index: index,
+                builder: (slide) => Text(
+                  slide.body,
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyLarge?.copyWith(
+                    fontSize: 16,
+                    height: 1.45,
+                    letterSpacing: 0,
+                    color: brand.mutedInk,
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
               FilledButton(
-                key: const ValueKey('welcome_get_started_button'),
-                onPressed: onGetStarted,
+                key: const ValueKey('welcome_next_button'),
+                onPressed: onNext,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(56),
                   shape: const StadiumBorder(),
@@ -310,15 +483,27 @@ class _Actions extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                child: const Text('Get started'),
+                child: Text(isLast ? 'Get started' : 'Next'),
               ),
-              const SizedBox(height: 12),
-              Text(
-                'No accounts · Nothing leaves your phone',
-                textAlign: TextAlign.center,
-                style: textTheme.bodySmall?.copyWith(
-                  fontSize: 14,
-                  color: brand.mutedInk,
+              // Keeps its space on the last slide so Next stays put.
+              Visibility(
+                visible: !isLast,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: TextButton(
+                  key: const ValueKey('welcome_skip_button'),
+                  onPressed: onSkip,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    foregroundColor: brand.ink,
+                    textStyle: const TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  child: const Text('Skip'),
                 ),
               ),
             ],
@@ -338,7 +523,7 @@ class _Moment {
   final _Fill fill;
 
   /// Card centre as a fraction of the wall, its tilt in degrees, and how far
-  /// it follows a drag (nearer cards move more).
+  /// it moves with a swipe (nearer cards move more).
   final ({double x, double y, double tilt, double depth}) at;
 }
 
@@ -393,10 +578,12 @@ const _moments = <_Moment>[
 ];
 
 class _MomentWall extends StatelessWidget {
-  const _MomentWall({required this.intro, required this.drag});
+  const _MomentWall({required this.intro, required this.shift});
 
   final Animation<double> intro;
-  final ValueListenable<Offset> drag;
+
+  /// Horizontal parallax in dp, scaled by each card's depth.
+  final double shift;
 
   @override
   Widget build(BuildContext context) {
@@ -424,13 +611,11 @@ class _MomentWall extends StatelessWidget {
               width: card,
               height: card,
               child: AnimatedBuilder(
-                animation: Listenable.merge([drop, drag]),
+                animation: drop,
                 builder: (context, child) => Opacity(
                   opacity: drop.value,
                   child: Transform.translate(
-                    offset:
-                        Offset(0, -72 * (1 - drop.value)) +
-                        drag.value * m.at.depth,
+                    offset: Offset(shift * m.at.depth, -72 * (1 - drop.value)),
                     child: child,
                   ),
                 ),
@@ -459,14 +644,12 @@ class _MomentWall extends StatelessWidget {
             top: at.dy,
             width: mascot,
             height: mascot,
-            child: ValueListenableBuilder<Offset>(
-              valueListenable: drag,
-              builder: (context, offset, child) =>
-                  Transform.translate(offset: offset * 0.25, child: child),
-              child: Hero(
-                tag: 'wally_onboarding_mascot',
-                flightShuttleBuilder: wallyMascotHeroShuttle,
-                child: WallyMascotMark(size: mascot),
+            child: Hero(
+              tag: 'wally_onboarding_mascot',
+              flightShuttleBuilder: wallyMascotHeroShuttle,
+              child: WallyMascotMark(
+                size: mascot,
+                card2ColorOverride: WallyMascotMark.card2ColorFor(context),
               ),
             ),
           ),
@@ -576,15 +759,23 @@ class _MomentCard extends StatelessWidget {
   }
 }
 
-/// The wall has no natural height: it fills what is left and never asks for
-/// more than a small minimum, so the screen's intrinsic sizing can scroll
-/// under large text instead of overflowing.
-class _WallMinHeight extends SingleChildRenderObjectWidget {
-  const _WallMinHeight({required super.child});
+/// A slide has no natural height: it fills what is left and never asks for
+/// more than [minHeight], so the screen's intrinsic sizing can scroll under
+/// large text instead of overflowing.
+class _SlideMinHeight extends SingleChildRenderObjectWidget {
+  const _SlideMinHeight({required this.minHeight, required super.child});
+
+  final double minHeight;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderWallMinHeight();
+      _RenderSlideMinHeight(minHeight);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSlideMinHeight renderObject,
+  ) => renderObject.minHeight = minHeight;
 }
 
 /// Cards are laid out at least this big; smaller walls scale them down whole.
@@ -601,9 +792,15 @@ double _wallCardSize(double width, double height) => math
     .min(width * 0.36, height / _wallHeightInCards)
     .clamp(_minWallCard, 150.0);
 
-class _RenderWallMinHeight extends RenderProxyBox {
-  /// The floor before large text scrolls instead of squeezing the wall.
-  static const double _minHeight = 200;
+class _RenderSlideMinHeight extends RenderProxyBox {
+  _RenderSlideMinHeight(this._minHeight);
+
+  double _minHeight;
+  set minHeight(double value) {
+    if (value == _minHeight) return;
+    _minHeight = value;
+    markNeedsLayout();
+  }
 
   @override
   double computeMinIntrinsicHeight(double width) => _minHeight;
