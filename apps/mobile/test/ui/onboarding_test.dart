@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +16,8 @@ import 'package:wally_mobile/ui/onboarding/restricted_settings_screen.dart';
 import 'package:wally_mobile/ui/onboarding/wally_mascot_mark.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_mobile/ui/today/today_screen.dart';
+
+import '../support/montserrat.dart';
 
 class _FakeSmsBridge implements SmsBridge {
   bool permissionGranted = false;
@@ -191,17 +192,7 @@ class _FakeSmsBridge implements SmsBridge {
 }
 
 void main() {
-  // The stand-in test font wraps more than Montserrat, which would shrink the
-  // slide art further than any phone does.
-  setUpAll(() async {
-    final font = FontLoader('Montserrat');
-    for (final file in Directory('assets/fonts').listSync()) {
-      if (file is! File || !file.path.contains('Montserrat')) continue;
-      final bytes = file.readAsBytesSync();
-      font.addFont(Future.value(ByteData.sublistView(bytes)));
-    }
-    await font.load();
-  });
+  setUpAll(loadMontserrat);
 
   const sampleSms1 =
       'Payment made for GHS 40.00 to KOFI ADJEI MENSAH. '

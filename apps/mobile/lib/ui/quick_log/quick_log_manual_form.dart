@@ -32,6 +32,8 @@ class QuickLogManualForm extends StatelessWidget {
     required this.onPickDate,
     required this.onDrawFromCashPoolChanged,
     required this.onSave,
+    required this.header,
+    required this.modeToggle,
   });
 
   final TextEditingController amountController;
@@ -53,6 +55,8 @@ class QuickLogManualForm extends StatelessWidget {
   final VoidCallback onPickDate;
   final ValueChanged<bool> onDrawFromCashPoolChanged;
   final ValueChanged<int> onSave;
+  final Widget header;
+  final Widget modeToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -77,10 +81,49 @@ class QuickLogManualForm extends StatelessWidget {
       nowUtc: nowUtc,
     );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return QuickLogPinnedLayout(
+      footer: [
+        if (!manualAmountValid) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Enter an amount above GH₵0.00',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: semantic.mutedText,
+            ),
+          ),
+        ] else if (manualExceedsPool)
+          QuickLogError(quickLogOverCashText(cashPoolRemaining))
+        else if (errorText != null)
+          QuickLogError(errorText!),
+        const SizedBox(height: 12),
+        WallyTactilePress(
+          child: FilledButton(
+            key: const ValueKey('manual_save_button'),
+            onPressed: busy || !manualCanSave
+                ? null
+                : () => onSave(manualParsedAmount),
+            style: FilledButton.styleFrom(
+              backgroundColor: brand.primaryFill,
+              foregroundColor: brand.onPrimaryFill,
+              shape: const StadiumBorder(),
+              minimumSize: const Size.fromHeight(52),
+            ),
+            child: Text(
+              manualCanSave
+                  ? 'Save ${Money.formatGhs(manualParsedAmount)} '
+                        '${direction == Direction.outflow ? 'expense' : 'income'}'
+                  : 'Save ${direction == Direction.outflow ? 'expense' : 'income'}',
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+      ],
       children: [
+        header,
+        const SizedBox(height: 8),
         QuickLogDirectionToggle(
           direction: direction,
           onChanged: onDirectionChanged,
@@ -174,43 +217,8 @@ class QuickLogManualForm extends StatelessWidget {
               ),
           ],
         ),
-        if (!manualAmountValid) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Enter an amount above GH₵0.00',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: semantic.mutedText,
-            ),
-          ),
-        ] else if (manualExceedsPool)
-          QuickLogError(quickLogOverCashText(cashPoolRemaining))
-        else if (errorText != null)
-          QuickLogError(errorText!),
-        const SizedBox(height: 20),
-        WallyTactilePress(
-          child: FilledButton(
-            key: const ValueKey('manual_save_button'),
-            onPressed: busy || !manualCanSave
-                ? null
-                : () => onSave(manualParsedAmount),
-            style: FilledButton.styleFrom(
-              backgroundColor: brand.primaryFill,
-              foregroundColor: brand.onPrimaryFill,
-              shape: const StadiumBorder(),
-              minimumSize: const Size.fromHeight(52),
-            ),
-            child: Text(
-              manualCanSave
-                  ? 'Save ${Money.formatGhs(manualParsedAmount)} '
-                        '${direction == Direction.outflow ? 'expense' : 'income'}'
-                  : 'Save ${direction == Direction.outflow ? 'expense' : 'income'}',
-              style: const TextStyle(
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ),
+        const SizedBox(height: 12),
+        modeToggle,
       ],
     );
   }

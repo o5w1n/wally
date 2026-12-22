@@ -299,254 +299,81 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
     final quickManualCategories = _quickManualCategories(selectableCategories);
     final nowUtc = ref.read(clockProvider)();
 
+    final cancel = Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: semantic.mutedText,
+        ),
+        child: const Text('Cancel'),
+      ),
+    );
+
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
         bottom: 16 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: semantic.mutedText,
-                ),
-                child: const Text('Cancel'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (!_manualMode) ...[
-              TextField(
-                key: const ValueKey('quick_log_text_field'),
-                controller: _quickTextController,
-                autofocus: true,
-                textInputAction: TextInputAction.done,
-                style: theme.textTheme.bodyLarge,
-                decoration: InputDecoration(
-                  labelText: 'Spent or received',
-                  hintText: '35 waakye cash',
-                  filled: true,
-                  fillColor: brand.page,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 16,
-                  ),
-                ),
-                onChanged: (value) {
-                  ref
-                      .read(quickLogDraftSessionProvider.notifier)
-                      .setDraft(value);
-                  setState(() {
-                    _overrideCategoryId = null;
-                    _overrideDrawFromCashPool = null;
-                    _overrideDirection = null;
-                    _errorText = null;
-                  });
-                },
-              ),
-              if (isHighConfidence) ...[
-                Column(
-                  key: const ValueKey('quick_log_parse_strip'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 24),
-                    Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: WallyMoneyText(
-                          draft.amountPesewas!,
-                          style: theme.textTheme.displaySmall?.copyWith(
-                            fontSize: 40,
-                            height: 1.1,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    QuickLogDirectionToggle(
-                      direction: quickDirection,
-                      onChanged: (dir) => setState(() {
-                        _overrideDirection = dir;
-                        _overrideCategoryId = null;
-                        _errorText = null;
-                      }),
-                    ),
-                    const SizedBox(height: 20),
-                    QuickLogRowGroup(
-                      children: [
-                        if (quickCategory != null)
-                          QuickLogCategoryRow(
-                            key: const ValueKey('quick_log_category_pill'),
-                            category: quickCategory,
-                            onTap: () async {
-                              final chosen = await _pickCategory(
-                                categories,
-                                quickCategory.id,
-                              );
-                              if (chosen != null && mounted) {
-                                setState(() => _overrideCategoryId = chosen.id);
-                              }
-                            },
-                          ),
-                        if (draft.note.isNotEmpty)
-                          QuickLogRow(
-                            leading: Icon(
-                              Icons.notes,
-                              size: 22,
-                              color: semantic.mutedText,
-                            ),
-                            label: draft.note,
-                            muted: true,
-                          ),
-                        if (quickDirection == Direction.outflow &&
-                            cashPoolRemaining > 0)
-                          QuickLogCashRow(
-                            value: quickDrawFromCash,
-                            cashPoolRemaining: cashPoolRemaining,
-                            onChanged: (val) => setState(() {
-                              _overrideDrawFromCashPool = val;
-                              _errorText = null;
-                            }),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-                if (quickExceedsPool)
-                  QuickLogError(quickLogOverCashText(cashPoolRemaining))
-                else if (_errorText != null)
-                  QuickLogError(_errorText!),
-                const SizedBox(height: 20),
-                WallyTactilePress(
-                  child: FilledButton(
-                    key: const ValueKey('quick_log_confirm_button'),
-                    onPressed: _busy || quickExceedsPool
-                        ? null
-                        : () => _saveTransaction(
-                            amountPesewas: draft.amountPesewas!,
-                            direction: quickDirection,
-                            categoryId: quickCategoryId,
-                            occurredAtUtcMs: ref
-                                .read(clockProvider)()
-                                .millisecondsSinceEpoch,
-                            note: draft.note.isEmpty
-                                ? quickText.trim()
-                                : draft.note,
-                            drawFromCashPool: quickDrawFromCash,
-                            source: TxnSource.quickLog,
-                            cashPoolRemaining: cashPoolRemaining,
-                          ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: brand.primaryFill,
-                      foregroundColor: brand.onPrimaryFill,
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size.fromHeight(52),
-                    ),
-                    child: Text(
-                      'Save ${Money.formatGhs(draft.amountPesewas!)} '
-                      '${quickDirection == Direction.outflow ? 'expense' : 'income'}',
-                      style: const TextStyle(
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ),
-              ] else ...[
-                const SizedBox(height: 12),
-                Text(
-                  quickText.trim().isEmpty
-                      ? 'Like "20 trotro" or "500 salary"'
-                      : 'Add an amount, or use the full form',
-                  key: const ValueKey('quick_log_helper'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: semantic.mutedText,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              QuickLogModeRow(
-                key: const ValueKey('quick_log_mode_toggle'),
-                label: 'Use the full form',
-                icon: Icons.edit_note,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _switchToManual(
-                    draft: draft,
-                    direction: quickDirection,
-                    categories: categories,
-                  );
-                },
-              ),
-            ] else ...[
-              QuickLogManualForm(
-                amountController: _manualAmountController,
-                noteController: _manualNoteController,
-                direction: _manualDirection,
-                selectedCategoryId: _manualCategoryId,
-                quickCategories: quickManualCategories,
-                hasCategories: selectableCategories.isNotEmpty,
-                occurredAtUtcMs: _manualOccurredAtUtcMs,
-                nowUtc: nowUtc,
-                cashPoolRemaining: cashPoolRemaining,
-                drawFromCashPool: _manualDrawFromCashPool,
-                busy: _busy,
-                errorText: _errorText,
-                onDirectionChanged: (dir) {
-                  setState(() {
-                    _manualDirection = dir;
-                    if (_manualDirection == Direction.inflow) {
-                      _manualDrawFromCashPool = false;
-                      _manualCategoryId = DefaultCategoryIds.income;
-                    } else if (_manualCategoryId == DefaultCategoryIds.income) {
-                      _manualCategoryId = DefaultCategoryIds.foodMarket;
-                    }
-                    _errorText = null;
-                  });
-                },
-                onAmountChanged: () => setState(() => _errorText = null),
-                onCategorySelected: (id) =>
-                    setState(() => _manualCategoryId = id),
-                onOpenAllCategories: () async {
-                  final chosen = await _pickCategory(
-                    categories,
-                    _manualCategoryId,
-                  );
-                  if (chosen != null && mounted) {
-                    setState(() => _manualCategoryId = chosen.id);
+      child: _manualMode
+          ? QuickLogManualForm(
+              amountController: _manualAmountController,
+              noteController: _manualNoteController,
+              direction: _manualDirection,
+              selectedCategoryId: _manualCategoryId,
+              quickCategories: quickManualCategories,
+              hasCategories: selectableCategories.isNotEmpty,
+              occurredAtUtcMs: _manualOccurredAtUtcMs,
+              nowUtc: nowUtc,
+              cashPoolRemaining: cashPoolRemaining,
+              drawFromCashPool: _manualDrawFromCashPool,
+              busy: _busy,
+              errorText: _errorText,
+              onDirectionChanged: (dir) {
+                setState(() {
+                  _manualDirection = dir;
+                  if (_manualDirection == Direction.inflow) {
+                    _manualDrawFromCashPool = false;
+                    _manualCategoryId = DefaultCategoryIds.income;
+                  } else if (_manualCategoryId == DefaultCategoryIds.income) {
+                    _manualCategoryId = DefaultCategoryIds.foodMarket;
                   }
-                },
-                onPickDate: _pickManualDate,
-                onDrawFromCashPoolChanged: (val) {
-                  setState(() {
-                    _manualDrawFromCashPool = val;
-                    _errorText = null;
-                  });
-                },
-                onSave: (amountPesewas) => _saveTransaction(
-                  amountPesewas: amountPesewas,
-                  direction: _manualDirection,
-                  categoryId: _manualCategoryId,
-                  occurredAtUtcMs: _manualOccurredAtUtcMs,
-                  note: _manualNoteController.text,
-                  drawFromCashPool: _manualDrawFromCashPool,
-                  source: TxnSource.manual,
-                  cashPoolRemaining: cashPoolRemaining,
-                ),
+                  _errorText = null;
+                });
+              },
+              onAmountChanged: () => setState(() => _errorText = null),
+              onCategorySelected: (id) =>
+                  setState(() => _manualCategoryId = id),
+              onOpenAllCategories: () async {
+                final chosen = await _pickCategory(
+                  categories,
+                  _manualCategoryId,
+                );
+                if (chosen != null && mounted) {
+                  setState(() => _manualCategoryId = chosen.id);
+                }
+              },
+              onPickDate: _pickManualDate,
+              onDrawFromCashPoolChanged: (val) {
+                setState(() {
+                  _manualDrawFromCashPool = val;
+                  _errorText = null;
+                });
+              },
+              onSave: (amountPesewas) => _saveTransaction(
+                amountPesewas: amountPesewas,
+                direction: _manualDirection,
+                categoryId: _manualCategoryId,
+                occurredAtUtcMs: _manualOccurredAtUtcMs,
+                note: _manualNoteController.text,
+                drawFromCashPool: _manualDrawFromCashPool,
+                source: TxnSource.manual,
+                cashPoolRemaining: cashPoolRemaining,
               ),
-              const SizedBox(height: 12),
-              QuickLogModeRow(
+              header: cancel,
+              modeToggle: QuickLogModeRow(
                 key: const ValueKey('quick_log_mode_toggle'),
                 label: 'Type it instead',
                 icon: Icons.keyboard_outlined,
@@ -558,10 +385,185 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   });
                 },
               ),
-            ],
-          ],
-        ),
-      ),
+            )
+          : QuickLogPinnedLayout(
+              footer: [
+                if (isHighConfidence) ...[
+                  if (quickExceedsPool)
+                    QuickLogError(quickLogOverCashText(cashPoolRemaining))
+                  else if (_errorText != null)
+                    QuickLogError(_errorText!),
+                  const SizedBox(height: 12),
+                  WallyTactilePress(
+                    child: FilledButton(
+                      key: const ValueKey('quick_log_confirm_button'),
+                      onPressed: _busy || quickExceedsPool
+                          ? null
+                          : () => _saveTransaction(
+                              amountPesewas: draft.amountPesewas!,
+                              direction: quickDirection,
+                              categoryId: quickCategoryId,
+                              occurredAtUtcMs: ref
+                                  .read(clockProvider)()
+                                  .millisecondsSinceEpoch,
+                              note: draft.note.isEmpty
+                                  ? quickText.trim()
+                                  : draft.note,
+                              drawFromCashPool: quickDrawFromCash,
+                              source: TxnSource.quickLog,
+                              cashPoolRemaining: cashPoolRemaining,
+                            ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: brand.primaryFill,
+                        foregroundColor: brand.onPrimaryFill,
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      child: Text(
+                        'Save ${Money.formatGhs(draft.amountPesewas!)} '
+                        '${quickDirection == Direction.outflow ? 'expense' : 'income'}',
+                        style: const TextStyle(
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+              children: [
+                cancel,
+                const SizedBox(height: 8),
+                TextField(
+                  key: const ValueKey('quick_log_text_field'),
+                  controller: _quickTextController,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  style: theme.textTheme.bodyLarge,
+                  decoration: InputDecoration(
+                    labelText: 'Spent or received',
+                    hintText: '35 waakye cash',
+                    filled: true,
+                    fillColor: brand.page,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 16,
+                    ),
+                  ),
+                  onChanged: (value) {
+                    ref
+                        .read(quickLogDraftSessionProvider.notifier)
+                        .setDraft(value);
+                    setState(() {
+                      _overrideCategoryId = null;
+                      _overrideDrawFromCashPool = null;
+                      _overrideDirection = null;
+                      _errorText = null;
+                    });
+                  },
+                ),
+                if (isHighConfidence) ...[
+                  Column(
+                    key: const ValueKey('quick_log_parse_strip'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 24),
+                      Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: WallyMoneyText(
+                            draft.amountPesewas!,
+                            style: theme.textTheme.displaySmall?.copyWith(
+                              fontSize: 40,
+                              height: 1.1,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      QuickLogDirectionToggle(
+                        direction: quickDirection,
+                        onChanged: (dir) => setState(() {
+                          _overrideDirection = dir;
+                          _overrideCategoryId = null;
+                          _errorText = null;
+                        }),
+                      ),
+                      const SizedBox(height: 20),
+                      QuickLogRowGroup(
+                        children: [
+                          if (quickCategory != null)
+                            QuickLogCategoryRow(
+                              key: const ValueKey('quick_log_category_pill'),
+                              category: quickCategory,
+                              onTap: () async {
+                                final chosen = await _pickCategory(
+                                  categories,
+                                  quickCategory.id,
+                                );
+                                if (chosen != null && mounted) {
+                                  setState(
+                                    () => _overrideCategoryId = chosen.id,
+                                  );
+                                }
+                              },
+                            ),
+                          if (draft.note.isNotEmpty)
+                            QuickLogRow(
+                              leading: Icon(
+                                Icons.notes,
+                                size: 22,
+                                color: semantic.mutedText,
+                              ),
+                              label: draft.note,
+                              muted: true,
+                            ),
+                          if (quickDirection == Direction.outflow &&
+                              cashPoolRemaining > 0)
+                            QuickLogCashRow(
+                              value: quickDrawFromCash,
+                              cashPoolRemaining: cashPoolRemaining,
+                              onChanged: (val) => setState(() {
+                                _overrideDrawFromCashPool = val;
+                                _errorText = null;
+                              }),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    quickText.trim().isEmpty
+                        ? 'Like "20 trotro" or "500 salary"'
+                        : 'Add an amount, or use the full form',
+                    key: const ValueKey('quick_log_helper'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: semantic.mutedText,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                QuickLogModeRow(
+                  key: const ValueKey('quick_log_mode_toggle'),
+                  label: 'Use the full form',
+                  icon: Icons.edit_note,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _switchToManual(
+                      draft: draft,
+                      direction: quickDirection,
+                      categories: categories,
+                    );
+                  },
+                ),
+              ],
+            ),
     );
   }
 }

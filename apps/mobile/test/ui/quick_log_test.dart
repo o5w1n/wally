@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wally_mobile/ui/quick_log/quick_log_parts.dart';
 import 'package:wally_mobile/ui/shell/wally_dock.dart';
 import 'package:wally_mobile/app.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
@@ -12,6 +13,8 @@ import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_parser/wally_parser.dart';
+
+import '../support/montserrat.dart';
 
 class _FakeSmsBridge implements SmsBridge {
   @override
@@ -117,6 +120,8 @@ class _FakeSmsBridge implements SmsBridge {
 }
 
 void main() {
+  setUpAll(loadMontserrat);
+
   late WallyDatabase db;
   late _FakeSmsBridge bridge;
   final fixedNow = DateTime.utc(2026, 12, 22, 12, 0);
@@ -219,9 +224,7 @@ void main() {
       expect(find.text('coffee somewhere'), findsOneWidget);
 
       // Continue in manual form: typed text kept in Note (ERR-4).
-      await tester.tap(
-        find.byKey(const ValueKey('quick_log_mode_toggle')),
-      );
+      await tester.tap(find.byKey(const ValueKey('quick_log_mode_toggle')));
       await tester.pumpAndSettle();
 
       final noteField = tester.widget<TextField>(
@@ -258,6 +261,110 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  for (final (name, size, keyboard, textScale) in [
+    ('large phone', const Size(411, 890), 320.0, 1.0),
+    ('small phone', const Size(360, 640), 280.0, 1.0),
+    ('small phone at 2x text', const Size(360, 640), 280.0, 2.0),
+  ]) {
+    testWidgets('Save stays above the keyboard in both forms: $name', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(() {
+        tester.view.reset();
+        tester.platformDispatcher.clearAllTestValues();
+      });
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'cash-1',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|cash1',
+          type: const Value(TransactionType.cashOut),
+          direction: Direction.outflow,
+          amountPesewas: 10000,
+          occurredAt: fixedNow.millisecondsSinceEpoch - 10000,
+          categoryId: DefaultCategoryIds.cash,
+          source: TxnSource.smsBackfill,
+          createdAt: fixedNow.millisecondsSinceEpoch - 10000,
+          updatedAt: fixedNow.millisecondsSinceEpoch - 10000,
+        ),
+      );
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+
+      void expectAboveKeyboard(Finder button) {
+        expect(button.hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomLeft(button).dy,
+          lessThanOrEqualTo(size.height - keyboard),
+        );
+        expect(tester.takeException(), isNull);
+      }
+
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_log_text_field')),
+        '35 waakye cash',
+      );
+      await tester.pumpAndSettle();
+      expectAboveKeyboard(
+        find.byKey(const ValueKey('quick_log_confirm_button')),
+      );
+
+      // Over the cash on hand: the reason has to be visible beside Save.
+      await tester.enterText(
+        find.byKey(const ValueKey('quick_log_text_field')),
+        '350 waakye cash',
+      );
+      await tester.pumpAndSettle();
+      expectAboveKeyboard(
+        find.byKey(const ValueKey('quick_log_confirm_button')),
+      );
+      expect(find.byType(QuickLogError).hitTestable(), findsOneWidget);
+
+      final toggle = find.byKey(const ValueKey('quick_log_mode_toggle'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      final amount = find.byKey(const ValueKey('manual_amount_field'));
+      await tester.enterText(amount, '18.50');
+      await tester.pumpAndSettle();
+      expectAboveKeyboard(find.byKey(const ValueKey('manual_save_button')));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  }
+
+  testWidgets('Quick-log scrolls instead of overflowing in landscape', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    await tester.enterText(
+      find.byKey(const ValueKey('quick_log_text_field')),
+      '35 waakye',
+    );
+    await tester.pumpAndSettle();
+    final save = find.byKey(const ValueKey('quick_log_confirm_button'));
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    expect(save.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('Dock holds Today, Activity, Settings; + floats above (CON-5)', (
     tester,

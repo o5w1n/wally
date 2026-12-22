@@ -54,8 +54,7 @@ class FakeSmsBridge implements SmsBridge {
   Future<int> openInboxCursor({
     required List<String> senders,
     int? sinceUtcMs,
-  }) async =>
-      0;
+  }) async => 0;
 
   @override
   Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
