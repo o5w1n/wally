@@ -15,6 +15,7 @@ import '../shared/wally_card.dart';
 import '../theme/wally_theme.dart';
 import 'budget_editor_sheet.dart';
 import 'categories_screen.dart';
+import 'how_wally_works_screen.dart';
 import 'privacy_screen.dart';
 import 'settings_sheets.dart';
 
@@ -416,6 +417,21 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Privacy',
             onTap: () => Navigator.of(context, rootNavigator: true).push(
               MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
+            ),
+          ),
+        ],
+      ),
+      const _SectionHeader('Help'),
+      _SettingsGroup(
+        children: [
+          _SettingsRow(
+            key: const ValueKey('settings_how_wally_works_tile'),
+            icon: Icons.help_outline,
+            title: 'How Wally works',
+            onTap: () => Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const HowWallyWorksScreen(),
+              ),
             ),
           ),
         ],

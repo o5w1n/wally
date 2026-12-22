@@ -451,6 +451,8 @@ void main() {
       await insertOutflow(id: 't-edit', amountPesewas: 5000);
       await pumpApp(tester);
 
+      await tester.ensureVisible(find.text('Kofi Stores'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Kofi Stores'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('detail_edit_toggle_button')));
@@ -510,6 +512,8 @@ void main() {
     await insertOutflow(id: 't-note', amountPesewas: 5000, note: 'lunch');
     await pumpApp(tester);
 
+    await tester.ensureVisible(find.text('Kofi Stores'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kofi Stores'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('detail_edit_toggle_button')));

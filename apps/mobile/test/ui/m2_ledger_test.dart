@@ -690,6 +690,7 @@ void main() {
             notificationPermissionAsked: false,
             notificationSortUsed: false,
             showWally: true,
+            guidesSeen: '',
           ),
         );
         await tester.pumpAndSettle();

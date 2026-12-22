@@ -724,5 +724,65 @@ void main() {
         upgraded.schemaVersion,
       );
     });
+
+    for (final from in [6, 7]) {
+      test(
+        'v$from -> current adds what is missing and keeps app_state',
+        () async {
+          final upgraded = WallyDatabase(
+            NativeDatabase.memory(
+              setup: (raw) {
+                raw.execute('''
+              CREATE TABLE app_state (
+                id INTEGER NOT NULL,
+                onboarding_done INTEGER NOT NULL DEFAULT 0
+                  CHECK (onboarding_done IN (0, 1)),
+                sms_permission_state TEXT NOT NULL DEFAULT 'notAsked',
+                last_inbox_scan_at INTEGER NULL,
+                theme_mode TEXT NOT NULL DEFAULT 'system',
+                balance_blur INTEGER NOT NULL DEFAULT 0
+                  CHECK (balance_blur IN (0, 1)),
+                app_lock_enabled INTEGER NOT NULL DEFAULT 0
+                  CHECK (app_lock_enabled IN (0, 1)),
+                notification_permission_asked INTEGER NOT NULL DEFAULT 0,
+                notification_sort_used INTEGER NOT NULL DEFAULT 0,
+                ${from >= 7 ? 'show_wally INTEGER NOT NULL DEFAULT 1,' : ''}
+                PRIMARY KEY (id)
+              )
+            ''');
+                raw.execute(
+                  "INSERT INTO app_state (id, onboarding_done, sms_permission_state, "
+                  "last_inbox_scan_at, theme_mode, balance_blur, app_lock_enabled) "
+                  "VALUES (1, 1, 'granted', 1700000099000, 'dark', 1, 1)",
+                );
+                raw.execute('UPDATE app_state SET notification_sort_used = 1');
+                if (from >= 7) {
+                  raw.execute('UPDATE app_state SET show_wally = 0');
+                }
+                raw.userVersion = from;
+              },
+            ),
+          );
+          addTearDown(upgraded.close);
+
+          final state = await upgraded.appStateDao.getState();
+          expect(state.onboardingDone, isTrue);
+          expect(state.smsPermissionState, SmsPermissionState.granted);
+          expect(state.lastInboxScanAt, 1700000099000);
+          expect(state.themeMode, 'dark');
+          expect(state.balanceBlur, isTrue);
+          expect(state.appLockEnabled, isTrue);
+          expect(state.notificationPermissionAsked, isFalse);
+          expect(state.notificationSortUsed, isTrue);
+          expect(state.showWally, from < 7);
+          expect(state.guidesSeen, isEmpty);
+          expect(
+            (await upgraded.customSelect('PRAGMA user_version').getSingle())
+                .read<int>('user_version'),
+            upgraded.schemaVersion,
+          );
+        },
+      );
+    }
   });
 }

@@ -49,7 +49,7 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -71,6 +71,7 @@ class WallyDatabase extends _$WallyDatabase {
               appState.notificationPermissionAsked,
               appState.notificationSortUsed,
               appState.showWally,
+              appState.guidesSeen,
             ],
           ),
         );
@@ -89,6 +90,9 @@ class WallyDatabase extends _$WallyDatabase {
       }
       if (from < 7) {
         await _addMissingAppStateColumns(m, [appState.showWally]);
+      }
+      if (from < 8) {
+        await _addMissingAppStateColumns(m, [appState.guidesSeen]);
       }
     },
   );
@@ -185,6 +189,7 @@ class WallyDatabase extends _$WallyDatabase {
           notificationPermissionAsked: Value(false),
           notificationSortUsed: Value(false),
           showWally: Value(true),
+          guidesSeen: Value(''),
         ),
         mode: InsertMode.insertOrIgnore,
       );

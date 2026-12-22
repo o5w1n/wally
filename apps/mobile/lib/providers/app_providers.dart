@@ -9,6 +9,7 @@ import '../ingest/inbox_scanner.dart';
 import '../ingest/ingestion_pipeline.dart';
 import '../ingest/method_channel_sms_bridge.dart';
 import '../ingest/sms_bridge.dart';
+import '../domain/wally_guide.dart';
 
 /// Immutable progress state for onboarding first-scan and catch-up scans.
 @immutable
@@ -210,6 +211,15 @@ final captureCoordinatorProvider = Provider<CaptureCoordinator>((ref) {
 /// Reactive stream of the single-row `app_state` configuration table.
 final appStateStreamProvider = StreamProvider<AppStateData>((ref) {
   return ref.watch(databaseProvider).appStateDao.watchState();
+});
+
+/// Whether a guide still needs showing. False until settings have loaded, so
+/// a dismissed guide never flashes.
+final showGuideProvider = Provider.family<bool, WallyGuide>((ref, guide) {
+  final seen = ref.watch(
+    appStateStreamProvider.select((s) => s.asData?.value.guidesSeen),
+  );
+  return seen != null && !parseGuidesSeen(seen).contains(guide);
 });
 
 /// Whether Wally appears in the app (MAS-5). Onboarding always shows him.

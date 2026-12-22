@@ -11,6 +11,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../activity/transaction_detail_sheet.dart';
 import '../settings/budget_editor_sheet.dart';
+import '../quick_log/quick_log_sheet.dart';
 import '../shared/enable_capture_sheet.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
@@ -18,6 +19,7 @@ import '../shared/wally_card.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'today_celebration.dart';
+import 'today_guides.dart';
 import 'today_hero.dart';
 import 'today_hero_card.dart';
 import 'today_sections.dart';
@@ -260,7 +262,20 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                         onDismiss: onDismissCelebration!,
                       ),
                     ),
-                  ],
+                  ] else
+                    TodayGuides(
+                      hasBudget: plan?.budgetPesewas != null,
+                      toSortCount: toSortCount,
+                      transactions: transactions,
+                      permissionState: permissionState,
+                      onSetBudget: () => showBudgetEditorSheet(context),
+                      onSort: () => context.go('/activity?tab=to_sort'),
+                      onQuickLog: () => showQuickLogSheet(context),
+                      onEnableCapture: () => showEnableCaptureSheet(
+                        context,
+                        permissionState: permissionState,
+                      ),
+                    ),
                   if (safeSnapshot != null || unrecognisedCount > 0) ...[
                     const SizedBox(height: 20),
                     TodaySummaryCard(
@@ -307,7 +322,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                         ? Padding(
                             padding: const EdgeInsets.all(20),
                             child: Text(
-                              'No activity yet',
+                              'No activity yet. Tap + to log what you spend',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: semantic.mutedText,
                               ),

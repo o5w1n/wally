@@ -3320,6 +3320,18 @@ class $AppStateTable extends AppState
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _guidesSeenMeta = const VerificationMeta(
+    'guidesSeen',
+  );
+  @override
+  late final GeneratedColumn<String> guidesSeen = GeneratedColumn<String>(
+    'guides_seen',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3332,6 +3344,7 @@ class $AppStateTable extends AppState
     notificationPermissionAsked,
     notificationSortUsed,
     showWally,
+    guidesSeen,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3414,6 +3427,12 @@ class $AppStateTable extends AppState
         showWally.isAcceptableOrUnknown(data['show_wally']!, _showWallyMeta),
       );
     }
+    if (data.containsKey('guides_seen')) {
+      context.handle(
+        _guidesSeenMeta,
+        guidesSeen.isAcceptableOrUnknown(data['guides_seen']!, _guidesSeenMeta),
+      );
+    }
     return context;
   }
 
@@ -3465,6 +3484,10 @@ class $AppStateTable extends AppState
         DriftSqlType.bool,
         data['${effectivePrefix}show_wally'],
       )!,
+      guidesSeen: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}guides_seen'],
+      )!,
     );
   }
 
@@ -3490,6 +3513,9 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
   final bool notificationPermissionAsked;
   final bool notificationSortUsed;
   final bool showWally;
+
+  /// Comma-separated `WallyGuide` names the user has dismissed.
+  final String guidesSeen;
   const AppStateData({
     required this.id,
     required this.onboardingDone,
@@ -3501,6 +3527,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     required this.notificationPermissionAsked,
     required this.notificationSortUsed,
     required this.showWally,
+    required this.guidesSeen,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3523,6 +3550,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     );
     map['notification_sort_used'] = Variable<bool>(notificationSortUsed);
     map['show_wally'] = Variable<bool>(showWally);
+    map['guides_seen'] = Variable<String>(guidesSeen);
     return map;
   }
 
@@ -3540,6 +3568,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       notificationPermissionAsked: Value(notificationPermissionAsked),
       notificationSortUsed: Value(notificationSortUsed),
       showWally: Value(showWally),
+      guidesSeen: Value(guidesSeen),
     );
   }
 
@@ -3565,6 +3594,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
         json['notificationSortUsed'],
       ),
       showWally: serializer.fromJson<bool>(json['showWally']),
+      guidesSeen: serializer.fromJson<String>(json['guidesSeen']),
     );
   }
   @override
@@ -3585,6 +3615,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       ),
       'notificationSortUsed': serializer.toJson<bool>(notificationSortUsed),
       'showWally': serializer.toJson<bool>(showWally),
+      'guidesSeen': serializer.toJson<String>(guidesSeen),
     };
   }
 
@@ -3599,6 +3630,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     bool? notificationPermissionAsked,
     bool? notificationSortUsed,
     bool? showWally,
+    String? guidesSeen,
   }) => AppStateData(
     id: id ?? this.id,
     onboardingDone: onboardingDone ?? this.onboardingDone,
@@ -3613,6 +3645,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
         notificationPermissionAsked ?? this.notificationPermissionAsked,
     notificationSortUsed: notificationSortUsed ?? this.notificationSortUsed,
     showWally: showWally ?? this.showWally,
+    guidesSeen: guidesSeen ?? this.guidesSeen,
   );
   AppStateData copyWithCompanion(AppStateCompanion data) {
     return AppStateData(
@@ -3640,6 +3673,9 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           ? data.notificationSortUsed.value
           : this.notificationSortUsed,
       showWally: data.showWally.present ? data.showWally.value : this.showWally,
+      guidesSeen: data.guidesSeen.present
+          ? data.guidesSeen.value
+          : this.guidesSeen,
     );
   }
 
@@ -3655,7 +3691,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           ..write('appLockEnabled: $appLockEnabled, ')
           ..write('notificationPermissionAsked: $notificationPermissionAsked, ')
           ..write('notificationSortUsed: $notificationSortUsed, ')
-          ..write('showWally: $showWally')
+          ..write('showWally: $showWally, ')
+          ..write('guidesSeen: $guidesSeen')
           ..write(')'))
         .toString();
   }
@@ -3672,6 +3709,7 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     notificationPermissionAsked,
     notificationSortUsed,
     showWally,
+    guidesSeen,
   );
   @override
   bool operator ==(Object other) =>
@@ -3687,7 +3725,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           other.notificationPermissionAsked ==
               this.notificationPermissionAsked &&
           other.notificationSortUsed == this.notificationSortUsed &&
-          other.showWally == this.showWally);
+          other.showWally == this.showWally &&
+          other.guidesSeen == this.guidesSeen);
 }
 
 class AppStateCompanion extends UpdateCompanion<AppStateData> {
@@ -3701,6 +3740,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
   final Value<bool> notificationPermissionAsked;
   final Value<bool> notificationSortUsed;
   final Value<bool> showWally;
+  final Value<String> guidesSeen;
   const AppStateCompanion({
     this.id = const Value.absent(),
     this.onboardingDone = const Value.absent(),
@@ -3712,6 +3752,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.notificationPermissionAsked = const Value.absent(),
     this.notificationSortUsed = const Value.absent(),
     this.showWally = const Value.absent(),
+    this.guidesSeen = const Value.absent(),
   });
   AppStateCompanion.insert({
     this.id = const Value.absent(),
@@ -3724,6 +3765,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.notificationPermissionAsked = const Value.absent(),
     this.notificationSortUsed = const Value.absent(),
     this.showWally = const Value.absent(),
+    this.guidesSeen = const Value.absent(),
   });
   static Insertable<AppStateData> custom({
     Expression<int>? id,
@@ -3736,6 +3778,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Expression<bool>? notificationPermissionAsked,
     Expression<bool>? notificationSortUsed,
     Expression<bool>? showWally,
+    Expression<String>? guidesSeen,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3751,6 +3794,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
       if (notificationSortUsed != null)
         'notification_sort_used': notificationSortUsed,
       if (showWally != null) 'show_wally': showWally,
+      if (guidesSeen != null) 'guides_seen': guidesSeen,
     });
   }
 
@@ -3765,6 +3809,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Value<bool>? notificationPermissionAsked,
     Value<bool>? notificationSortUsed,
     Value<bool>? showWally,
+    Value<String>? guidesSeen,
   }) {
     return AppStateCompanion(
       id: id ?? this.id,
@@ -3778,6 +3823,7 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
           notificationPermissionAsked ?? this.notificationPermissionAsked,
       notificationSortUsed: notificationSortUsed ?? this.notificationSortUsed,
       showWally: showWally ?? this.showWally,
+      guidesSeen: guidesSeen ?? this.guidesSeen,
     );
   }
 
@@ -3822,6 +3868,9 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     if (showWally.present) {
       map['show_wally'] = Variable<bool>(showWally.value);
     }
+    if (guidesSeen.present) {
+      map['guides_seen'] = Variable<String>(guidesSeen.value);
+    }
     return map;
   }
 
@@ -3837,7 +3886,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
           ..write('appLockEnabled: $appLockEnabled, ')
           ..write('notificationPermissionAsked: $notificationPermissionAsked, ')
           ..write('notificationSortUsed: $notificationSortUsed, ')
-          ..write('showWally: $showWally')
+          ..write('showWally: $showWally, ')
+          ..write('guidesSeen: $guidesSeen')
           ..write(')'))
         .toString();
   }
@@ -5462,6 +5512,7 @@ typedef $$AppStateTableCreateCompanionBuilder = AppStateCompanion Function({
   Value<bool> notificationPermissionAsked,
   Value<bool> notificationSortUsed,
   Value<bool> showWally,
+  Value<String> guidesSeen,
 });
 typedef $$AppStateTableUpdateCompanionBuilder = AppStateCompanion Function({
   Value<int> id,
@@ -5474,6 +5525,7 @@ typedef $$AppStateTableUpdateCompanionBuilder = AppStateCompanion Function({
   Value<bool> notificationPermissionAsked,
   Value<bool> notificationSortUsed,
   Value<bool> showWally,
+  Value<String> guidesSeen,
 });
 
 class $$AppStateTableFilterComposer
@@ -5533,6 +5585,11 @@ class $$AppStateTableFilterComposer
 
   ColumnFilters<bool> get showWally => $composableBuilder(
     column: $table.showWally,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get guidesSeen => $composableBuilder(
+    column: $table.guidesSeen,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5595,6 +5652,11 @@ class $$AppStateTableOrderingComposer
     column: $table.showWally,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get guidesSeen => $composableBuilder(
+    column: $table.guidesSeen,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppStateTableAnnotationComposer
@@ -5650,6 +5712,11 @@ class $$AppStateTableAnnotationComposer
 
   GeneratedColumn<bool> get showWally =>
       $composableBuilder(column: $table.showWally, builder: (column) => column);
+
+  GeneratedColumn<String> get guidesSeen => $composableBuilder(
+    column: $table.guidesSeen,
+    builder: (column) => column,
+  );
 }
 
 class $$AppStateTableTableManager
@@ -5694,6 +5761,7 @@ class $$AppStateTableTableManager
                 Value<bool> notificationPermissionAsked = const Value.absent(),
                 Value<bool> notificationSortUsed = const Value.absent(),
                 Value<bool> showWally = const Value.absent(),
+                Value<String> guidesSeen = const Value.absent(),
               }) => AppStateCompanion(
                 id: id,
                 onboardingDone: onboardingDone,
@@ -5705,6 +5773,7 @@ class $$AppStateTableTableManager
                 notificationPermissionAsked: notificationPermissionAsked,
                 notificationSortUsed: notificationSortUsed,
                 showWally: showWally,
+                guidesSeen: guidesSeen,
               ),
           createCompanionCallback:
               ({
@@ -5719,6 +5788,7 @@ class $$AppStateTableTableManager
                 Value<bool> notificationPermissionAsked = const Value.absent(),
                 Value<bool> notificationSortUsed = const Value.absent(),
                 Value<bool> showWally = const Value.absent(),
+                Value<String> guidesSeen = const Value.absent(),
               }) => AppStateCompanion.insert(
                 id: id,
                 onboardingDone: onboardingDone,
@@ -5730,6 +5800,7 @@ class $$AppStateTableTableManager
                 notificationPermissionAsked: notificationPermissionAsked,
                 notificationSortUsed: notificationSortUsed,
                 showWally: showWally,
+                guidesSeen: guidesSeen,
               ),
           withReferenceMapper: (p0) => p0
               .map(
