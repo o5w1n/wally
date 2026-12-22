@@ -66,6 +66,8 @@ abstract final class QuickLogParser {
 
   static const Map<String, String> _lexicon = {
     // food_market
+    'food': 'food_market',
+    'groceries': 'food_market',
     'waakye': 'food_market',
     'gob3': 'food_market',
     'jollof': 'food_market',
@@ -74,6 +76,7 @@ abstract final class QuickLogParser {
     'kenkey': 'food_market',
     'market': 'food_market',
     // transport_fuel
+    'transport': 'transport_fuel',
     'trotro': 'transport_fuel',
     'bolt': 'transport_fuel',
     'uber': 'transport_fuel',
@@ -81,6 +84,7 @@ abstract final class QuickLogParser {
     'taxi': 'transport_fuel',
     'fuel': 'transport_fuel',
     // utilities_bills
+    'electricity': 'utilities_bills',
     'ecg': 'utilities_bills',
     'gwcl': 'utilities_bills',
     'prepaid': 'utilities_bills',
@@ -89,7 +93,11 @@ abstract final class QuickLogParser {
     'bundle': 'airtime_data',
     'data': 'airtime_data',
     // health_pharmacy
+    'medicine': 'health_pharmacy',
+    'hospital': 'health_pharmacy',
     'pharmacy': 'health_pharmacy',
+    // family_gifts
+    'gift': 'family_gifts',
     // rent_housing
     'rent': 'rent_housing',
     // income

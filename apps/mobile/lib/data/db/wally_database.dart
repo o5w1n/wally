@@ -49,7 +49,7 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -63,13 +63,14 @@ class WallyDatabase extends _$WallyDatabase {
       }
       if (from < 3) {
         // Mascot dropped from V1: rebuilds app_state without mascot_enabled,
-        // defaulting v6 notification columns that did not exist yet.
+        // defaulting later columns that did not exist yet.
         await m.alterTable(
           TableMigration(
             appState,
             newColumns: [
               appState.notificationPermissionAsked,
               appState.notificationSortUsed,
+              appState.showWally,
             ],
           ),
         );
@@ -81,7 +82,13 @@ class WallyDatabase extends _$WallyDatabase {
         await _renameQueueCategoryToV5();
       }
       if (from < 6) {
-        await _addAppStateNotificationColumnsToV6(m);
+        await _addMissingAppStateColumns(m, [
+          appState.notificationPermissionAsked,
+          appState.notificationSortUsed,
+        ]);
+      }
+      if (from < 7) {
+        await _addMissingAppStateColumns(m, [appState.showWally]);
       }
     },
   );
@@ -120,9 +127,12 @@ class WallyDatabase extends _$WallyDatabase {
     );
   }
 
-  /// Adds v6 notification prompt/shortcut flags to `app_state` if absent
-  /// (older upgrades may already have rebuilt `app_state` via TableMigration).
-  Future<void> _addAppStateNotificationColumnsToV6(Migrator m) async {
+  /// Adds [columns] to `app_state` where absent (older upgrades may already
+  /// have rebuilt `app_state` with them via TableMigration).
+  Future<void> _addMissingAppStateColumns(
+    Migrator m,
+    List<GeneratedColumn<Object>> columns,
+  ) async {
     final table = await customSelect(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'app_state'",
     ).getSingleOrNull();
@@ -130,12 +140,10 @@ class WallyDatabase extends _$WallyDatabase {
 
     final cols = await customSelect('PRAGMA table_info(app_state)').get();
     final existingNames = cols.map((row) => row.read<String>('name')).toSet();
-
-    if (!existingNames.contains('notification_permission_asked')) {
-      await m.addColumn(appState, appState.notificationPermissionAsked);
-    }
-    if (!existingNames.contains('notification_sort_used')) {
-      await m.addColumn(appState, appState.notificationSortUsed);
+    for (final column in columns) {
+      if (!existingNames.contains(column.name)) {
+        await m.addColumn(appState, column);
+      }
     }
   }
 
@@ -176,6 +184,7 @@ class WallyDatabase extends _$WallyDatabase {
           appLockEnabled: Value(false),
           notificationPermissionAsked: Value(false),
           notificationSortUsed: Value(false),
+          showWally: Value(true),
         ),
         mode: InsertMode.insertOrIgnore,
       );

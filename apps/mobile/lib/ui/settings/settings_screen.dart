@@ -375,6 +375,16 @@ class SettingsScreen extends ConsumerWidget {
             trailing: value(_themeLabel(themeMode)),
             onTap: () => showThemePickerSheet(context, ref, themeMode),
           ),
+          _SettingsSwitchRow(
+            key: const ValueKey('settings_show_wally_switch'),
+            icon: Icons.sentiment_satisfied_outlined,
+            title: 'Show Wally',
+            value: appState?.showWally ?? true,
+            onChanged: (val) {
+              HapticFeedback.selectionClick();
+              ref.read(databaseProvider).appStateDao.setShowWally(val);
+            },
+          ),
         ],
       ),
       const _SectionHeader('Privacy & security'),

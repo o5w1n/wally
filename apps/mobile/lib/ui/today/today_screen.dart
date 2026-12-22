@@ -227,6 +227,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       latestOccurredAtMs: transactions.isEmpty
                           ? null
                           : transactions.first.transaction.occurredAt,
+                      showWally: ref.watch(showWallyProvider),
                       wallyBody: tone == TodayHeroTone.blush
                           ? brand.paper
                           : null,

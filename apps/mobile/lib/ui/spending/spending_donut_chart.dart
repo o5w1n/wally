@@ -246,8 +246,8 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
 
     final semanticsLabel = selected == null
         ? (widget.blurred
-              ? 'Categorised spending chart, amounts hidden'
-              : 'Categorised spending chart, total ${spokenCedis(widget.totalPesewas)}')
+              ? 'Spending by category chart, amounts hidden'
+              : 'Spending by category chart, total ${spokenCedis(widget.totalPesewas)}')
         : (widget.blurred
               ? '${selected.category.name} selected, amount hidden, ${selected.percent} percent'
               : '${selected.category.name} selected, ${spokenCedis(selected.amountPesewas)}, ${selected.percent} percent');
@@ -339,7 +339,7 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        'Categorised',
+                                        'By category',
                                         style: theme.textTheme.bodyMedium
                                             ?.copyWith(
                                               color: semantic.mutedText,

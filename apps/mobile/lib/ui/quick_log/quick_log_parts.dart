@@ -350,3 +350,41 @@ class QuickLogError extends StatelessWidget {
 /// Error copy when a cash expense is bigger than the cash on hand.
 String quickLogOverCashText(int cashPoolRemaining) =>
     'More than your cash on hand (${Money.formatGhs(cashPoolRemaining)})';
+
+/// Scrolls [children] and keeps [footer] pinned below them, so Save and the
+/// reason it is off stay visible above the keyboard.
+class QuickLogPinnedLayout extends StatelessWidget {
+  const QuickLogPinnedLayout({
+    super.key,
+    required this.children,
+    this.footer = const [],
+  });
+
+  final List<Widget> children;
+  final List<Widget> footer;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget column(List<Widget> children) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+
+    // Landscape with the keyboard up leaves no room to pin anything.
+    final pinnedNeeds = 130 * MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pinned = constraints.maxHeight >= pinnedNeeds;
+        return column([
+          Flexible(
+            child: SingleChildScrollView(
+              child: column([...children, if (!pinned) ...footer]),
+            ),
+          ),
+          if (pinned) ...footer,
+        ]);
+      },
+    );
+  }
+}

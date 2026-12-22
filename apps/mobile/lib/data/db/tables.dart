@@ -153,6 +153,7 @@ class AppState extends Table {
       boolean().withDefault(const Constant(false))();
   BoolColumn get notificationSortUsed =>
       boolean().withDefault(const Constant(false))();
+  BoolColumn get showWally => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {id};

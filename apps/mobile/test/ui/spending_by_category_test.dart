@@ -297,8 +297,20 @@ void main() {
         findsOneWidget,
       );
 
-      // Summary + ledger-accurate legend rows.
-      expect(find.text('GH₵100.00'), findsOneWidget);
+      // Money out and what is left add up to the GH₵200 budget: 100.00 by
+      // category plus 50.00 withdrawn as cash.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('spending_summary_card')),
+          matching: find.text('GH₵150.00'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('money out'), findsOneWidget);
+      expect(find.text('GH₵50 left of GH₵200'), findsOneWidget);
+
+      // Donut total + ledger-accurate legend rows.
+      expect(find.text('GH₵100'), findsOneWidget);
       expect(find.text('GH₵75.35'), findsOneWidget);
       expect(find.text('GH₵24.65'), findsOneWidget);
       expect(find.text('75%'), findsOneWidget);
@@ -332,7 +344,7 @@ void main() {
         find.byKey(const ValueKey('spending_cat_accent_food_market')),
         findsNothing,
       );
-      expect(find.text('Categorised'), findsOneWidget);
+      expect(find.text('By category'), findsOneWidget);
 
       // Selecting on 1st tap and drilling down on 2nd tap opens filtered Activity.
       await tester.ensureVisible(foodRow);

@@ -4,7 +4,7 @@ import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// Floating bottom dock: Today · Activity · Settings, with the quick-log
-/// `+` ([WallyQuickLogButton]) floating above it on the right (CON-5).
+/// `+` ([WallyQuickLogButton]) level with it on the right (CON-5).
 ///
 /// An inset rounded pill that content scrolls under. Pair it with
 /// `Scaffold(extendBody: true)` and pad scroll views with [scrollPadding].
@@ -14,6 +14,7 @@ class WallyDock extends StatelessWidget {
     required this.currentIndex,
     required this.onSelect,
     required this.toSortCount,
+    required this.onQuickLog,
   });
 
   /// Index of the selected branch: 0 Today, 1 Activity, 2 Settings.
@@ -21,70 +22,88 @@ class WallyDock extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final int toSortCount;
 
+  /// Null hides `+` but keeps its space, so the tabs never shift under a
+  /// thumb when moving between screens.
+  final VoidCallback? onQuickLog;
+
   static const double _sideMargin = 16;
   static const double _bottomMargin = 12;
+  static const double _quickLogGap = 10;
 
   /// Bottom padding for a scroll view inside the shell, so its last row
-  /// clears the dock and the `+` above it. `extendBody` adds the dock's
-  /// height to the inset; the rest is the floating button.
+  /// clears the dock. `extendBody` adds the dock's height to the inset.
   static EdgeInsets scrollPadding(BuildContext context) =>
-      EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 88);
+      EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16);
 
   @override
   Widget build(BuildContext context) {
     final brand = WallyTheme.brandOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onQuickLog = this.onQuickLog;
 
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: _bottomMargin),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: _sideMargin),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: brand.raisedSurface,
-            borderRadius: BorderRadius.circular(36),
-            border: Border.all(color: brand.ink.withValues(alpha: 0.08)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.10),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: brand.raisedSurface,
+                  borderRadius: BorderRadius.circular(36),
+                  border: Border.all(color: brand.ink.withValues(alpha: 0.08)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.40 : 0.10,
+                      ),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Row(
+                    children: [
+                      _DockItem(
+                        key: const ValueKey('nav_today'),
+                        label: 'Today',
+                        icon: Icons.home_outlined,
+                        selectedIcon: Icons.home,
+                        selected: currentIndex == 0,
+                        onTap: () => onSelect(0),
+                      ),
+                      _DockItem(
+                        key: const ValueKey('nav_activity'),
+                        label: 'Activity',
+                        icon: Icons.receipt_long_outlined,
+                        selectedIcon: Icons.receipt_long,
+                        selected: currentIndex == 1,
+                        badgeCount: toSortCount,
+                        onTap: () => onSelect(1),
+                      ),
+                      _DockItem(
+                        key: const ValueKey('nav_settings'),
+                        label: 'Settings',
+                        icon: Icons.settings_outlined,
+                        selectedIcon: Icons.settings,
+                        selected: currentIndex == 2,
+                        onTap: () => onSelect(2),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: Row(
-              children: [
-                _DockItem(
-                  key: const ValueKey('nav_today'),
-                  label: 'Today',
-                  icon: Icons.home_outlined,
-                  selectedIcon: Icons.home,
-                  selected: currentIndex == 0,
-                  onTap: () => onSelect(0),
-                ),
-                _DockItem(
-                  key: const ValueKey('nav_activity'),
-                  label: 'Activity',
-                  icon: Icons.receipt_long_outlined,
-                  selectedIcon: Icons.receipt_long,
-                  selected: currentIndex == 1,
-                  badgeCount: toSortCount,
-                  onTap: () => onSelect(1),
-                ),
-                _DockItem(
-                  key: const ValueKey('nav_settings'),
-                  label: 'Settings',
-                  icon: Icons.settings_outlined,
-                  selectedIcon: Icons.settings,
-                  selected: currentIndex == 2,
-                  onTap: () => onSelect(2),
-                ),
-              ],
             ),
-          ),
+            const SizedBox(width: _quickLogGap),
+            if (onQuickLog != null)
+              WallyQuickLogButton(onPressed: onQuickLog)
+            else
+              const SizedBox(width: WallyQuickLogButton.size),
+          ],
         ),
       ),
     );
@@ -161,16 +180,18 @@ class _DockItem extends StatelessWidget {
                 const SizedBox(height: 2),
                 // Dock labels stop growing at 1.3x, as tab bars do, so all
                 // three stay whole at 200% text; TalkBack reads them in full.
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textScaler: MediaQuery.textScalerOf(context)
-                      .clamp(maxScaleFactor: 1.3),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: color,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.3),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: color,
+                    ),
                   ),
                 ),
               ],
@@ -182,9 +203,11 @@ class _DockItem extends StatelessWidget {
   }
 }
 
-/// The quick-log `+`, floating above the dock's right end.
+/// The quick-log `+`, beside the dock.
 class WallyQuickLogButton extends StatelessWidget {
   const WallyQuickLogButton({super.key, required this.onPressed});
+
+  static const double size = 56;
 
   final VoidCallback onPressed;
 
@@ -209,7 +232,7 @@ class WallyQuickLogButton extends StatelessWidget {
               customBorder: const CircleBorder(),
               onTap: onPressed,
               child: SizedBox.square(
-                dimension: 56,
+                dimension: size,
                 child: Icon(Icons.add, size: 28, color: brand.onPrimaryFill),
               ),
             ),

@@ -42,6 +42,12 @@ class AppStateDao extends DatabaseAccessor<WallyDatabase>
     );
   }
 
+  Future<void> setShowWally(bool show) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(showWally: Value(show)),
+    );
+  }
+
   Future<void> setThemeMode(String mode) {
     return (update(appState)..where((s) => s.id.equals(1))).write(
       AppStateCompanion(themeMode: Value(mode)),

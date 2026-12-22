@@ -41,13 +41,16 @@ void main() {
     String? counterpartyId,
     String categoryId = DefaultCategoryIds.notSortedYet,
     bool userEdited = false,
+    String? reference,
+    TransactionType type = TransactionType.transferOut,
   }) async {
     await db.transactionDao.insertTransaction(
       TransactionsCompanion.insert(
         id: id,
         provider: 'MTN_MOMO',
         dedupKey: 'MTN_MOMO|$id',
-        type: const Value(TransactionType.transferOut),
+        type: Value(type),
+        reference: Value(reference),
         direction: Direction.outflow,
         amountPesewas: 4500,
         counterpartyName: Value(counterpartyName),
@@ -234,6 +237,74 @@ void main() {
         await db.transactionDao.computeLifetimeCashPoolRemaining(),
         1000,
       );
+    });
+  });
+
+  group('suggestedCategoryIds', () {
+    Future<List<String>> suggest(String id) async => sortService
+        .suggestedCategoryIds((await db.transactionDao.findById(id))!);
+
+    test('never guesses from airtime and bills Wally filed itself', () async {
+      for (var i = 0; i < 5; i++) {
+        await insertTransferOut(
+          id: 'air-$i',
+          counterpartyName: 'MTN AIRTIME',
+          categoryId: DefaultCategoryIds.airtimeData,
+          type: TransactionType.airtimeData,
+        );
+      }
+      await insertTransferOut(id: 'new', counterpartyName: 'ESI OWUSU');
+
+      expect(await suggest('new'), [
+        DefaultCategoryIds.foodMarket,
+        DefaultCategoryIds.familyGifts,
+        DefaultCategoryIds.transportFuel,
+      ]);
+    });
+
+    test('puts the person first, then the reference, then your habits', () async {
+      await insertTransferOut(
+        id: 'esi',
+        counterpartyName: 'ESI OWUSU',
+        categoryId: DefaultCategoryIds.shopping,
+        userEdited: true,
+      );
+      for (var i = 0; i < 2; i++) {
+        await insertTransferOut(
+          id: 'habit-$i',
+          counterpartyName: 'PERSON $i',
+          categoryId: DefaultCategoryIds.diningOut,
+          userEdited: true,
+        );
+      }
+      await insertTransferOut(
+        id: 'new',
+        counterpartyName: 'ESI OWUSU',
+        reference: 'December rent',
+      );
+
+      expect(await suggest('new'), [
+        DefaultCategoryIds.shopping,
+        DefaultCategoryIds.rentHousing,
+        DefaultCategoryIds.diningOut,
+      ]);
+    });
+
+    test('skips deleted categories and income words', () async {
+      await db.categoryDao.softDeleteCategory(
+        DefaultCategoryIds.familyGifts,
+        1790000000000,
+      );
+      await insertTransferOut(
+        id: 'new',
+        counterpartyName: 'ESI OWUSU',
+        reference: 'salary',
+      );
+
+      expect(await suggest('new'), [
+        DefaultCategoryIds.foodMarket,
+        DefaultCategoryIds.transportFuel,
+      ]);
     });
   });
 }

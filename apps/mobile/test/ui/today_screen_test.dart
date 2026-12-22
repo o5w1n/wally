@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_mobile/app.dart';
+import 'package:wally_mobile/ui/shell/wally_dock.dart';
+import 'package:wally_mobile/ui/shared/wally_mascot.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
 import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
@@ -816,4 +818,66 @@ void main() {
       );
     },
   );
+
+  testWidgets('Hiding Wally in Settings removes him everywhere (MAS-5)', (
+    tester,
+  ) async {
+    await db.budgetPlanDao.updatePlan(budgetPesewas: 5000);
+    await db.transactionDao.insertTransaction(
+      TransactionsCompanion.insert(
+        id: 'over',
+        provider: 'MTN_MOMO',
+        dedupKey: 'MTN_MOMO|over',
+        direction: Direction.outflow,
+        amountPesewas: 9000,
+        occurredAt: fixedNow.millisecondsSinceEpoch - 1000,
+        categoryId: DefaultCategoryIds.foodMarket,
+        source: TxnSource.smsLive,
+        createdAt: 0,
+        updatedAt: 0,
+      ),
+    );
+    await pumpApp(tester);
+    Finder tab(String name) =>
+        find.descendant(of: find.byType(WallyDock), matching: find.text(name));
+    double heroTextWidth() =>
+        tester.getSize(find.textContaining('Over by')).width;
+
+    expect(find.byKey(const ValueKey('today_wally')), findsOneWidget);
+    final besideWally = heroTextWidth();
+
+    await tester.tap(tab('Settings'));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('settings_show_wally_switch'));
+    await tester.scrollUntilVisible(
+      toggle,
+      200,
+      scrollable: find.byType(Scrollable).hitTestable().first,
+    );
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect((await db.appStateDao.getState()).showWally, isFalse);
+
+    await tester.tap(tab('Today'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WallyMascot), findsNothing);
+    // The hero takes back the 84dp slot and its 8dp gap.
+    expect(heroTextWidth(), besideWally + 92);
+
+    await tester.tap(tab('Activity'));
+    await tester.pumpAndSettle();
+    for (final name in ['To sort', 'Unrecognised']) {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(TabBar),
+          matching: find.textContaining(name),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(WallyMascot), findsNothing);
+    }
+    expect(find.text('No unrecognised MoMo messages'), findsOneWidget);
+  });
 }

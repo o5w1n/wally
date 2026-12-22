@@ -515,6 +515,7 @@ void main() {
           expect(state.appLockEnabled, from >= 2);
           expect(state.notificationPermissionAsked, isFalse);
           expect(state.notificationSortUsed, isFalse);
+          expect(state.showWally, isTrue);
 
           final columns = await upgraded
               .customSelect('PRAGMA table_info(app_state)')
@@ -677,7 +678,7 @@ void main() {
       );
     });
 
-    test('v5 -> v6 adds notification flags defaulting to false and preserves existing app_state', () async {
+    test('v5 -> current adds notification flags (off) and Wally (shown), and preserves existing app_state', () async {
       final upgraded = WallyDatabase(
         NativeDatabase.memory(
           setup: (raw) {
@@ -716,10 +717,11 @@ void main() {
       expect(state.appLockEnabled, isTrue);
       expect(state.notificationPermissionAsked, isFalse);
       expect(state.notificationSortUsed, isFalse);
+      expect(state.showWally, isTrue);
       expect(
         (await upgraded.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        6,
+        upgraded.schemaVersion,
       );
     });
   });

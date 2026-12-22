@@ -35,6 +35,7 @@ class TodayHeroCard extends StatelessWidget {
     required this.toSortCount,
     required this.latestOccurredAtMs,
     required this.wallyBody,
+    this.showWally = true,
     this.animateInitialAmount = false,
     this.onInitialAmountAnimated,
     required this.onSetBudget,
@@ -49,20 +50,23 @@ class TodayHeroCard extends StatelessWidget {
   final int toSortCount;
   final int? latestOccurredAtMs;
   final Color? wallyBody;
+  final bool showWally;
   final bool animateInitialAmount;
   final VoidCallback? onInitialAmountAnimated;
   final VoidCallback onSetBudget;
   final VoidCallback onTapToSort;
 
-  Widget _wally(SafeToSpendSnapshot snapshot) => TodayWally(
-    blur: blur,
-    isOverBudget: snapshot.isOverBudget,
-    overByPesewas: snapshot.overByPesewas,
-    toSortCount: toSortCount,
-    latestOccurredAtMs: latestOccurredAtMs,
-    nowUtc: nowUtc,
-    bodyColor: wallyBody,
-  );
+  Widget? _wally(SafeToSpendSnapshot snapshot) => !showWally
+      ? null
+      : TodayWally(
+          blur: blur,
+          isOverBudget: snapshot.isOverBudget,
+          overByPesewas: snapshot.overByPesewas,
+          toSortCount: toSortCount,
+          latestOccurredAtMs: latestOccurredAtMs,
+          nowUtc: nowUtc,
+          bodyColor: wallyBody,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +187,7 @@ class TodayHeroCard extends StatelessWidget {
             child: MergeSemantics(
               child: Padding(
                 padding: EdgeInsets.only(
-                  right: _HeroWithWally.sideInset(context),
+                  right: showWally ? _HeroWithWally.sideInset(context) : 0,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,7 +368,8 @@ class _HeroWithWally extends StatelessWidget {
   static const double _slot = 84;
   static const double _gap = 8;
 
-  final Widget wally;
+  /// Null when the user has hidden Wally; [child] then takes the full width.
+  final Widget? wally;
   final Widget child;
 
   /// Keeps only the top rows clear (the footer runs full width underneath).
@@ -379,6 +384,8 @@ class _HeroWithWally extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wally = this.wally;
+    if (wally == null) return child;
     if (_isStacked(context)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

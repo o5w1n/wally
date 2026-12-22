@@ -212,6 +212,13 @@ final appStateStreamProvider = StreamProvider<AppStateData>((ref) {
   return ref.watch(databaseProvider).appStateDao.watchState();
 });
 
+/// Whether Wally appears in the app (MAS-5). Onboarding always shows him.
+final showWallyProvider = Provider<bool>(
+  (ref) => ref.watch(
+    appStateStreamProvider.select((s) => s.asData?.value.showWally ?? true),
+  ),
+);
+
 /// Reactive stream of active ledger transactions joined with categories.
 final transactionsStreamProvider =
     StreamProvider<List<TransactionWithCategory>>((ref) {
