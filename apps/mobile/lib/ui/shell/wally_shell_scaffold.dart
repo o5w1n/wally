@@ -9,8 +9,8 @@ import '../activity/sort_sheet.dart';
 import '../quick_log/quick_log_sheet.dart';
 import 'wally_dock.dart';
 
-/// Root shell: the floating dock (Today · Activity · `+` · Settings) over
-/// the three branches.
+/// Root shell: the floating dock (Today · Activity · Settings) with `+`
+/// beside it, over the three branches.
 class WallyShellScaffold extends ConsumerStatefulWidget {
   const WallyShellScaffold({super.key, required this.navigationShell});
 
@@ -70,8 +70,7 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
     final toSortCount = ref.watch(toSortCountProvider).asData?.value ?? 0;
 
     final index = widget.navigationShell.currentIndex;
-    // Quick-log floats over Today and Activity; on Settings it would sit on
-    // the controls and logging from there is out of place.
+    // Logging from Settings is out of place, so `+` stays off that screen.
     final showQuickLog = index != _settingsBranch;
 
     return PopScope(
@@ -82,13 +81,11 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
       child: Scaffold(
         extendBody: true,
         body: widget.navigationShell,
-        floatingActionButton: showQuickLog
-            ? WallyQuickLogButton(onPressed: () => showQuickLogSheet(context))
-            : null,
         bottomNavigationBar: WallyDock(
           currentIndex: index,
           onSelect: _onTapDestination,
           toSortCount: toSortCount,
+          onQuickLog: showQuickLog ? () => showQuickLogSheet(context) : null,
         ),
       ),
     );

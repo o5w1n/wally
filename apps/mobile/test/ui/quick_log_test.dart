@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -427,20 +428,12 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Dock holds Today, Activity, Settings; + floats above (CON-5)', (
+  testWidgets('Dock holds Today, Activity, Settings with + beside it (CON-5)', (
     tester,
   ) async {
     await pumpApp(tester);
 
     expect(find.byKey(const ValueKey('nav_quick_log_pill')), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byType(WallyDock),
-        matching: find.byKey(const ValueKey('nav_quick_log')),
-      ),
-      findsNothing,
-    );
-
     final xs = [
       'nav_today',
       'nav_activity',
@@ -454,8 +447,13 @@ void main() {
     final plusRect = tester.getRect(
       find.byKey(const ValueKey('nav_quick_log')),
     );
-    expect(plusRect.bottom, lessThanOrEqualTo(dock.top + 1));
-    expect(plusRect.center.dx, greaterThan(dock.center.dx));
+    // Level with the tabs and past them, so it never covers a row's amount.
+    final settingsRect = tester.getRect(
+      find.byKey(const ValueKey('nav_settings')),
+    );
+    expect(plusRect.top, greaterThanOrEqualTo(dock.top));
+    expect(plusRect.center.dy, closeTo(settingsRect.center.dy, 1));
+    expect(plusRect.left, greaterThan(settingsRect.right));
 
     final add = tester.widget<Material>(
       find.byKey(const ValueKey('nav_quick_log')),
@@ -472,10 +470,44 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav_settings')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('nav_quick_log')), findsNothing);
+    // Tabs hold still, or a second tap here would land on Activity.
+    expect(
+      tester.getRect(find.byKey(const ValueKey('nav_settings'))),
+      settingsRect,
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
+
+  for (final width in [320.0, 360.0]) {
+    testWidgets('Dock labels stay whole at ${width.toInt()}dp and 2x text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester);
+
+      for (final label in ['Today', 'Activity', 'Settings']) {
+        final text = find.descendant(
+          of: find.byType(WallyDock),
+          matching: find.text(label),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(text);
+        expect(paragraph.didExceedMaxLines, isFalse);
+        // getRect includes the fit-to-width scale; never under 14sp drawn.
+        final scale = tester.getRect(text).width / paragraph.size.width;
+        expect(14 * 1.3 * scale, greaterThanOrEqualTo(14), reason: label);
+      }
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets(
     'Quick-log uses frameless parse strip and category picker without nested Card',
