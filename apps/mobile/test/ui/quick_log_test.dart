@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -361,6 +362,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(save.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Back from Activity and Settings goes to Today, then leaves', (
+    tester,
+  ) async {
+    final exits = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.pop') exits.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await pumpApp(tester);
+
+    for (final tab in ['Activity', 'Settings']) {
+      await tester.tap(
+        find.descendant(of: find.byType(WallyDock), matching: find.text(tab)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<WallyDock>(find.byType(WallyDock)).currentIndex,
+        isNot(0),
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.widget<WallyDock>(find.byType(WallyDock)).currentIndex, 0);
+      expect(exits, isEmpty);
+    }
+
+    // A sheet over Activity closes first; the tab stays.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(WallyDock),
+        matching: find.text('Activity'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.widget<WallyDock>(find.byType(WallyDock)).currentIndex, 1);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(exits, ['SystemNavigator.pop']);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

@@ -21,6 +21,7 @@ class WallyShellScaffold extends ConsumerStatefulWidget {
 }
 
 class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
+  static const int _todayBranch = 0;
   static const int _settingsBranch = 2;
 
   bool _openingSortSheet = false;
@@ -73,16 +74,22 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
     // the controls and logging from there is out of place.
     final showQuickLog = index != _settingsBranch;
 
-    return Scaffold(
-      extendBody: true,
-      body: widget.navigationShell,
-      floatingActionButton: showQuickLog
-          ? WallyQuickLogButton(onPressed: () => showQuickLogSheet(context))
-          : null,
-      bottomNavigationBar: WallyDock(
-        currentIndex: index,
-        onSelect: _onTapDestination,
-        toSortCount: toSortCount,
+    return PopScope(
+      canPop: index == _todayBranch,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onTapDestination(_todayBranch);
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: widget.navigationShell,
+        floatingActionButton: showQuickLog
+            ? WallyQuickLogButton(onPressed: () => showQuickLogSheet(context))
+            : null,
+        bottomNavigationBar: WallyDock(
+          currentIndex: index,
+          onSelect: _onTapDestination,
+          toSortCount: toSortCount,
+        ),
       ),
     );
   }
