@@ -189,11 +189,6 @@ void main() {
         findsOneWidget,
       );
 
-      expect(
-        find.byKey(const ValueKey('settings_mascot_switch')),
-        findsNothing,
-      );
-
       // Categories: create a custom category.
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('settings_categories_tile')),
@@ -294,6 +289,10 @@ void main() {
         find.byKey(const ValueKey('settings_rescan_tile')),
         -200,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings_rescan_tile')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_rescan_tile')));
       await tester.pumpAndSettle();
       expect(bridge.openInboxCalls, greaterThan(callsBefore));

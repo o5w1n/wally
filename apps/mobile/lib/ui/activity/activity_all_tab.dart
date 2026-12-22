@@ -13,6 +13,7 @@ import '../shared/cycle_switcher.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_card.dart';
+import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
 import 'activity_widgets.dart';
@@ -312,12 +313,16 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
             padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
             child: Column(
               children: [
-                const WallyMascot(
-                  key: ValueKey('activity_empty_wally'),
-                  mood: WallyMood.content,
-                  size: 84,
+                const WallyIfShown(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: WallyMascot(
+                      key: ValueKey('activity_empty_wally'),
+                      mood: WallyMood.content,
+                      size: 84,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 12),
                 if (cycleRows.isNotEmpty) ...[
                   Text(
                     'No transactions match your filter',

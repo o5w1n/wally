@@ -13,6 +13,7 @@ import '../shared/cycle_switcher.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_card.dart';
 import '../shared/wally_page_header.dart';
+import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
@@ -219,8 +220,12 @@ class _SpendingByCategoryScreenState
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
                 child: Column(
                   children: [
-                    const WallyMascot(mood: WallyMood.content, size: 84),
-                    const SizedBox(height: 12),
+                    const WallyIfShown(
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: WallyMascot(mood: WallyMood.content, size: 84),
+                      ),
+                    ),
                     Text(
                       'No spending by category in this cycle yet',
                       textAlign: TextAlign.center,

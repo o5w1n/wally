@@ -5,6 +5,7 @@ import 'package:wally_parser/wally_parser.dart';
 import '../../data/db/wally_database.dart';
 import '../../domain/accra_cycle.dart';
 import '../../domain/ledger_totals.dart';
+import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
 
@@ -219,13 +220,25 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
         child: stacked
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [mascot, const SizedBox(height: 12), copyAndAction],
+                children: [
+                  WallyIfShown(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: mascot,
+                    ),
+                  ),
+                  copyAndAction,
+                ],
               )
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  mascot,
-                  const SizedBox(width: 14),
+                  WallyIfShown(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 14),
+                      child: mascot,
+                    ),
+                  ),
                   Expanded(child: copyAndAction),
                 ],
               ),

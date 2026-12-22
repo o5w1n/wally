@@ -9,6 +9,7 @@ import '../../providers/daily_loop_providers.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_card.dart';
+import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
 import 'activity_widgets.dart';
@@ -193,13 +194,17 @@ class _ToSortEmptyStateState extends State<_ToSortEmptyState> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        WallyMascot(
-          key: const ValueKey('to_sort_empty_wally'),
-          mood: _mood,
-          size: 84,
-          semanticLabel: 'Wally celebrates: all sorted',
+        WallyIfShown(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: WallyMascot(
+              key: const ValueKey('to_sort_empty_wally'),
+              mood: _mood,
+              size: 84,
+              semanticLabel: 'Wally celebrates: all sorted',
+            ),
+          ),
         ),
-        const SizedBox(height: 12),
         Text(
           'Nothing to sort. Wally will ask when a new send arrives',
           textAlign: TextAlign.center,
@@ -300,12 +305,16 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
             padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
             child: Column(
               children: [
-                const WallyMascot(
-                  key: ValueKey('unrecognised_empty_wally'),
-                  mood: WallyMood.content,
-                  size: 84,
+                const WallyIfShown(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: WallyMascot(
+                      key: ValueKey('unrecognised_empty_wally'),
+                      mood: WallyMood.content,
+                      size: 84,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 12),
                 Text(
                   'No unrecognised MoMo messages',
                   textAlign: TextAlign.center,

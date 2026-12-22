@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../providers/app_providers.dart';
+import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
@@ -140,10 +141,14 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(
-                      child: WallyMascot(mood: WallyMood.hiding, size: 112),
+                    const WallyIfShown(
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: 20),
+                        child: Center(
+                          child: WallyMascot(mood: WallyMood.hiding, size: 112),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 20),
                     Semantics(
                       header: true,
                       child: Text(

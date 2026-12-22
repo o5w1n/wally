@@ -689,6 +689,7 @@ void main() {
             appLockEnabled: false,
             notificationPermissionAsked: false,
             notificationSortUsed: false,
+            showWally: true,
           ),
         );
         await tester.pumpAndSettle();
