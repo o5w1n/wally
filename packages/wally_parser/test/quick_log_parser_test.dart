@@ -314,4 +314,18 @@ void main() {
       });
     });
   });
+
+  test('reads everyday words people type as a MoMo reference', () {
+    for (final (text, slug) in [
+      ('Food', 'food_market'),
+      ('groceries for home', 'food_market'),
+      ('transport', 'transport_fuel'),
+      ('electricity', 'utilities_bills'),
+      ('hospital bill', 'health_pharmacy'),
+      ('birthday gift', 'family_gifts'),
+      ('-', null),
+    ]) {
+      expect(QuickLogParser.parse(text).categorySlug, slug, reason: text);
+    }
+  });
 }

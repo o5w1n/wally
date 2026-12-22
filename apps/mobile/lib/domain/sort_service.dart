@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
+import 'package:wally_parser/wally_parser.dart';
 
 import '../data/db/default_categories.dart';
 import '../data/db/tables.dart';
@@ -101,29 +102,53 @@ class SortService {
     return matches.length;
   }
 
-  /// Returns up to 3 suggested category IDs: counterparty last-used + top spend categories.
+  /// Good first guesses for a send when nothing better is known.
+  static const List<String> _starterCategoryIds = [
+    DefaultCategoryIds.foodMarket,
+    DefaultCategoryIds.familyGifts,
+    DefaultCategoryIds.transportFuel,
+  ];
+
+  /// Returns up to 3 suggested category IDs (spec §7.5), strongest evidence
+  /// first: this counterparty's last category, a word in the MoMo reference,
+  /// the categories the user sorts sends into, then common ones.
   Future<List<String>> suggestedCategoryIds(Transaction txn) async {
-    final result = <String>[];
+    final active = {
+      for (final c in await db.categoryDao.listActiveCategories()) c.id: c,
+    };
     final lastUsed = await db.transactionDao.lastUsedCategoryForCounterparty(
       counterpartyId: txn.counterpartyId,
       counterpartyName: txn.counterpartyName,
       excludeCategoryId: DefaultCategoryIds.notSortedYet,
     );
-    if (lastUsed != null) {
-      result.add(lastUsed);
-    }
+    // The guesses below are all about spending.
+    final isOutflow = txn.direction == Direction.outflow;
+    final referenceSlug = QuickLogParser.parse(
+      txn.reference ?? '',
+    ).categorySlug;
 
-    final topIds = await db.transactionDao.topSpendCategoryIds(
-      limit: 3,
-      excludeCategoryId: DefaultCategoryIds.notSortedYet,
-    );
-    for (final id in topIds) {
-      if (!result.contains(id)) {
-        result.add(id);
-      }
-      if (result.length >= 3) break;
-    }
-    return result;
+    final guesses = <String?>[
+      lastUsed,
+      if (isOutflow) ...[
+        active.values
+            .where(
+              (c) => c.slug == referenceSlug && c.kind == CategoryKind.spend,
+            )
+            .firstOrNull
+            ?.id,
+        ...await db.transactionDao.topUserSortedCategoryIds(
+          limit: 3,
+          excludeCategoryId: DefaultCategoryIds.notSortedYet,
+        ),
+        ..._starterCategoryIds,
+      ],
+    ];
+    return guesses
+        .whereType<String>()
+        .where(active.containsKey)
+        .toSet()
+        .take(3)
+        .toList();
   }
 
   /// Sorts or recategorises [txnId] into [categoryId], optionally saving a counterparty rule

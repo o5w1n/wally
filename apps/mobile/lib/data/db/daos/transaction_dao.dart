@@ -230,8 +230,10 @@ class TransactionDao extends DatabaseAccessor<WallyDatabase>
     return null;
   }
 
-  Future<List<String>> topSpendCategoryIds({
-    int limit = 2,
+  /// Spend categories the user picks most often for sends. Rows Wally filed
+  /// by itself (airtime, bills) say nothing about a person, so they don't count.
+  Future<List<String>> topUserSortedCategoryIds({
+    required int limit,
     required String excludeCategoryId,
   }) async {
     final countExp = transactions.id.count();
@@ -243,7 +245,8 @@ class TransactionDao extends DatabaseAccessor<WallyDatabase>
       ..where(
         transactions.deletedAt.isNull() &
             categories.deletedAt.isNull() &
-            transactions.direction.equalsValue(Direction.outflow) &
+            transactions.type.equalsValue(TransactionType.transferOut) &
+            transactions.userEdited.equals(true) &
             categories.kind.equalsValue(CategoryKind.spend) &
             transactions.categoryId.isNotValue(excludeCategoryId),
       )

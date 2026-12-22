@@ -196,7 +196,8 @@ void main() {
       expect(bridge.notifications.single.amountFormatted, 'GH₵45.00');
       expect(bridge.notifications.single.counterpartyName, 'Kwame Boateng');
       expect(bridge.notifications.single.hideAmounts, isFalse);
-      expect(bridge.notifications.single.suggestions, isEmpty);
+      // A first send still gets buttons, from the starter categories.
+      expect(bridge.notifications.single.suggestions, hasLength(3));
     },
   );
 
