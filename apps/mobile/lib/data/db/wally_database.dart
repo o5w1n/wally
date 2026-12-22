@@ -49,7 +49,7 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -72,6 +72,7 @@ class WallyDatabase extends _$WallyDatabase {
               appState.notificationSortUsed,
               appState.showWally,
               appState.guidesSeen,
+              appState.hideTopAmount,
             ],
           ),
         );
@@ -94,6 +95,11 @@ class WallyDatabase extends _$WallyDatabase {
       if (from < 8) {
         await _addMissingAppStateColumns(m, [appState.guidesSeen]);
       }
+      if (from < 9) {
+        await _addMissingAppStateColumns(m, [appState.hideTopAmount]);
+        await _splitHideAmountsToV9();
+        await _tagQueueCategoryToV9();
+      }
     },
   );
 
@@ -110,7 +116,7 @@ class WallyDatabase extends _$WallyDatabase {
   /// Updates the 6 default categories whose palette changed in v4, leaving any
   /// category whose `color_hex` was already changed by the user untouched.
   Future<void> _migrateDefaultCategoryColorsToV4() async {
-    if (!await _hasCategoriesTable()) return;
+    if (!await _hasTable('categories')) return;
 
     for (final (id, oldHex, newHex) in _v4DefaultColorRewrites) {
       await customStatement(
@@ -124,10 +130,28 @@ class WallyDatabase extends _$WallyDatabase {
   /// Renames the built-in queue category to the term the rest of the app
   /// uses (CON-2). A name the user already changed is left alone.
   Future<void> _renameQueueCategoryToV5() async {
-    if (!await _hasCategoriesTable()) return;
+    if (!await _hasTable('categories')) return;
     await customStatement(
       'UPDATE categories SET name = ? WHERE id = ? AND name = ?',
       ['To sort', DefaultCategoryIds.notSortedYet, 'Not Sorted Yet'],
+    );
+  }
+
+  /// The eye and the Settings switch shared one flag. Whoever had amounts
+  /// hidden keeps the top one hidden too.
+  Future<void> _splitHideAmountsToV9() async {
+    if (!await _hasTable('app_state')) return;
+    await customStatement(
+      'UPDATE app_state SET hide_top_amount = balance_blur',
+    );
+  }
+
+  /// To sort gets a tag instead of the question mark.
+  Future<void> _tagQueueCategoryToV9() async {
+    if (!await _hasTable('categories')) return;
+    await customStatement(
+      'UPDATE categories SET icon = ? WHERE id = ? AND icon = ?',
+      ['sell', DefaultCategoryIds.notSortedYet, 'help_outline'],
     );
   }
 
@@ -137,10 +161,7 @@ class WallyDatabase extends _$WallyDatabase {
     Migrator m,
     List<GeneratedColumn<Object>> columns,
   ) async {
-    final table = await customSelect(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'app_state'",
-    ).getSingleOrNull();
-    if (table == null) return;
+    if (!await _hasTable('app_state')) return;
 
     final cols = await customSelect('PRAGMA table_info(app_state)').get();
     final existingNames = cols.map((row) => row.read<String>('name')).toSet();
@@ -151,9 +172,10 @@ class WallyDatabase extends _$WallyDatabase {
     }
   }
 
-  Future<bool> _hasCategoriesTable() async {
+  Future<bool> _hasTable(String name) async {
     final table = await customSelect(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'categories'",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable<String>(name)],
     ).getSingleOrNull();
     return table != null;
   }
@@ -190,6 +212,7 @@ class WallyDatabase extends _$WallyDatabase {
           notificationSortUsed: Value(false),
           showWally: Value(true),
           guidesSeen: Value(''),
+          hideTopAmount: Value(false),
         ),
         mode: InsertMode.insertOrIgnore,
       );

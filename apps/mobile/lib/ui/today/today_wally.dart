@@ -21,7 +21,7 @@ WallyMood todayWallyMood({
   required int? latestOccurredAtMs,
   required DateTime nowUtc,
 }) {
-  if (blur) return WallyMood.hiding;
+  if (blur) return WallyMood.peeking;
   if (justCleared) return WallyMood.celebrating;
   if (isOverBudget) return WallyMood.concerned;
   if (toSortCount > 0) return WallyMood.curious;

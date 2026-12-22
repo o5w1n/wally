@@ -688,8 +688,8 @@ void main() {
       expect(find.text('November finished under budget'), findsOneWidget);
       expect(find.text('You stayed GH₵185 under budget.'), findsOneWidget);
 
-      // Balance blur masks the saved amount on the celebration card too.
-      await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
+      // Hiding every amount masks the saved one on the celebration card too.
+      await db.appStateDao.setBalanceBlur(true);
       await tester.pumpAndSettle();
       expect(find.text('You stayed under budget.'), findsOneWidget);
 

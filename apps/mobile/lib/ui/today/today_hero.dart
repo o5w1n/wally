@@ -88,7 +88,7 @@ SystemUiOverlayStyle todayHeroStatusBarStyle(Brightness brightness) =>
         .copyWith(statusBarColor: Colors.transparent);
 
 /// Edge-to-edge colour field under the status bar holding the screen title,
-/// the hide-amounts toggle and the hero content.
+/// the eye for its own amount and the hero content.
 ///
 /// Re-themes its subtree so the hero's existing text, dividers and buttons
 /// pick up the tone's ink without each widget knowing about the fill.
@@ -188,7 +188,7 @@ class TodayHeroFrame extends StatelessWidget {
                   ),
                   IconButton(
                     key: const ValueKey('today_balance_blur_button'),
-                    tooltip: blur ? 'Show amounts' : 'Hide amounts',
+                    tooltip: blur ? 'Show this amount' : 'Hide this amount',
                     constraints: const BoxConstraints(
                       minWidth: 48,
                       minHeight: 48,

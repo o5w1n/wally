@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/wally_theme.dart';
 
-/// A V2 content card: a raised paper surface on the deeper page, radius 24,
-/// no border. Rows inside are separated with [WallyCardDivider].
+/// A content card: a raised surface on the page, radius 24, outlined in light
+/// mode. Rows inside are separated with [WallyCardDivider].
 class WallyCard extends StatelessWidget {
   const WallyCard({
     super.key,
@@ -20,7 +20,10 @@ class WallyCard extends StatelessWidget {
       padding: margin,
       child: Material(
         color: WallyTheme.brandOf(context).raisedSurface,
-        borderRadius: BorderRadius.circular(24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: WallyTheme.cardOutline(context),
+        ),
         clipBehavior: Clip.antiAlias,
         child: child,
       ),

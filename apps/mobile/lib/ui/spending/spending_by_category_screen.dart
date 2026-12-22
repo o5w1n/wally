@@ -150,7 +150,7 @@ class _SpendingByCategoryScreenState
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Material(
         color: brand.raisedSurface,
-        shape: const StadiumBorder(),
+        shape: StadiumBorder(side: WallyTheme.cardOutline(context)),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),

@@ -229,7 +229,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
           child: Material(
             key: const ValueKey('activity_cycle_card'),
             color: brand.raisedSurface,
-            shape: const StadiumBorder(),
+            shape: StadiumBorder(side: WallyTheme.cardOutline(context)),
             clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),

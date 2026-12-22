@@ -439,7 +439,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                     labelText: 'Spent or received',
                     hintText: '35 waakye cash',
                     filled: true,
-                    fillColor: brand.page,
+                    fillColor: brand.inset,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none,

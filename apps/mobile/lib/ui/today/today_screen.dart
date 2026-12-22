@@ -95,6 +95,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
 
     final appState = ref.watch(appStateStreamProvider).asData?.value;
     final blur = appState?.balanceBlur ?? false;
+    final hideTop = appState?.hideTopAmount ?? false;
     final permissionState = appState?.smsPermissionState;
     final plan = ref.watch(budgetPlanStreamProvider).asData?.value;
     final prevCycleRows =
@@ -165,7 +166,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     final tone = todayHeroTone(safeSnapshot);
     void toggleBlur() {
       HapticFeedback.selectionClick();
-      ref.read(databaseProvider).appStateDao.setBalanceBlur(!blur);
+      ref.read(databaseProvider).appStateDao.setHideTopAmount(!hideTop);
     }
 
     // Fallback once the hero scrolls away; the hero's style wins while under the status bar.
@@ -197,7 +198,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 children: [
                   TodayHeroFrame(
                     tone: tone,
-                    blur: blur,
+                    blur: hideTop,
                     annotateStatusBar: false,
                     onToggleBlur: toggleBlur,
                     child: const TodayHeroPlaceholder(),
@@ -213,14 +214,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                   TodayHeroFrame(
                     key: _heroKey,
                     tone: tone,
-                    blur: blur,
+                    blur: hideTop,
                     annotateStatusBar: false,
                     onToggleBlur: toggleBlur,
                     child: TodayHeroCard(
                       safeAsync: safeAsync,
                       tone: tone,
                       latestBalance: latestBalance,
-                      blur: blur,
+                      blur: hideTop,
                       nowUtc: nowUtc,
                       toSortCount: toSortCount,
                       latestOccurredAtMs: transactions.isEmpty

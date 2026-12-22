@@ -532,7 +532,7 @@ class _SortTile extends StatelessWidget {
       button: true,
       hint: suggested ? 'Suggested' : null,
       child: Material(
-        color: suggested ? brand.page : Colors.transparent,
+        color: suggested ? brand.inset : Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

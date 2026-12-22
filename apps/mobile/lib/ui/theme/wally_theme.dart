@@ -30,9 +30,12 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
   /// Surfaces that float above the page: the dock, and cards from V2 on.
   final Color raisedSurface;
 
-  /// The page under V2 cards: a step deeper than [raisedSurface], so content
-  /// cards read as objects without borders.
+  /// The page under cards: plain white in light mode, where cards are told
+  /// apart by [WallyTheme.cardOutline], and near-black in dark mode.
   final Color page;
+
+  /// A quiet fill inside a card or sheet: a text field, a chosen row.
+  final Color inset;
 
   /// The orange 10%: the quick-log +, accent icons, and everything that needs a
   /// look (fees, To sort, running low) through [WallySemanticColors.warning].
@@ -59,6 +62,7 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     required this.subtleBorder,
     required this.raisedSurface,
     required this.page,
+    required this.inset,
     required this.accent,
     required this.onAccent,
   });
@@ -68,8 +72,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     butter: Color(0xFFFFD67C),
     blush: Color(0xFFFFE5E5),
     charcoal: Color(0xFF04211C),
-    paper: Color(0xFFF2FFFD),
-    surface: Color(0xFFF2FFFD),
+    paper: Color(0xFFFFFFFF),
+    surface: Color(0xFFFFFFFF),
     ink: Color(0xFF06362D),
     mutedInk: Color(0xFF27574E),
     onButterMuted: Color(0xFF3F3A2C),
@@ -82,7 +86,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     subtleTrack: Color(0xFFD1E3E0),
     subtleBorder: Color(0xFF5D8C84),
     raisedSurface: Color(0xFFFFFFFF),
-    page: Color(0xFFF2FFFD),
+    page: Color(0xFFFFFFFF),
+    inset: Color(0xFFF2F5F4),
     accent: Color(0xFF8C430F),
     onAccent: Color(0xFFFFFFFF),
   );
@@ -107,6 +112,7 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     subtleBorder: Color(0xFF808080),
     raisedSurface: Color(0xFF191919),
     page: Color(0xFF0A0A0A),
+    inset: Color(0xFF0A0A0A),
     accent: Color(0xFFE39A66),
     onAccent: Color(0xFF211004),
   );
@@ -132,6 +138,7 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     Color? subtleBorder,
     Color? raisedSurface,
     Color? page,
+    Color? inset,
     Color? accent,
     Color? onAccent,
   }) {
@@ -155,6 +162,7 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
       subtleBorder: subtleBorder ?? this.subtleBorder,
       raisedSurface: raisedSurface ?? this.raisedSurface,
       page: page ?? this.page,
+      inset: inset ?? this.inset,
       accent: accent ?? this.accent,
       onAccent: onAccent ?? this.onAccent,
     );
@@ -186,6 +194,7 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
       subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
       raisedSurface: Color.lerp(raisedSurface, other.raisedSurface, t)!,
       page: Color.lerp(page, other.page, t)!,
+      inset: Color.lerp(inset, other.inset, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       onAccent: Color.lerp(onAccent, other.onAccent, t)!,
     );
@@ -449,14 +458,19 @@ abstract final class WallyTheme {
   static ThemeData dark() =>
       _build(Brightness.dark, WallyBrandPalette.dark, WallySemanticColors.dark);
 
+  /// The hairline that lifts a white card off the white page. Dark cards are
+  /// already lighter than theirs.
+  static BorderSide cardOutline(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? BorderSide.none
+      : BorderSide(color: brandOf(context).ink.withValues(alpha: 0.12));
+
   static ThemeData _build(
     Brightness brightness,
     WallyBrandPalette brand,
     WallySemanticColors semantic,
   ) {
-    // The seed tints Material's own dialog and menu surfaces green.
     final isDark = brightness == Brightness.dark;
-    final darkRaised = isDark ? brand.raisedSurface : null;
     final scheme =
         ColorScheme.fromSeed(
           seedColor: brand.deepGreen,
@@ -471,9 +485,10 @@ abstract final class WallyTheme {
           onSurface: brand.ink,
           onSurfaceVariant: brand.mutedInk,
           outlineVariant: brand.subtleTrack,
-          surfaceContainerLow: darkRaised,
-          surfaceContainer: darkRaised,
-          surfaceContainerHigh: darkRaised,
+          // The seed would tint Material's dialogs and menus green.
+          surfaceContainerLow: brand.raisedSurface,
+          surfaceContainer: brand.raisedSurface,
+          surfaceContainerHigh: brand.raisedSurface,
           surfaceContainerHighest: isDark ? brand.subtleTrack : null,
         );
     return ThemeData(
@@ -668,6 +683,9 @@ abstract final class WallyMotion {
 
   /// Money counting up and charts drawing in.
   static const Duration count = Duration(milliseconds: 550);
+
+  /// One slow, fading sway of the onboarding cards.
+  static const Duration drift = Duration(seconds: 12);
 
   static const Duration rowStagger = Duration(milliseconds: 35);
   static const Duration barStagger = Duration(milliseconds: 20);
@@ -864,7 +882,7 @@ IconData categoryIconData(String iconName) {
     'swap_horiz' => Icons.swap_horiz,
     'receipt_long' => Icons.receipt_long_outlined,
     'arrow_downward' => Icons.arrow_downward,
-    'help_outline' => Icons.help_outline,
+    'sell' => Icons.sell_outlined,
     'local_cafe' => Icons.local_cafe_outlined,
     'school' => Icons.school_outlined,
     'pets' => Icons.pets_outlined,

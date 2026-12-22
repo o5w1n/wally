@@ -686,6 +686,7 @@ void main() {
             smsPermissionState: SmsPermissionState.notAsked,
             themeMode: 'system',
             balanceBlur: false,
+            hideTopAmount: false,
             appLockEnabled: false,
             notificationPermissionAsked: false,
             notificationSortUsed: false,

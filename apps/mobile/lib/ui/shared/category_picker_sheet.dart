@@ -83,7 +83,7 @@ class CategoryChoiceRow extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? brand.page : Colors.transparent,
+        color: selected ? brand.inset : Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

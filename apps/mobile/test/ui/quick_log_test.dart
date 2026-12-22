@@ -469,8 +469,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('nav_settings')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('nav_quick_log')), findsNothing);
-    // Tabs hold still, or a second tap here would land on Activity.
+    // The row keeps its shape: + stays, and the tabs hold still.
+    expect(find.byKey(const ValueKey('nav_quick_log')), findsOneWidget);
     expect(
       tester.getRect(find.byKey(const ValueKey('nav_settings'))),
       settingsRect,

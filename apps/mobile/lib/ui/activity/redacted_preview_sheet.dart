@@ -135,7 +135,7 @@ class _RedactedPreviewSheetBodyState
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: brand.page,
+        color: brand.inset,
         borderRadius: BorderRadius.circular(16),
       ),
       child: child,

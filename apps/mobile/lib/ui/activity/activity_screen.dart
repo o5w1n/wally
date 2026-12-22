@@ -488,6 +488,10 @@ class _ActivitySearchRow extends StatelessWidget {
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: brand.raisedSurface,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: WallyTheme.cardOutline(context),
+              ),
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               border: OutlineInputBorder(

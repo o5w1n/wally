@@ -37,9 +37,17 @@ class AppStateDao extends DatabaseAccessor<WallyDatabase>
     );
   }
 
+  /// Hides or shows every amount, the one at the top of Today included.
   Future<void> setBalanceBlur(bool blur) {
     return (update(appState)..where((s) => s.id.equals(1))).write(
-      AppStateCompanion(balanceBlur: Value(blur)),
+      AppStateCompanion(balanceBlur: Value(blur), hideTopAmount: Value(blur)),
+    );
+  }
+
+  /// Hides or shows only the amount at the top of Today.
+  Future<void> setHideTopAmount(bool hide) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(hideTopAmount: Value(hide)),
     );
   }
 
@@ -69,7 +77,6 @@ class AppStateDao extends DatabaseAccessor<WallyDatabase>
       AppStateCompanion(themeMode: Value(mode)),
     );
   }
-
 
   Future<void> setAppLockEnabled(bool enabled) {
     return (update(appState)..where((s) => s.id.equals(1))).write(

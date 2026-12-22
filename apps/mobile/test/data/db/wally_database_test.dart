@@ -577,6 +577,17 @@ void main() {
       expect(await queueName(upgraded), 'To sort');
     });
 
+    test('v9 swaps the queue question mark for a tag', () async {
+      final upgraded = openV4WithQueueNamed('Later');
+      addTearDown(upgraded.close);
+
+      final cats = await upgraded.categoryDao.watchActiveCategories().first;
+      expect(
+        cats.singleWhere((c) => c.id == DefaultCategoryIds.notSortedYet).icon,
+        'sell',
+      );
+    });
+
     test('v4 -> v5 keeps a queue name the user changed', () async {
       final upgraded = openV4WithQueueNamed('Later');
       addTearDown(upgraded.close);
@@ -776,6 +787,7 @@ void main() {
           expect(state.notificationSortUsed, isTrue);
           expect(state.showWally, from < 7);
           expect(state.guidesSeen, isEmpty);
+          expect(state.hideTopAmount, isTrue);
           expect(
             (await upgraded.customSelect('PRAGMA user_version').getSingle())
                 .read<int>('user_version'),

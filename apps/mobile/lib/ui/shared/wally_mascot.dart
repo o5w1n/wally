@@ -4,7 +4,15 @@ import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
 /// SM-4 moods, in priority order (first match wins at the call site).
-enum WallyMood { hiding, celebrating, concerned, curious, sleepy, content }
+enum WallyMood {
+  hiding,
+  peeking,
+  celebrating,
+  concerned,
+  curious,
+  sleepy,
+  content,
+}
 
 /// Wally on his own: the blob character without the card stack.
 ///
@@ -40,7 +48,8 @@ class WallyMascot extends StatefulWidget {
   final VoidCallback? onTap;
 
   static String defaultLabel(WallyMood mood) => switch (mood) {
-    WallyMood.hiding => 'Wally covers his eyes: amounts hidden',
+    WallyMood.hiding => 'Wally covers his eyes',
+    WallyMood.peeking => 'Wally peeks at you: amount hidden',
     WallyMood.celebrating => 'Wally celebrates',
     WallyMood.concerned => 'Wally looks attentive: over budget',
     WallyMood.curious => 'Wally looks curious: transactions to sort',
@@ -64,6 +73,7 @@ class _WallyMascotState extends State<WallyMascot>
 
   static Duration _durationFor(WallyMood mood) => switch (mood) {
     WallyMood.hiding => const Duration(milliseconds: 260),
+    WallyMood.peeking => const Duration(milliseconds: 1100),
     WallyMood.celebrating => const Duration(milliseconds: 1100),
     WallyMood.concerned => const Duration(milliseconds: 220),
     WallyMood.curious => const Duration(milliseconds: 240),
@@ -115,6 +125,7 @@ class _WallyMascotState extends State<WallyMascot>
 
   WallyPose _currentPose() {
     final to = WallyPose.of(_target);
+    if (_target == WallyMood.peeking) return _peekPose(_moodCtrl.value);
     final t = _moodCtrl.value;
     final eased = _target == WallyMood.hiding
         ? Curves.easeOutBack.transform(t)
@@ -123,9 +134,30 @@ class _WallyMascotState extends State<WallyMascot>
     if (_target == WallyMood.celebrating && t < 1) {
       pose = pose.withHop(_celebrateHop(t), wink: _celebrateWink(t));
     }
+    return _withTapHop(pose);
+  }
+
+  WallyPose _withTapHop(WallyPose pose) {
     final h = _hopCtrl.value;
-    if (h > 0 && h < 1) pose = pose.withHop(math.sin(math.pi * h) * 0.06);
-    return pose;
+    if (h <= 0 || h >= 1) return pose;
+    return pose.withHop(math.sin(math.pi * h) * 0.06);
+  }
+
+  /// Both paws go up, then one slips down and a narrowed eye looks out.
+  WallyPose _peekPose(double t) {
+    final covered = WallyPose.of(WallyMood.hiding);
+    final pose = t < 0.55
+        ? WallyPose.lerp(
+            _from,
+            covered,
+            Curves.easeOutBack.transform((t / 0.25).clamp(0.0, 1.0)),
+          )
+        : WallyPose.lerp(
+            covered,
+            WallyPose.of(WallyMood.peeking),
+            Curves.easeOutCubic.transform((t - 0.55) / 0.45),
+          );
+    return _withTapHop(pose);
   }
 
   // Two hops, the second smaller, inside the 1.1 s celebrate window.
@@ -152,6 +184,7 @@ class _WallyMascotState extends State<WallyMascot>
   @override
   Widget build(BuildContext context) {
     final eyes = widget.eyeColor ?? _charcoal;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       image: true,
       label: widget.semanticLabel ?? WallyMascot.defaultLabel(widget.mood),
@@ -167,7 +200,8 @@ class _WallyMascotState extends State<WallyMascot>
                 painter: _WallyPainter(
                   pose: _currentPose(),
                   eyeColor: eyes,
-                  pawColor: _paw,
+                  bodyColor: isDark ? _cream : _blush,
+                  pawColor: isDark ? _creamPaw : _paw,
                 ),
               ),
             ),
@@ -181,6 +215,10 @@ class _WallyMascotState extends State<WallyMascot>
 const _blush = Color(0xFFFFE5E5);
 const _charcoal = Color(0xFF242424);
 const _paw = Color(0xFFF2B8B8);
+
+// Dark mode's fills are bright, and pink fights the turquoise one.
+const _cream = Color(0xFFFFF4E0);
+const _creamPaw = Color(0xFFEBC48F);
 
 /// Every value is a fraction of the body box (width or height), so the pose
 /// reads the same at any size.
@@ -198,6 +236,7 @@ class WallyPose {
     this.wink = 0,
     this.brows = 0,
     this.paws = 0,
+    this.peek = 0,
   });
 
   /// Body offset, fraction of body height. Negative is up.
@@ -223,12 +262,21 @@ class WallyPose {
   /// Paws raised over the eyes, 0..1.
   final double paws;
 
+  /// Right paw lowered from a narrowed eye, 0..1. Needs [paws].
+  final double peek;
+
   static WallyPose of(WallyMood mood) => switch (mood) {
     WallyMood.hiding => const WallyPose(
       dy: 0.03,
       paws: 1,
       squashY: 0.97,
       squashX: 1.02,
+    ),
+    WallyMood.peeking => const WallyPose(
+      dy: 0.01,
+      tilt: 3 * math.pi / 180,
+      paws: 1,
+      peek: 1,
     ),
     WallyMood.celebrating => const WallyPose(
       dy: -0.03,
@@ -271,6 +319,7 @@ class WallyPose {
       wink: l(a.wink, b.wink).clamp(0, 1),
       brows: l(a.brows, b.brows).clamp(0, 1),
       paws: l(a.paws, b.paws),
+      peek: l(a.peek, b.peek).clamp(0, 1),
     );
   }
 
@@ -288,6 +337,7 @@ class WallyPose {
     wink: wink ?? this.wink,
     brows: brows,
     paws: paws,
+    peek: peek,
   );
 }
 
@@ -295,11 +345,13 @@ class _WallyPainter extends CustomPainter {
   _WallyPainter({
     required this.pose,
     required this.eyeColor,
+    required this.bodyColor,
     required this.pawColor,
   });
 
   final WallyPose pose;
   final Color eyeColor;
+  final Color bodyColor;
   final Color pawColor;
 
   // Body box inside the square: 80 % wide, Onee's 699:643 aspect, resting on
@@ -379,7 +431,7 @@ class _WallyPainter extends CustomPainter {
     canvas.translate(-size.width / 2, -size.height * _baseline);
     canvas.translate(left, top);
 
-    canvas.drawPath(_bodyPath(w, h), Paint()..color = _blush);
+    canvas.drawPath(_bodyPath(w, h), Paint()..color = bodyColor);
 
     final eyePaint = Paint()..color = eyeColor;
     final ew = _eyeW * w;
@@ -389,10 +441,18 @@ class _WallyPainter extends CustomPainter {
     final exR = (_eyeRightX + pose.eyeDx) * w;
 
     _drawEye(canvas, Offset(exL, ey), ew, eh, eyePaint, 0);
-    _drawEye(canvas, Offset(exR, ey), ew, eh, eyePaint, pose.wink);
+    // Squinting: shorter and a touch wider, so it still reads as an eye.
+    _drawEye(
+      canvas,
+      Offset(exR, ey),
+      ew * (1 + 0.35 * pose.peek),
+      eh * (1 - 0.5 * pose.peek),
+      eyePaint,
+      pose.wink,
+    );
 
     if (pose.lid > 0) {
-      final lidPaint = Paint()..color = _blush;
+      final lidPaint = Paint()..color = bodyColor;
       for (final x in [exL, exR]) {
         canvas.drawRect(
           Rect.fromLTRB(
@@ -492,11 +552,20 @@ class _WallyPainter extends CustomPainter {
     final pawW = w * 0.27;
     final pawH = h * 0.36;
     final paint = Paint()..color = pawColor.withValues(alpha: t.clamp(0, 1));
-    for (final x in [exL - w * 0.01, exR + w * 0.01]) {
+    // The lowered paw rests, smaller, on the cheek under the eye it uncovered.
+    for (final (x, lowered) in [
+      (exL - w * 0.01, 0.0),
+      (exR + w * 0.03, pose.peek),
+    ]) {
+      final size = 1 - 0.3 * lowered;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, y), width: pawW, height: pawH),
-          Radius.circular(pawW / 2),
+          Rect.fromCenter(
+            center: Offset(x, y + h * 0.215 * lowered),
+            width: pawW * size,
+            height: pawH * size,
+          ),
+          Radius.circular(pawW * size / 2),
         ),
         paint,
       );

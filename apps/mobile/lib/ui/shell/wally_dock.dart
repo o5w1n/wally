@@ -22,9 +22,8 @@ class WallyDock extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final int toSortCount;
 
-  /// Null hides `+` but keeps its space, so the tabs never shift under a
-  /// thumb when moving between screens.
-  final VoidCallback? onQuickLog;
+  /// On every tab, so the row never changes shape between screens.
+  final VoidCallback onQuickLog;
 
   static const double _sideMargin = 16;
   static const double _bottomMargin = 12;
@@ -39,7 +38,6 @@ class WallyDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = WallyTheme.brandOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onQuickLog = this.onQuickLog;
 
     return SafeArea(
       top: false,
@@ -99,10 +97,7 @@ class WallyDock extends StatelessWidget {
               ),
             ),
             const SizedBox(width: _quickLogGap),
-            if (onQuickLog != null)
-              WallyQuickLogButton(onPressed: onQuickLog)
-            else
-              const SizedBox(width: WallyQuickLogButton.size),
+            WallyQuickLogButton(onPressed: onQuickLog),
           ],
         ),
       ),

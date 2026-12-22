@@ -243,41 +243,44 @@ class _TopSheet extends StatelessWidget {
                   controller: pages,
                   itemCount: welcomeSlides.length,
                   onPageChanged: onPageChanged,
-                  itemBuilder: (context, i) => AnimatedBuilder(
-                    animation: pages,
-                    builder: (context, _) {
-                      final offset = position() - i;
-                      if (i == 0) {
-                        return ExcludeSemantics(
-                          // Cards run past the slide; fade that edge
-                          // instead of slicing them.
-                          child: ShaderMask(
-                            blendMode: BlendMode.dstIn,
-                            shaderCallback: (bounds) => const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black,
-                                Colors.black,
-                                Colors.transparent,
-                              ],
-                              stops: [0, 0.06, 0.96, 1],
-                            ).createShader(bounds),
-                            child: _MomentWall(
-                              intro: intro,
-                              shift: reduceMotion ? 0 : -offset * 48,
+                  itemBuilder: (context, i) => WelcomeDriftScope(
+                    active: i == index,
+                    child: AnimatedBuilder(
+                      animation: pages,
+                      builder: (context, _) {
+                        final offset = position() - i;
+                        if (i == 0) {
+                          return ExcludeSemantics(
+                            // Cards run past the slide; fade that edge
+                            // instead of slicing them.
+                            child: ShaderMask(
+                              blendMode: BlendMode.dstIn,
+                              shaderCallback: (bounds) => const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black,
+                                  Colors.black,
+                                  Colors.transparent,
+                                ],
+                                stops: [0, 0.06, 0.96, 1],
+                              ).createShader(bounds),
+                              child: _MomentWall(
+                                intro: intro,
+                                shift: reduceMotion ? 0 : -offset * 48,
+                              ),
                             ),
-                          ),
+                          );
+                        }
+                        return WelcomeSlideArt(
+                          index: i,
+                          arrival: reduceMotion
+                              ? 1
+                              : (1 - offset.abs()).clamp(0.0, 1.0),
                         );
-                      }
-                      return WelcomeSlideArt(
-                        index: i,
-                        arrival: reduceMotion
-                            ? 1
-                            : (1 - offset.abs()).clamp(0.0, 1.0),
-                      );
-                    },
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -603,16 +606,19 @@ class _MomentWall extends StatelessWidget {
                     child: child,
                   ),
                 ),
-                child: Transform.rotate(
-                  angle: m.at.tilt * math.pi / 180,
-                  child: card < _cardLayoutSize
-                      ? FittedBox(
-                          child: SizedBox.square(
-                            dimension: _cardLayoutSize,
-                            child: _MomentCard(moment: m),
-                          ),
-                        )
-                      : _MomentCard(moment: m),
+                child: WelcomeDrift(
+                  order: i,
+                  child: Transform.rotate(
+                    angle: m.at.tilt * math.pi / 180,
+                    child: card < _cardLayoutSize
+                        ? FittedBox(
+                            child: SizedBox.square(
+                              dimension: _cardLayoutSize,
+                              child: _MomentCard(moment: m),
+                            ),
+                          )
+                        : _MomentCard(moment: m),
+                  ),
                 ),
               ),
             ),

@@ -399,7 +399,7 @@ class SettingsScreen extends ConsumerWidget {
           _SettingsSwitchRow(
             key: const ValueKey('settings_balance_blur_switch'),
             icon: Icons.visibility_off_outlined,
-            title: 'Hide amounts',
+            title: 'Hide all amounts',
             value: appState?.balanceBlur ?? false,
             onChanged: (val) {
               HapticFeedback.selectionClick();

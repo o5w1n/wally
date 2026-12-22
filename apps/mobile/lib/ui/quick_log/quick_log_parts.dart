@@ -66,7 +66,7 @@ class QuickLogRowGroup extends StatelessWidget {
       rows.add(child);
     }
     return Material(
-      color: brand.page,
+      color: brand.inset,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: Column(mainAxisSize: MainAxisSize.min, children: rows),
