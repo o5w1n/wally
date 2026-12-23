@@ -7,6 +7,21 @@ import '../../core/accra_time.dart';
 import '../../domain/category_spending.dart';
 import '../theme/wally_theme.dart';
 
+const double _minBarHeight = 4;
+const double _emptyDayRadius = 2;
+
+/// Bars are in true proportion, so two days compare at a glance. Only a day
+/// too small to see is lifted, to [_minBarHeight]. A day with no spending has
+/// no bar.
+double dailyBarHeight({
+  required int amountPesewas,
+  required int maxPesewas,
+  required double chartHeight,
+}) {
+  if (amountPesewas <= 0 || maxPesewas <= 0) return 0;
+  return math.max(_minBarHeight, chartHeight * amountPesewas / maxPesewas);
+}
+
 /// 14-day rounded-pill daily spending columns (`motion-spec.md` §4, `CHR-2`).
 class SpendingDailyBars extends StatefulWidget {
   const SpendingDailyBars({
@@ -26,8 +41,8 @@ class SpendingDailyBars extends StatefulWidget {
 
 class _SpendingDailyBarsState extends State<SpendingDailyBars>
     with SingleTickerProviderStateMixin {
-  static const int _barDurationMs = 260;
-  static const int _staggerMs = 20;
+  static final int _barDurationMs = WallyMotion.standard.inMilliseconds;
+  static final int _staggerMs = WallyMotion.barStagger.inMilliseconds;
 
   late final AnimationController _controller;
   bool _started = false;
@@ -37,7 +52,7 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: _barDurationMs + 13 * _staggerMs),
+      duration: WallyMotion.standard + WallyMotion.barStagger * 13,
     );
   }
 
@@ -116,13 +131,11 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
         : 'Daily spending over ${points.length} days, '
               '${summaryPrefix.toLowerCase()} ${spokenCedis(summaryPesewas)}';
 
-    final trackColor = isDark
-        ? const Color(0xFF383838)
-        : const Color(0xFFEFE9DA);
+    final todayIndex = points.indexWhere((p) => p.isToday);
     final normalFill = isDark
-        ? const Color(0xFF5C6964)
-        : const Color(0xFFC8C0AF);
-    final highlightFill = isDark ? brand.butter : brand.deepGreen;
+        ? const Color(0xFF5D8C84)
+        : const Color(0xFF91B8B1);
+    final highlightFill = brand.primaryFill;
 
     final headerLabel = Text(
       'Daily spending',
@@ -156,7 +169,7 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
               headerValue,
             ],
           ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Semantics(
           label: spokenSummary,
           child: ExcludeSemantics(
@@ -172,7 +185,8 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
                       maxPesewas: maxPesewas,
                       highlightedIndex: highlightedIndex,
                       progress: _controller.value,
-                      trackColor: trackColor,
+                      todayIndex: todayIndex,
+                      emptyDayColor: semantic.mutedText.withValues(alpha: 0.5),
                       normalFill: normalFill,
                       highlightFill: highlightFill,
                       barDurationMs: _barDurationMs,
@@ -184,7 +198,7 @@ class _SpendingDailyBarsState extends State<SpendingDailyBars>
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: 8,
@@ -224,7 +238,8 @@ class _DailyBarsPainter extends CustomPainter {
     required this.maxPesewas,
     required this.highlightedIndex,
     required this.progress,
-    required this.trackColor,
+    required this.todayIndex,
+    required this.emptyDayColor,
     required this.normalFill,
     required this.highlightFill,
     required this.barDurationMs,
@@ -235,7 +250,11 @@ class _DailyBarsPainter extends CustomPainter {
   final int maxPesewas;
   final int highlightedIndex;
   final double progress;
-  final Color trackColor;
+
+  /// -1 in a past cycle. Days after today haven't happened, so they stay
+  /// blank rather than looking like days with no spending.
+  final int todayIndex;
+  final Color emptyDayColor;
   final Color normalFill;
   final Color highlightFill;
   final int barDurationMs;
@@ -246,9 +265,6 @@ class _DailyBarsPainter extends CustomPainter {
     final count = points.length;
     if (count == 0 || size.width <= 0 || size.height <= 0) return;
 
-    final trackPaint = Paint()
-      ..style = PaintingStyle.fill
-      ..color = trackColor;
     final barPaint = Paint()..style = PaintingStyle.fill;
 
     final slotWidth = size.width / count;
@@ -257,28 +273,34 @@ class _DailyBarsPainter extends CustomPainter {
     final totalMs = (barDurationMs + math.max(0, count - 1) * staggerMs)
         .toDouble();
 
-    for (var i = 0; i < count; i++) {
+    final shownDays = todayIndex < 0 ? count : todayIndex + 1;
+    for (var i = 0; i < shownDays; i++) {
       final centerX = slotWidth * i + slotWidth / 2;
       final left = centerX - barWidth / 2;
-      final trackRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(left, 0, barWidth, size.height),
-        radius,
+      // Integer ratio converted to height only at the final paint step.
+      final fullHeight = dailyBarHeight(
+        amountPesewas: points[i].amountPesewas,
+        maxPesewas: maxPesewas,
+        chartHeight: size.height,
       );
-      canvas.drawRRect(trackRect, trackPaint);
-
-      final amount = points[i].amountPesewas;
-      if (amount <= 0 || maxPesewas <= 0) continue;
+      if (fullHeight == 0) {
+        barPaint.color = i == todayIndex ? highlightFill : emptyDayColor;
+        canvas.drawCircle(
+          Offset(centerX, size.height - _emptyDayRadius),
+          _emptyDayRadius,
+          barPaint,
+        );
+        continue;
+      }
 
       final start = (i * staggerMs) / totalMs;
       final end = (i * staggerMs + barDurationMs) / totalMs;
       final localT = end > start
           ? ((progress - start) / (end - start)).clamp(0.0, 1.0)
           : 1.0;
-      final eased = Curves.easeOutCubic.transform(localT);
+      final eased = WallyMotion.easeOut.transform(localT);
 
-      // Integer ratio converted to height only at the final paint step.
-      final ratio = 0.18 + 0.82 * (amount / maxPesewas);
-      final fillHeight = math.max(barWidth, size.height * ratio * eased);
+      final fillHeight = fullHeight * eased;
       final fillRect = RRect.fromRectAndRadius(
         Rect.fromLTWH(left, size.height - fillHeight, barWidth, fillHeight),
         radius,
@@ -294,7 +316,8 @@ class _DailyBarsPainter extends CustomPainter {
         oldDelegate.maxPesewas != maxPesewas ||
         oldDelegate.highlightedIndex != highlightedIndex ||
         oldDelegate.progress != progress ||
-        oldDelegate.trackColor != trackColor ||
+        oldDelegate.todayIndex != todayIndex ||
+        oldDelegate.emptyDayColor != emptyDayColor ||
         oldDelegate.normalFill != normalFill ||
         oldDelegate.highlightFill != highlightFill;
   }

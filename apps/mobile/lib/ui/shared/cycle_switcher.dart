@@ -12,7 +12,6 @@ class WallyCycleSwitcher extends StatelessWidget {
     this.onNext,
     this.prevKey,
     this.nextKey,
-    this.onDarkBand = false,
   });
 
   final String label;
@@ -21,24 +20,14 @@ class WallyCycleSwitcher extends StatelessWidget {
   final VoidCallback? onNext;
   final Key? prevKey;
   final Key? nextKey;
-  final bool onDarkBand;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
-    const darkBandBrand = WallyBrandPalette.light;
-    final activeChevronColor = onDarkBand
-        ? darkBandBrand.paper
-        : brand.primaryFill;
-    final disabledChevronColor = onDarkBand
-        ? darkBandBrand.paper.withValues(alpha: 0.35)
-        : semantic.mutedText.withValues(alpha: 0.4);
-    final labelColor = onDarkBand ? darkBandBrand.paper : null;
-    final subtitleColor = onDarkBand
-        ? darkBandBrand.onGreenMuted
-        : semantic.mutedText;
+    final activeChevronColor = brand.primaryFill;
+    final disabledChevronColor = semantic.mutedText.withValues(alpha: 0.4);
 
     return Row(
       children: [
@@ -51,7 +40,7 @@ class WallyCycleSwitcher extends StatelessWidget {
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -59,8 +48,6 @@ class WallyCycleSwitcher extends StatelessWidget {
                   label,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: labelColor,
-                    fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -70,7 +57,7 @@ class WallyCycleSwitcher extends StatelessWidget {
                     subtitle!,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: subtitleColor,
+                      color: semantic.mutedText,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),

@@ -532,7 +532,11 @@ void main() {
       );
     }
 
-    WallyDatabase openV4WithQueueNamed(String name) {
+    WallyDatabase openV4WithQueueNamed(
+      String name, {
+      String icon = 'help_outline',
+      int version = 4,
+    }) {
       return WallyDatabase(
         NativeDatabase.memory(
           setup: (raw) {
@@ -553,11 +557,11 @@ void main() {
             raw.execute(
               "INSERT INTO categories (id, name, slug, icon, color_hex, kind, "
               "exclude_from_totals, is_default, sort_order) "
-              "VALUES (?, ?, 'not_sorted_yet', 'help_outline', '#F59E0B', "
+              "VALUES (?, ?, 'not_sorted_yet', ?, '#F59E0B', "
               "'spend', 0, 1, 17)",
-              [DefaultCategoryIds.notSortedYet, name],
+              [DefaultCategoryIds.notSortedYet, name, icon],
             );
-            raw.userVersion = 4;
+            raw.userVersion = version;
           },
         ),
       );
@@ -576,6 +580,23 @@ void main() {
 
       expect(await queueName(upgraded), 'To sort');
     });
+
+    for (final (version, icon) in [(4, 'help_outline'), (9, 'sell')]) {
+      test('v$version -> current gives the queue its person icon', () async {
+        final upgraded = openV4WithQueueNamed(
+          'Later',
+          icon: icon,
+          version: version,
+        );
+        addTearDown(upgraded.close);
+
+        final cats = await upgraded.categoryDao.watchActiveCategories().first;
+        expect(
+          cats.singleWhere((c) => c.id == DefaultCategoryIds.notSortedYet).icon,
+          'person',
+        );
+      });
+    }
 
     test('v4 -> v5 keeps a queue name the user changed', () async {
       final upgraded = openV4WithQueueNamed('Later');
@@ -776,6 +797,7 @@ void main() {
           expect(state.notificationSortUsed, isTrue);
           expect(state.showWally, from < 7);
           expect(state.guidesSeen, isEmpty);
+          expect(state.hideTopAmount, isTrue);
           expect(
             (await upgraded.customSelect('PRAGMA user_version').getSingle())
                 .read<int>('user_version'),

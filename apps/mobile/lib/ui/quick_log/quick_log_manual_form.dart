@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../../core/accra_time.dart';
+import '../../data/db/default_categories.dart';
 import '../../data/db/wally_database.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
@@ -33,7 +34,7 @@ class QuickLogManualForm extends StatelessWidget {
     required this.onDrawFromCashPoolChanged,
     required this.onSave,
     required this.header,
-    required this.modeToggle,
+    this.modeToggle,
   });
 
   final TextEditingController amountController;
@@ -56,7 +57,9 @@ class QuickLogManualForm extends StatelessWidget {
   final ValueChanged<bool> onDrawFromCashPoolChanged;
   final ValueChanged<int> onSave;
   final Widget header;
-  final Widget modeToggle;
+
+  /// Null when the form is the only way in.
+  final Widget? modeToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -143,6 +146,14 @@ class QuickLogManualForm extends StatelessWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
+          if (selectedCategoryId == DefaultCategoryIds.notSortedYet)
+            Text(
+              'Pick one now, or leave it in To sort',
+              key: const ValueKey('manual_category_later'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: semantic.mutedText,
+              ),
+            ),
           const SizedBox(height: 8),
           SingleChildScrollView(
             key: const ValueKey('manual_category_strip'),
@@ -217,8 +228,10 @@ class QuickLogManualForm extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        modeToggle,
+        if (modeToggle case final toggle?) ...[
+          const SizedBox(height: 12),
+          toggle,
+        ],
       ],
     );
   }

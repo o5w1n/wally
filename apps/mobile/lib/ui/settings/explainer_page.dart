@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/wally_card.dart';
 import '../shared/wally_page_header.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// Icon, one-line claim, and the detail it opens to.
@@ -46,13 +47,8 @@ class ExplainerPage extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8, bottom: 32),
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                    child: Text(
-                      headline,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Text(headline, style: theme.textTheme.titleLarge),
                   ),
                   WallyCard(
                     child: Column(
@@ -124,11 +120,7 @@ class _ExplainerRowState extends State<_ExplainerRow> {
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: AnimatedSize(
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  curve: WallyMotion.easeOut,
+                child: WallySizeChange(
                   alignment: Alignment.topLeft,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,7 +132,7 @@ class _ExplainerRowState extends State<_ExplainerRow> {
                         ),
                       ),
                       if (_open) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Text(
                           widget.detail,
                           style: theme.textTheme.bodyMedium?.copyWith(
@@ -156,9 +148,8 @@ class _ExplainerRowState extends State<_ExplainerRow> {
               const SizedBox(width: 8),
               AnimatedRotation(
                 turns: _open ? 0.5 : 0,
-                duration: reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
+                duration: reduceMotion ? Duration.zero : WallyMotion.standard,
+                curve: WallyMotion.easeOut,
                 child: Icon(Icons.expand_more, color: semantic.mutedText),
               ),
             ],

@@ -143,7 +143,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                   children: [
                     const WallyIfShown(
                       child: Padding(
-                        padding: EdgeInsets.only(bottom: 20),
+                        padding: EdgeInsets.only(bottom: 16),
                         child: Center(
                           child: WallyMascot(mood: WallyMood.hiding, size: 112),
                         ),
@@ -154,9 +154,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                       child: Text(
                         'Wally is locked',
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: theme.textTheme.headlineSmall,
                       ),
                     ),
                     const SizedBox(height: 8),

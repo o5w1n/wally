@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../../domain/accra_cycle.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_sheet.dart';
 import '../theme/wally_theme.dart';
+import 'cycle_day_sheet.dart';
 
 /// Opens the Budget & cycle editor modal bottom sheet (FR-15, CUS-3).
 Future<void> showBudgetEditorSheet(BuildContext context) {
@@ -100,6 +102,13 @@ class _BudgetEditorSheetBodyState
     }
   }
 
+  Future<void> _pickCycleDay() async {
+    FocusScope.of(context).unfocus();
+    final day = await showCycleDaySheet(context, selectedDay: _cycleStartDay);
+    if (day == null || !mounted) return;
+    setState(() => _cycleStartDay = day);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -108,13 +117,17 @@ class _BudgetEditorSheetBodyState
     final parsed = Money.tryParsePesewas(_amountController.text.trim());
     final canSave = parsed != null && parsed > 0;
     final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    final amountFontSize = largeText ? 28.0 : 36.0;
-    final prefixFontSize = largeText ? 18.0 : 22.0;
+    final amountStyle = largeText
+        ? theme.textTheme.headlineMedium
+        : theme.textTheme.headlineLarge;
+    final prefixStyle = largeText
+        ? theme.textTheme.titleMedium
+        : theme.textTheme.titleLarge;
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
+        left: 16,
+        right: 16,
         top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -123,25 +136,12 @@ class _BudgetEditorSheetBodyState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Cancel'),
-                ),
-                Text(
-                  'Budget & cycle',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 48),
-              ],
+            WallySheetHeader(
+              leading: WallySheetDismissButton(
+                label: 'Cancel',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              title: 'Budget & cycle',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -151,9 +151,7 @@ class _BudgetEditorSheetBodyState
                 decimal: true,
               ),
               inputFormatters: [AmountInputFormatter()],
-              style: theme.textTheme.displaySmall?.copyWith(
-                fontSize: amountFontSize,
-                fontWeight: FontWeight.w700,
+              style: amountStyle?.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
               decoration: InputDecoration(
@@ -166,16 +164,12 @@ class _BudgetEditorSheetBodyState
                   color: semantic.mutedText,
                 ),
                 prefixText: 'GH₵ ',
-                prefixStyle: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: prefixFontSize,
-                  fontWeight: FontWeight.w600,
+                prefixStyle: prefixStyle?.copyWith(
                   color: semantic.mutedText,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
                 hintText: '1500.00',
-                hintStyle: theme.textTheme.displaySmall?.copyWith(
-                  fontSize: amountFontSize,
-                  fontWeight: FontWeight.w600,
+                hintStyle: amountStyle?.copyWith(
                   color: semantic.mutedText.withValues(alpha: 0.6),
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -184,36 +178,32 @@ class _BudgetEditorSheetBodyState
               ),
               onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 18),
-            DropdownButtonFormField<int>(
-              key: const ValueKey('budget_editor_cycle_day_field'),
-              // Lets long labels ellipsize instead of overflowing (A11Y-5).
-              isExpanded: true,
-              initialValue: _cycleStartDay,
-              decoration: const InputDecoration(
-                labelText: 'Cycle start day',
-                helperText: 'Day of month your budget resets (1-28)',
-                border: OutlineInputBorder(),
-              ),
-              items: List.generate(28, (i) => i + 1)
-                  .map(
-                    (day) => DropdownMenuItem<int>(
-                      value: day,
-                      child: Text(
-                        day == 1
-                            ? '1st of every month'
-                            : 'Day $day of every month',
-                      ),
+            const SizedBox(height: 16),
+            Semantics(
+              button: true,
+              child: InkWell(
+                key: const ValueKey('budget_editor_cycle_day_field'),
+                borderRadius: BorderRadius.circular(4),
+                onTap: _saving ? null : _pickCycleDay,
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Cycle start day',
+                    helperText:
+                        'Next reset: ${AccraCycle.formatNextReset(ref.watch(clockProvider)(), _cycleStartDay)}',
+                    helperMaxLines: 3,
+                    border: const OutlineInputBorder(),
+                    suffixIcon: Icon(
+                      Icons.calendar_today_outlined,
+                      size: 20,
+                      color: semantic.mutedText,
                     ),
-                  )
-                  .toList(),
-              onChanged: _saving
-                  ? null
-                  : (val) {
-                      if (val != null) {
-                        setState(() => _cycleStartDay = val);
-                      }
-                    },
+                  ),
+                  child: Text(
+                    ordinalDay(_cycleStartDay),
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+              ),
             ),
             if (!canSave) ...[
               const SizedBox(height: 8),
@@ -225,7 +215,7 @@ class _BudgetEditorSheetBodyState
                 ),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             WallyTactilePress(
               child: FilledButton(
                 key: const ValueKey('budget_editor_save_button'),
@@ -240,6 +230,7 @@ class _BudgetEditorSheetBodyState
                   canSave
                       ? 'Save ${Money.formatGhs(parsed)} budget'
                       : 'Save budget',
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
@@ -247,7 +238,7 @@ class _BudgetEditorSheetBodyState
               ),
             ),
             if (_hadBudget) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               TextButton(
                 key: const ValueKey('budget_editor_clear_button'),
                 onPressed: _saving ? null : _clearBudget,

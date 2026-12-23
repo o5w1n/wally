@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../../data/db/default_categories.dart';
 import '../../domain/category_spending.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
@@ -55,16 +56,16 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
     super.initState();
     _sweepController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 680),
+      duration: WallyMotion.count,
     );
     _selectController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 240),
+      duration: WallyMotion.standard,
       value: 1.0,
     );
     _countController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 350),
+      duration: WallyMotion.slow,
       value: 1.0,
     );
     _countToPesewas = _targetCentrePesewas(widget.selectedCategoryId);
@@ -140,7 +141,7 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
   }
 
   int _currentCountPesewas() {
-    final t = Curves.easeOutCubic.transform(_countController.value);
+    final t = WallyMotion.easeOut.transform(_countController.value);
     return _countFromPesewas +
         ((_countToPesewas - _countFromPesewas) * t).round();
   }
@@ -169,8 +170,8 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
       // Exact integer pesewas converted to radians only at the last step.
       final sweep =
           totalAvailableSweep * (item.amountPesewas / widget.totalPesewas);
-      final color = CategoryColors.resolveFill(
-        item.category.colorHex,
+      final color = CategoryColors.resolveSpendingFill(
+        item.category,
         brightness,
       );
       slices.add(
@@ -233,8 +234,8 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
 
     Color? selectedCenterColor;
     if (selected != null) {
-      final raw = CategoryColors.resolveFill(
-        selected.category.colorHex,
+      final raw = CategoryColors.resolveSpendingFill(
+        selected.category,
         brightness,
       );
       selectedCenterColor = CategoryColors.legibleTextColor(
@@ -285,7 +286,7 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
                               slices: slices,
                               selectedCategoryId: widget.selectedCategoryId,
                               previousSelectedId: _previousSelectedId,
-                              sweepProgress: Curves.easeOutCubic.transform(
+                              sweepProgress: WallyMotion.easeOut.transform(
                                 _sweepController.value,
                               ),
                               selectProgress: _selectController.value,
@@ -328,8 +329,6 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
                                           textAlign: TextAlign.center,
                                           style: theme.textTheme.headlineSmall
                                               ?.copyWith(
-                                                fontSize: 24,
-                                                fontWeight: FontWeight.w600,
                                                 color: colors.onSurface,
                                                 fontFeatures: const [
                                                   FontFeature.tabularFigures(),
@@ -372,8 +371,6 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
                                           textAlign: TextAlign.center,
                                           style: theme.textTheme.titleLarge
                                               ?.copyWith(
-                                                fontSize: 22,
-                                                fontWeight: FontWeight.w600,
                                                 color: selectedCenterColor,
                                                 fontFeatures: const [
                                                   FontFeature.tabularFigures(),
@@ -469,12 +466,12 @@ class _DonutPainter extends CustomPainter {
     final ringRadius = size.width / 2 - outerPadding - strokeWidth / 2;
     if (ringRadius <= 0) return;
 
-    final dimCurve = Curves.easeOutCubic.transform(
+    final dimCurve = WallyMotion.easeOut.transform(
       (selectProgress / 0.75).clamp(0.0, 1.0),
     );
-    final liftIn = Curves.easeOutBack.transform(selectProgress.clamp(0.0, 1.0));
+    final liftIn = WallyMotion.lift.transform(selectProgress.clamp(0.0, 1.0));
     final liftOut =
-        1.0 - Curves.easeOutCubic.transform(selectProgress.clamp(0.0, 1.0));
+        1.0 - WallyMotion.easeOut.transform(selectProgress.clamp(0.0, 1.0));
     final hasSelection = selectedCategoryId != null;
 
     final paint = Paint()
@@ -520,7 +517,12 @@ class _DonutPainter extends CustomPainter {
               math.sin(slice.midAngle) * lift,
             );
 
-      paint.color = slice.color.withValues(alpha: opacity.clamp(0.0, 1.0));
+      // A thinner arc for unsorted money, so grey isn't the only difference.
+      final unsorted =
+          slice.item.category.id == DefaultCategoryIds.notSortedYet;
+      paint
+        ..strokeWidth = unsorted ? strokeWidth / 2 : strokeWidth
+        ..color = slice.color.withValues(alpha: opacity.clamp(0.0, 1.0));
       canvas.drawArc(
         Rect.fromCircle(center: center + offset, radius: ringRadius),
         slice.startAngle,

@@ -13,6 +13,7 @@ import '../shared/cycle_switcher.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_card.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
@@ -71,12 +72,11 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
   @override
   void initState() {
     super.initState();
-    final totalMs =
-        activityRowEntranceDuration.inMilliseconds +
-        activityRowStaggerDelay.inMilliseconds * (activityMaxStaggeredRows - 1);
     _entranceController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: totalMs),
+      duration: WallyStaggeredEntrance.durationFor(
+        WallyStaggeredEntrance.maxStaggeredRows,
+      ),
       value: widget.animateOnFirstLoad ? 0 : 1,
     );
   }
@@ -229,7 +229,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
           child: Material(
             key: const ValueKey('activity_cycle_card'),
             color: brand.raisedSurface,
-            shape: const StadiumBorder(),
+            shape: StadiumBorder(side: WallyTheme.cardOutline(context)),
             clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -250,7 +250,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
           WallyCard(
             key: const ValueKey('activity_summary_card'),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               child: ActivitySummaryStrip(
                 totals: cycleTotals,
                 blur: widget.blur,
@@ -264,7 +264,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Wrap(
               spacing: 8,
-              runSpacing: 6,
+              runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (widget.directionFilter != ActivityDirectionFilter.all)
@@ -349,11 +349,9 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                   Text(
                     'No transactions yet',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     'Your MoMo sends and cash purchases appear here once logged or scanned.',
                     textAlign: TextAlign.center,
@@ -362,25 +360,25 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                     ),
                   ),
                   const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => showQuickLogSheet(context),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: brand.primaryFill,
-                      foregroundColor: brand.onPrimaryFill,
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size(180, 48),
+                  WallyTactilePress(
+                    child: FilledButton(
+                      onPressed: () => showQuickLogSheet(context),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: brand.primaryFill,
+                        foregroundColor: brand.onPrimaryFill,
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size(180, 48),
+                      ),
+                      child: const Text('Quick-log spending'),
                     ),
-                    child: const Text('Quick-log spending'),
                   ),
                 ] else ...[
                   Text(
                     'No transactions in this cycle',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     'Switch cycles above or log cash spending.',
                     textAlign: TextAlign.center,
@@ -395,7 +393,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
         else
           for (final group in groups) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
               child: MergeSemantics(
                 child: SizedBox(
                   width: double.infinity,
@@ -405,12 +403,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                     spacing: 8,
                     runSpacing: 2,
                     children: [
-                      Text(
-                        group.title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      Text(group.title, style: theme.textTheme.titleSmall),
                       if (group.netPesewas != 0)
                         WallyMoneyText(
                           group.netPesewas,
@@ -433,7 +426,7 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
                 children: [
                   for (var i = 0; i < group.items.length; i++) ...[
                     if (i > 0) const WallyCardDivider(),
-                    ActivityStaggeredRowEntrance(
+                    WallyStaggeredEntrance(
                       controller: _entranceController,
                       index: group.firstAnimIndex + i,
                       child: TransactionRow(

@@ -15,7 +15,7 @@ class WallyAnimatedMoneyText extends StatefulWidget {
     this.trimZeroDecimals = false,
     this.animateInitial = false,
     this.onInitialAnimated,
-    this.duration = WallyMotion.heroCountUp,
+    this.duration = WallyMotion.count,
     this.style,
     this.textAlign,
     this.smallPesewas = false,
@@ -187,7 +187,7 @@ class _WallyTactilePressState extends State<WallyTactilePress>
     _controller.animateTo(
       0.97,
       duration: WallyMotion.pressDown,
-      curve: Curves.easeOut,
+      curve: WallyMotion.easeOut,
     );
   }
 
@@ -222,7 +222,7 @@ class _WallyTactilePressState extends State<WallyTactilePress>
   }
 }
 
-/// First-load vertical rise + fade (`220 ms`, `35 ms` stagger, capped at 8 rows).
+/// First-load vertical rise + fade ([WallyMotion.standard] a row, staggered, capped at 8 rows).
 class WallyStaggeredEntrance extends StatelessWidget {
   const WallyStaggeredEntrance({
     super.key,
@@ -231,9 +231,11 @@ class WallyStaggeredEntrance extends StatelessWidget {
     required this.child,
   });
 
-  static const Duration rowDuration = Duration(milliseconds: 220);
-  static const Duration staggerDelay = Duration(milliseconds: 35);
   static const int maxStaggeredRows = 8;
+
+  /// How long a controller needs for [rows] rows to arrive.
+  static Duration durationFor(int rows) =>
+      WallyMotion.standard + WallyMotion.rowStagger * (rows - 1);
 
   final AnimationController controller;
   final int index;
@@ -247,16 +249,17 @@ class WallyStaggeredEntrance extends StatelessWidget {
       return child;
     }
     final totalMs = controller.duration?.inMilliseconds ?? 1;
-    final start = (staggerDelay.inMilliseconds * index) / totalMs;
+    final start = (WallyMotion.rowStagger.inMilliseconds * index) / totalMs;
     final end =
-        (staggerDelay.inMilliseconds * index + rowDuration.inMilliseconds) /
+        (WallyMotion.rowStagger.inMilliseconds * index +
+            WallyMotion.standard.inMilliseconds) /
         totalMs;
     final anim = CurvedAnimation(
       parent: controller,
       curve: Interval(
         start.clamp(0.0, 1.0),
         end.clamp(0.0, 1.0),
-        curve: Curves.easeOutCubic,
+        curve: WallyMotion.easeOut,
       ),
     );
     return AnimatedBuilder(
@@ -272,6 +275,30 @@ class WallyStaggeredEntrance extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Lets the content below glide when [child] grows, shrinks or goes away,
+/// instead of jumping (`A11Y-4`: instant under reduced motion).
+class WallySizeChange extends StatelessWidget {
+  const WallySizeChange({
+    super.key,
+    this.alignment = Alignment.topCenter,
+    required this.child,
+  });
+
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedSize(
+      duration: WallyMotion.standard,
+      curve: WallyMotion.easeOut,
+      alignment: alignment,
+      child: child,
     );
   }
 }

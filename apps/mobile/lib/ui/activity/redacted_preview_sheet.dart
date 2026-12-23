@@ -6,11 +6,13 @@ import '../../core/accra_time.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../quick_log/quick_log_sheet.dart';
 import '../shared/wally_sheet.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens an unrecognised SMS: the full message as received, why it isn't in
-/// the ledger, and two actions. Sharing goes through a redacted preview step
+/// the ledger, and three actions. Sharing goes through a redacted preview step
 /// first, so masked spans are visible before the share sheet opens (§6.4,
 /// FR-09, CLO-2).
 Future<void> showRedactedPreviewSheet(
@@ -92,6 +94,14 @@ class _RedactedPreviewSheetBodyState
     }
   }
 
+  void _onRecord() {
+    if (_busy) return;
+    Navigator.of(context).pop();
+    if (widget.parentContext.mounted) {
+      showRecordMessageSheet(widget.parentContext, raw: widget.raw);
+    }
+  }
+
   Future<void> _onDismiss() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -115,9 +125,8 @@ class _RedactedPreviewSheetBodyState
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 8,
+        left: 16,
+        right: 16,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
@@ -130,37 +139,12 @@ class _RedactedPreviewSheetBodyState
     );
   }
 
-  Widget _header(
-    BuildContext context, {
-    required String title,
-    required Widget leading,
-  }) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        leading,
-        const SizedBox(width: 4),
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _messageBox(BuildContext context, Widget child) {
     final brand = WallyTheme.brandOf(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: brand.page,
+        color: brand.inset,
         borderRadius: BorderRadius.circular(16),
       ),
       child: child,
@@ -178,15 +162,12 @@ class _RedactedPreviewSheetBodyState
     final bodyStyle = theme.textTheme.bodyLarge?.copyWith(height: 1.45);
 
     return [
-      _header(
-        context,
-        title: "Wally couldn't read this",
-        leading: IconButton(
-          tooltip: 'Close',
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      WallySheetHeader(
+        leading: WallySheetDismissButton(
+          label: 'Cancel',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.close),
         ),
+        title: "Wally couldn't read this",
       ),
       const SizedBox(height: 4),
       Text(
@@ -235,17 +216,35 @@ class _RedactedPreviewSheetBodyState
               ),
       ),
       const SizedBox(height: 24),
-      FilledButton.icon(
-        key: const ValueKey('share_redacted_start_button'),
-        onPressed: _busy ? null : () => setState(() => _previewing = true),
-        style: FilledButton.styleFrom(
-          backgroundColor: brand.primaryFill,
-          foregroundColor: brand.onPrimaryFill,
-          shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(48),
+      WallyTactilePress(
+        enabled: !_busy,
+        child: FilledButton(
+          key: const ValueKey('record_unrecognised_button'),
+          onPressed: _busy ? null : _onRecord,
+          style: FilledButton.styleFrom(
+            backgroundColor: brand.primaryFill,
+            foregroundColor: brand.onPrimaryFill,
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(48),
+          ),
+          child: const Text('Record it myself'),
         ),
-        icon: const Icon(Icons.ios_share, size: 20),
-        label: const Text('Share a redacted sample'),
+      ),
+      const SizedBox(height: 8),
+      WallyTactilePress(
+        enabled: !_busy,
+        child: OutlinedButton.icon(
+          key: const ValueKey('share_redacted_start_button'),
+          onPressed: _busy ? null : () => setState(() => _previewing = true),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: brand.primaryFill,
+            side: WallyTheme.cardOutline(context),
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(48),
+          ),
+          icon: const Icon(Icons.ios_share, size: 20),
+          label: const Text('Share a redacted sample'),
+        ),
       ),
       const SizedBox(height: 4),
       TextButton(
@@ -267,8 +266,7 @@ class _RedactedPreviewSheetBodyState
     final redacted = AlertRedactor().redactWithRanges(widget.raw.body);
 
     return [
-      _header(
-        context,
+      WallySheetHeader(
         title: 'Redacted sample',
         leading: IconButton(
           key: const ValueKey('redacted_back_button'),
@@ -302,7 +300,7 @@ class _RedactedPreviewSheetBodyState
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             color: semantic.warningContainer,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(4),
           ),
           child: Text(
             'Hidden before sharing',
@@ -314,17 +312,20 @@ class _RedactedPreviewSheetBodyState
         ),
       ),
       const SizedBox(height: 24),
-      FilledButton.icon(
-        key: const ValueKey('share_redacted_button'),
-        onPressed: _busy ? null : () => _onShare(redacted.text),
-        style: FilledButton.styleFrom(
-          backgroundColor: brand.primaryFill,
-          foregroundColor: brand.onPrimaryFill,
-          shape: const StadiumBorder(),
-          minimumSize: const Size.fromHeight(48),
+      WallyTactilePress(
+        enabled: !_busy,
+        child: FilledButton.icon(
+          key: const ValueKey('share_redacted_button'),
+          onPressed: _busy ? null : () => _onShare(redacted.text),
+          style: FilledButton.styleFrom(
+            backgroundColor: brand.primaryFill,
+            foregroundColor: brand.onPrimaryFill,
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(48),
+          ),
+          icon: const Icon(Icons.ios_share, size: 20),
+          label: const Text('Share'),
         ),
-        icon: const Icon(Icons.ios_share, size: 20),
-        label: const Text('Share'),
       ),
     ];
   }

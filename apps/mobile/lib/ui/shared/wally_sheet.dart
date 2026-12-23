@@ -36,12 +36,13 @@ class WallySheetHeader extends StatelessWidget {
         // than breaking mid-word between the buttons.
         middle: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
-            title,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
             ),
           ),
         ),
@@ -69,6 +70,9 @@ class WallySheetDismissButton extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         minimumSize: const Size(48, 48),
+        // The label, not its padding, sits on the sheet's margin.
+        padding: EdgeInsets.zero,
+        alignment: AlignmentDirectional.centerStart,
         foregroundColor: WallyTheme.semanticOf(context).mutedText,
       ),
       child: Text(label),

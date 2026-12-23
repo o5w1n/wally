@@ -48,12 +48,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
   void initState() {
     super.initState();
     _scrollController.addListener(_updateStatusBarBackdrop);
-    final totalMs =
-        WallyStaggeredEntrance.rowDuration.inMilliseconds +
-        WallyStaggeredEntrance.staggerDelay.inMilliseconds * 2;
     _recentEntranceController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: totalMs),
+      duration: WallyStaggeredEntrance.durationFor(3),
       value: 0,
     );
   }
@@ -98,6 +95,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
 
     final appState = ref.watch(appStateStreamProvider).asData?.value;
     final blur = appState?.balanceBlur ?? false;
+    final hideTop = appState?.hideTopAmount ?? false;
     final permissionState = appState?.smsPermissionState;
     final plan = ref.watch(budgetPlanStreamProvider).asData?.value;
     final prevCycleRows =
@@ -168,7 +166,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     final tone = todayHeroTone(safeSnapshot);
     void toggleBlur() {
       HapticFeedback.selectionClick();
-      ref.read(databaseProvider).appStateDao.setBalanceBlur(!blur);
+      ref.read(databaseProvider).appStateDao.setHideTopAmount(!hideTop);
     }
 
     // Fallback once the hero scrolls away; the hero's style wins while under the status bar.
@@ -177,7 +175,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 ? SystemUiOverlayStyle.light
                 : SystemUiOverlayStyle.dark)
             .copyWith(statusBarColor: Colors.transparent);
-    final heroBar = todayHeroStatusBarStyle(tone);
+    final heroBar = todayHeroStatusBarStyle(theme.brightness);
     final topInset = MediaQuery.paddingOf(context).top;
 
     return ValueListenableBuilder<bool>(
@@ -200,7 +198,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 children: [
                   TodayHeroFrame(
                     tone: tone,
-                    blur: blur,
+                    blur: hideTop,
                     annotateStatusBar: false,
                     onToggleBlur: toggleBlur,
                     child: const TodayHeroPlaceholder(),
@@ -216,23 +214,20 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                   TodayHeroFrame(
                     key: _heroKey,
                     tone: tone,
-                    blur: blur,
+                    blur: hideTop,
                     annotateStatusBar: false,
                     onToggleBlur: toggleBlur,
                     child: TodayHeroCard(
                       safeAsync: safeAsync,
                       tone: tone,
                       latestBalance: latestBalance,
-                      blur: blur,
+                      blur: hideTop,
                       nowUtc: nowUtc,
                       toSortCount: toSortCount,
                       latestOccurredAtMs: transactions.isEmpty
                           ? null
                           : transactions.first.transaction.occurredAt,
                       showWally: ref.watch(showWallyProvider),
-                      wallyBody: tone == TodayHeroTone.blush
-                          ? brand.paper
-                          : null,
                       animateInitialAmount: !_heroAnimatedOnce,
                       onInitialAmountAnimated: () => _heroAnimatedOnce = true,
                       onSetBudget: () => showBudgetEditorSheet(context),
@@ -263,21 +258,21 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       ),
                     ),
                   ] else
-                    TodayGuides(
-                      hasBudget: plan?.budgetPesewas != null,
-                      toSortCount: toSortCount,
-                      transactions: transactions,
-                      permissionState: permissionState,
-                      onSetBudget: () => showBudgetEditorSheet(context),
-                      onSort: () => context.go('/activity?tab=to_sort'),
-                      onQuickLog: () => showQuickLogSheet(context),
-                      onEnableCapture: () => showEnableCaptureSheet(
-                        context,
+                    WallySizeChange(
+                      child: TodayGuides(
+                        hasBudget: plan?.budgetPesewas != null,
+                        toSortCount: toSortCount,
+                        transactions: transactions,
                         permissionState: permissionState,
+                        onQuickLog: () => showQuickLogSheet(context),
+                        onEnableCapture: () => showEnableCaptureSheet(
+                          context,
+                          permissionState: permissionState,
+                        ),
                       ),
                     ),
                   if (safeSnapshot != null || unrecognisedCount > 0) ...[
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     TodaySummaryCard(
                       summaryOnly:
                           safeSnapshot?.mode == SafeToSpendMode.summaryOnly,
@@ -293,15 +288,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                   ],
                   const SizedBox(height: 24),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 12, 4),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
                             'Recent',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: theme.textTheme.titleMedium,
                           ),
                         ),
                         TextButton(
@@ -320,7 +313,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                     key: const ValueKey('today_recent_card'),
                     child: recent.isEmpty
                         ? Padding(
-                            padding: const EdgeInsets.all(20),
+                            padding: const EdgeInsets.all(16),
                             child: Text(
                               'No activity yet. Tap + to log what you spend',
                               style: theme.textTheme.bodyMedium?.copyWith(
@@ -364,7 +357,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                     valueListenable: _heroUnderStatusBar,
                     builder: (context, underHero, _) => ColoredBox(
                       key: const ValueKey('today_status_bar_backdrop'),
-                      color: underHero ? todayHeroFillColor(tone) : brand.page,
+                      color: underHero
+                          ? todayHeroFillColor(tone, theme.brightness)
+                          : brand.page,
                     ),
                   ),
                 ),

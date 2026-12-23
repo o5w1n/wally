@@ -178,8 +178,8 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
     return Padding(
       key: const ValueKey('enable_capture_sheet'),
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
+        left: 16,
+        right: 16,
         top: 0,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -209,15 +209,13 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
                     header: true,
                     child: Text(
                       'Turn on MoMo capture',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: theme.textTheme.titleLarge,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
               'Wally reads only MobileMoney messages, on this phone, to keep '
               'your spending up to date. Nothing leaves your phone.',
@@ -229,11 +227,11 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
               const SizedBox(height: 16),
               for (var i = 0; i < steps.length; i++)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
-                      vertical: 10,
+                      vertical: 12,
                     ),
                     decoration: BoxDecoration(
                       color: brand.stepBadgeBg.withValues(alpha: 0.65),
@@ -245,7 +243,7 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
                           TextSpan(
                             text: '${i + 1}. ',
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: brand.primaryFill,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -274,7 +272,7 @@ class _EnableCaptureSheetState extends ConsumerState<_EnableCaptureSheet>
                 ),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             if (_stage == _Stage.ask)
               WallyTactilePress(
                 child: FilledButton(

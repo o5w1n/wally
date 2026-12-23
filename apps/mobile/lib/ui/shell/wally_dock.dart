@@ -22,9 +22,8 @@ class WallyDock extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final int toSortCount;
 
-  /// Null hides `+` but keeps its space, so the tabs never shift under a
-  /// thumb when moving between screens.
-  final VoidCallback? onQuickLog;
+  /// On every tab, so the row never changes shape between screens.
+  final VoidCallback onQuickLog;
 
   static const double _sideMargin = 16;
   static const double _bottomMargin = 12;
@@ -39,7 +38,6 @@ class WallyDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = WallyTheme.brandOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onQuickLog = this.onQuickLog;
 
     return SafeArea(
       top: false,
@@ -52,7 +50,7 @@ class WallyDock extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: brand.raisedSurface,
-                  borderRadius: BorderRadius.circular(36),
+                  borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: brand.ink.withValues(alpha: 0.08)),
                   boxShadow: [
                     BoxShadow(
@@ -65,7 +63,7 @@ class WallyDock extends StatelessWidget {
                   ],
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(4),
                   child: Row(
                     children: [
                       _DockItem(
@@ -99,10 +97,7 @@ class WallyDock extends StatelessWidget {
               ),
             ),
             const SizedBox(width: _quickLogGap),
-            if (onQuickLog != null)
-              WallyQuickLogButton(onPressed: onQuickLog)
-            else
-              const SizedBox(width: WallyQuickLogButton.size),
+            WallyQuickLogButton(onPressed: onQuickLog),
           ],
         ),
       ),
@@ -137,7 +132,7 @@ class _DockItem extends StatelessWidget {
 
     Widget glyph = Icon(selected ? selectedIcon : icon, size: 24, color: color);
     if (badgeCount > 0) {
-      // CON-4: To Sort counts use the amber token, never error red.
+      // CON-4: To Sort counts use the warning token, never error red.
       glyph = Badge(
         backgroundColor: semantic.warning,
         textColor: isDark ? brand.charcoal : brand.paper,
@@ -162,7 +157,7 @@ class _DockItem extends StatelessWidget {
           onTap: onTap,
           customBorder: const StadiumBorder(),
           child: AnimatedContainer(
-            duration: WallyMotion.filterPill,
+            duration: WallyMotion.quick,
             curve: WallyMotion.easeOut,
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -224,7 +219,7 @@ class WallyQuickLogButton extends StatelessWidget {
         child: WallyTactilePress(
           child: Material(
             key: const ValueKey('nav_quick_log'),
-            color: brand.primaryFill,
+            color: brand.accent,
             shape: const CircleBorder(),
             elevation: 6,
             shadowColor: Colors.black.withValues(alpha: 0.5),
@@ -233,7 +228,7 @@ class WallyQuickLogButton extends StatelessWidget {
               onTap: onPressed,
               child: SizedBox.square(
                 dimension: size,
-                child: Icon(Icons.add, size: 28, color: brand.onPrimaryFill),
+                child: Icon(Icons.add, size: 28, color: brand.onAccent),
               ),
             ),
           ),

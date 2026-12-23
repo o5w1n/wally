@@ -1,6 +1,7 @@
 /// Pure-Dart parsing, redaction, and offline quick-log engine for Wally.
 library;
 
+export 'src/alert_hints.dart';
 export 'src/alert_redactor.dart';
 export 'src/models.dart';
 export 'src/momo_vocabulary.dart';

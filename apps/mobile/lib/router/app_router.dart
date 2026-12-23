@@ -19,6 +19,7 @@ import '../ui/settings/settings_screen.dart';
 import '../ui/shell/wally_shell_scaffold.dart';
 import '../ui/spending/spending_by_category_screen.dart';
 import '../ui/today/today_screen.dart';
+import '../ui/theme/wally_theme.dart';
 
 /// Builder signature for the `/ledger` destination when overridden in legacy M2 tests.
 typedef LedgerRouteBuilder = Widget Function(
@@ -110,9 +111,7 @@ GoRouter createWallyRouter({
           final reduceMotion = MediaQuery.disableAnimationsOf(context);
           return CustomTransitionPage<void>(
             key: state.pageKey,
-            transitionDuration: reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 450),
+            transitionDuration: reduceMotion ? Duration.zero : WallyMotion.slow,
             reverseTransitionDuration: Duration.zero,
             child: const WelcomeScreen(),
             transitionsBuilder:

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'wally_mascot_mark.dart';
 import 'welcome_slides.dart';
@@ -21,7 +22,7 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen>
     with SingleTickerProviderStateMixin {
-  static const Duration _entrance = Duration(milliseconds: 1400);
+  static final Duration _entrance = WallyMotion.slow * 4;
 
   late final AnimationController _intro = AnimationController(
     vsync: this,
@@ -66,7 +67,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     } else {
       _pages.animateToPage(
         index,
-        duration: WallyMotion.slideChange,
+        duration: WallyMotion.slow,
         curve: WallyMotion.easeOut,
       );
     }
@@ -242,41 +243,44 @@ class _TopSheet extends StatelessWidget {
                   controller: pages,
                   itemCount: welcomeSlides.length,
                   onPageChanged: onPageChanged,
-                  itemBuilder: (context, i) => AnimatedBuilder(
-                    animation: pages,
-                    builder: (context, _) {
-                      final offset = position() - i;
-                      if (i == 0) {
-                        return ExcludeSemantics(
-                          // Cards run past the slide; fade that edge
-                          // instead of slicing them.
-                          child: ShaderMask(
-                            blendMode: BlendMode.dstIn,
-                            shaderCallback: (bounds) => const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black,
-                                Colors.black,
-                                Colors.transparent,
-                              ],
-                              stops: [0, 0.06, 0.96, 1],
-                            ).createShader(bounds),
-                            child: _MomentWall(
-                              intro: intro,
-                              shift: reduceMotion ? 0 : -offset * 48,
+                  itemBuilder: (context, i) => WelcomeDriftScope(
+                    active: i == index,
+                    child: AnimatedBuilder(
+                      animation: pages,
+                      builder: (context, _) {
+                        final offset = position() - i;
+                        if (i == 0) {
+                          return ExcludeSemantics(
+                            // Cards run past the slide; fade that edge
+                            // instead of slicing them.
+                            child: ShaderMask(
+                              blendMode: BlendMode.dstIn,
+                              shaderCallback: (bounds) => const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black,
+                                  Colors.black,
+                                  Colors.transparent,
+                                ],
+                                stops: [0, 0.06, 0.96, 1],
+                              ).createShader(bounds),
+                              child: _MomentWall(
+                                intro: intro,
+                                shift: reduceMotion ? 0 : -offset * 48,
+                              ),
                             ),
-                          ),
+                          );
+                        }
+                        return WelcomeSlideArt(
+                          index: i,
+                          arrival: reduceMotion
+                              ? 1
+                              : (1 - offset.abs()).clamp(0.0, 1.0),
                         );
-                      }
-                      return WelcomeSlideArt(
-                        index: i,
-                        arrival: reduceMotion
-                            ? 1
-                            : (1 - offset.abs()).clamp(0.0, 1.0),
-                      );
-                    },
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -308,11 +312,7 @@ class _TopSheet extends StatelessWidget {
                         ],
                       ),
                       textAlign: TextAlign.center,
-                      style: textTheme.displaySmall?.copyWith(
-                        fontSize: 34,
-                        height: 1.15,
-                        letterSpacing: -0.5,
-                        fontWeight: FontWeight.w600,
+                      style: textTheme.headlineLarge?.copyWith(
                         color: brand.ink,
                       ),
                     ),
@@ -321,7 +321,7 @@ class _TopSheet extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: _Dots(index: index),
             ),
           ],
@@ -385,7 +385,7 @@ class _Dots extends StatelessWidget {
     final brand = WallyTheme.brandOf(context);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : WallyMotion.contentReveal;
+        : WallyMotion.quick;
     return Semantics(
       label: 'Step ${index + 1} of ${welcomeSlides.length}',
       child: Row(
@@ -448,7 +448,7 @@ class _Actions extends StatelessWidget {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -460,30 +460,22 @@ class _Actions extends StatelessWidget {
                 builder: (slide) => Text(
                   slide.body,
                   textAlign: TextAlign.center,
-                  style: textTheme.bodyLarge?.copyWith(
-                    fontSize: 16,
-                    height: 1.45,
-                    letterSpacing: 0,
-                    color: brand.mutedInk,
-                  ),
+                  style: textTheme.bodyLarge?.copyWith(color: brand.mutedInk),
                 ),
               ),
-              const SizedBox(height: 20),
-              FilledButton(
-                key: const ValueKey('welcome_next_button'),
-                onPressed: onNext,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  shape: const StadiumBorder(),
-                  backgroundColor: brand.primaryFill,
-                  foregroundColor: brand.onPrimaryFill,
-                  textStyle: const TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+              const SizedBox(height: 16),
+              WallyTactilePress(
+                child: FilledButton(
+                  key: const ValueKey('welcome_next_button'),
+                  onPressed: onNext,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                    shape: const StadiumBorder(),
+                    backgroundColor: brand.primaryFill,
+                    foregroundColor: brand.onPrimaryFill,
                   ),
+                  child: Text(isLast ? 'Get started' : 'Next'),
                 ),
-                child: Text(isLast ? 'Get started' : 'Next'),
               ),
               // Keeps its space on the last slide so Next stays put.
               Visibility(
@@ -497,11 +489,6 @@ class _Actions extends StatelessWidget {
                   style: TextButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                     foregroundColor: brand.ink,
-                    textStyle: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                    ),
                   ),
                   child: const Text('Skip'),
                 ),
@@ -619,16 +606,19 @@ class _MomentWall extends StatelessWidget {
                     child: child,
                   ),
                 ),
-                child: Transform.rotate(
-                  angle: m.at.tilt * math.pi / 180,
-                  child: card < _cardLayoutSize
-                      ? FittedBox(
-                          child: SizedBox.square(
-                            dimension: _cardLayoutSize,
-                            child: _MomentCard(moment: m),
-                          ),
-                        )
-                      : _MomentCard(moment: m),
+                child: WelcomeDrift(
+                  order: i,
+                  child: Transform.rotate(
+                    angle: m.at.tilt * math.pi / 180,
+                    child: card < _cardLayoutSize
+                        ? FittedBox(
+                            child: SizedBox.square(
+                              dimension: _cardLayoutSize,
+                              child: _MomentCard(moment: m),
+                            ),
+                          )
+                        : _MomentCard(moment: m),
+                  ),
                 ),
               ),
             ),
@@ -688,11 +678,11 @@ class _CardFrame extends StatelessWidget {
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.all(4),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: fill,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: child,
         ),

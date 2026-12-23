@@ -145,6 +145,7 @@ class AppState extends Table {
   IntColumn get lastInboxScanAt => integer().nullable()();
   TextColumn get themeMode =>
       text().withDefault(const Constant('system'))();
+  /// Hides every amount in the app (Settings).
   BoolColumn get balanceBlur =>
       boolean().withDefault(const Constant(false))();
   BoolColumn get appLockEnabled =>
@@ -154,6 +155,10 @@ class AppState extends Table {
   BoolColumn get notificationSortUsed =>
       boolean().withDefault(const Constant(false))();
   BoolColumn get showWally => boolean().withDefault(const Constant(true))();
+
+  /// Hides only the figure at the top of Today (its eye button).
+  BoolColumn get hideTopAmount =>
+      boolean().withDefault(const Constant(false))();
 
   /// Comma-separated `WallyGuide` names the user has dismissed.
   TextColumn get guidesSeen => text().withDefault(const Constant(''))();

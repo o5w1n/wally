@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:wally_parser/wally_parser.dart';
 
+import '../data/db/default_categories.dart';
 import '../data/db/tables.dart';
 import '../data/db/wally_database.dart';
 import 'accra_cycle.dart';
@@ -149,6 +150,10 @@ abstract final class CategorySpending {
 
     final sorted = buckets.values.toList()
       ..sort((a, b) {
+        // Unsorted money isn't a category yet, so it never leads the list.
+        final aUnsorted = a.category.id == DefaultCategoryIds.notSortedYet;
+        final bUnsorted = b.category.id == DefaultCategoryIds.notSortedYet;
+        if (aUnsorted != bUnsorted) return aUnsorted ? 1 : -1;
         final byAmount = b.amountPesewas.compareTo(a.amountPesewas);
         if (byAmount != 0) return byAmount;
         final byOrder = a.category.sortOrder.compareTo(b.category.sortOrder);

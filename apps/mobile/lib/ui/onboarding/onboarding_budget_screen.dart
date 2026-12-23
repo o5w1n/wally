@@ -7,6 +7,7 @@ import 'package:wally_parser/wally_parser.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/amount_input_formatter.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
 
@@ -151,9 +152,6 @@ class _OnboardingBudgetScreenState
                             'Set a monthly budget',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium?.copyWith(
-                              fontSize: 28,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                             ),
                           ),
@@ -162,8 +160,6 @@ class _OnboardingBudgetScreenState
                             'It sets your daily Safe\u2011to\u2011Spend',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 16,
-                              height: 1.45,
                               color: brand.mutedInk,
                             ),
                           ),
@@ -180,8 +176,6 @@ class _OnboardingBudgetScreenState
                             // Keeps GH₵ beside the first digit.
                             textAlign: TextAlign.start,
                             style: theme.textTheme.displaySmall?.copyWith(
-                              fontSize: 40,
-                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -204,14 +198,22 @@ class _OnboardingBudgetScreenState
                                 color: brand.mutedInk,
                               ),
                               filled: true,
-                              fillColor: brand.stepBadgeBg,
+                              fillColor: brand.raisedSurface,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 20,
+                                horizontal: 16,
+                                vertical: 16,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide.none,
+                                borderSide: BorderSide(
+                                  color: brand.subtleBorder,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide(
+                                  color: brand.subtleBorder,
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(24),
@@ -263,12 +265,12 @@ class _OnboardingBudgetScreenState
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 18,
+                                    horizontal: 16,
                                     vertical: 12,
                                   ),
                                   shape: const StadiumBorder(),
-                                  backgroundColor: brand.butter,
-                                  foregroundColor: brand.charcoal,
+                                  backgroundColor: brand.stepBadgeBg,
+                                  foregroundColor: brand.ink,
                                   textStyle: const TextStyle(
                                     fontFamily: 'Montserrat',
                                     fontSize: 14,
@@ -296,8 +298,6 @@ class _OnboardingBudgetScreenState
                             key: const ValueKey('onboarding_budget_helper'),
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              height: 1.4,
                               color: brand.mutedInk,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -309,35 +309,35 @@ class _OnboardingBudgetScreenState
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton(
-                          key: const ValueKey('onboarding_save_budget_button'),
-                          onPressed: _saving || !canSave
-                              ? null
-                              : _saveAndFinish,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(56),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.primaryFill,
-                            foregroundColor: brand.onPrimaryFill,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                        WallyTactilePress(
+                          enabled: !(_saving || !canSave),
+                          child: FilledButton(
+                            key: const ValueKey(
+                              'onboarding_save_budget_button',
                             ),
-                          ),
-                          child: Text(
-                            canSave
-                                ? 'Save ${Money.formatGhs(parsed)} budget'
-                                : 'Save budget',
-                            semanticsLabel: canSave
-                                ? 'Save ${spokenCedis(parsed)} budget'
-                                : null,
-                            style: const TextStyle(
-                              fontFeatures: [FontFeature.tabularFigures()],
+                            onPressed: _saving || !canSave
+                                ? null
+                                : _saveAndFinish,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(56),
+                              shape: const StadiumBorder(),
+                              backgroundColor: brand.primaryFill,
+                              foregroundColor: brand.onPrimaryFill,
+                            ),
+                            child: Text(
+                              canSave
+                                  ? 'Save ${Money.formatGhs(parsed)} budget'
+                                  : 'Save budget',
+                              semanticsLabel: canSave
+                                  ? 'Save ${spokenCedis(parsed)} budget'
+                                  : null,
+                              style: const TextStyle(
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ),
                         ),
@@ -348,11 +348,6 @@ class _OnboardingBudgetScreenState
                           style: TextButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: brand.ink,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
                           ),
                           child: const Text('Skip for now'),
                         ),

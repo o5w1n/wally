@@ -21,7 +21,7 @@ WallyMood todayWallyMood({
   required int? latestOccurredAtMs,
   required DateTime nowUtc,
 }) {
-  if (blur) return WallyMood.hiding;
+  if (blur) return WallyMood.peeking;
   if (justCleared) return WallyMood.celebrating;
   if (isOverBudget) return WallyMood.concerned;
   if (toSortCount > 0) return WallyMood.curious;
@@ -44,7 +44,6 @@ class TodayWally extends StatefulWidget {
     required this.toSortCount,
     required this.latestOccurredAtMs,
     required this.nowUtc,
-    this.bodyColor,
   });
 
   final bool blur;
@@ -53,7 +52,6 @@ class TodayWally extends StatefulWidget {
   final int toSortCount;
   final int? latestOccurredAtMs;
   final DateTime nowUtc;
-  final Color? bodyColor;
 
   @override
   State<TodayWally> createState() => _TodayWallyState();
@@ -104,7 +102,6 @@ class _TodayWallyState extends State<TodayWally> {
       key: const ValueKey('today_wally'),
       mood: mood,
       semanticLabel: _label(mood),
-      bodyColor: widget.bodyColor,
     );
   }
 }

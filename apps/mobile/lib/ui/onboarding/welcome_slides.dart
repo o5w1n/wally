@@ -96,7 +96,116 @@ class _Arrive extends StatelessWidget {
     );
     return Opacity(
       opacity: t,
-      child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child),
+      child: Transform.translate(
+        offset: Offset(0, 24 * (1 - t)),
+        child: WelcomeDrift(order: order, child: child),
+      ),
+    );
+  }
+}
+
+/// Runs one slow sway for the slide it wraps each time that slide becomes
+/// [active], then rests, so onboarding never moves without end (MAS-4).
+class WelcomeDriftScope extends StatefulWidget {
+  const WelcomeDriftScope({
+    super.key,
+    required this.active,
+    required this.child,
+  });
+
+  final bool active;
+  final Widget child;
+
+  @override
+  State<WelcomeDriftScope> createState() => _WelcomeDriftScopeState();
+}
+
+class _WelcomeDriftScopeState extends State<WelcomeDriftScope>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sway = AnimationController(
+    vsync: this,
+    duration: WallyMotion.drift,
+    value: 1,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _sway.value = 1;
+    } else if (widget.active && !_sway.isAnimating) {
+      _sway.forward(from: 0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(WelcomeDriftScope old) {
+    super.didUpdateWidget(old);
+    if (widget.active &&
+        !old.active &&
+        !_sway.isAnimating &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _sway.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _sway.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _WelcomeSway(sway: _sway, child: widget.child);
+}
+
+class _WelcomeSway extends InheritedWidget {
+  const _WelcomeSway({required this.sway, required super.child});
+
+  final Animation<double> sway;
+
+  @override
+  bool updateShouldNotify(_WelcomeSway old) => old.sway != sway;
+}
+
+/// Floats [child] a few pixels inside a [WelcomeDriftScope]. Neighbours with
+/// different [order] move out of step.
+class WelcomeDrift extends StatelessWidget {
+  const WelcomeDrift({super.key, required this.order, this.child});
+
+  static const int _swings = 3;
+  static const double _rise = 5;
+  static const double _tilt = 0.012;
+
+  final int order;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final sway = context
+        .dependOnInheritedWidgetOfExactType<_WelcomeSway>()
+        ?.sway;
+    if (sway == null) return child ?? const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: sway,
+      child: RepaintBoundary(child: child),
+      builder: (context, child) {
+        final t = sway.value;
+        // Eases in and dies away, so a slide starts and ends at rest.
+        final strength = math.min(t / 0.1, (1 - t) / 0.4).clamp(0.0, 1.0);
+        final angle = 2 * math.pi * _swings * t + order * 1.9;
+        return Transform.translate(
+          offset: Offset(
+            _rise * 0.4 * strength * math.cos(angle),
+            _rise * strength * math.sin(angle),
+          ),
+          child: Transform.rotate(
+            angle: _tilt * strength * math.cos(angle),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }

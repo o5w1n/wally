@@ -364,7 +364,7 @@ class _ReconciliationCard extends StatelessWidget {
 class _TransactionRow extends StatelessWidget {
   const _TransactionRow({required this.item});
 
-  static const Color _inflowEmerald = Color(0xFF0E6F5C);
+  static const Color _inflowEmerald = Color(0xFF0A5728);
 
   final TransactionWithCategory item;
 

@@ -66,8 +66,8 @@ class QuickLogRowGroup extends StatelessWidget {
       rows.add(child);
     }
     return Material(
-      color: brand.page,
-      borderRadius: BorderRadius.circular(20),
+      color: brand.inset,
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: Column(mainAxisSize: MainAxisSize.min, children: rows),
     );
@@ -253,11 +253,11 @@ class QuickLogAmountField extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = WallyTheme.semanticOf(context).mutedText;
     final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    final amountStyle = theme.textTheme.displaySmall?.copyWith(
-      fontSize: largeText ? 28.0 : 36.0,
-      fontWeight: FontWeight.w600,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    final amountStyle =
+        (largeText
+                ? theme.textTheme.headlineMedium
+                : theme.textTheme.headlineLarge)
+            ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     final labelStyle = theme.textTheme.bodyMedium?.copyWith(color: muted);
     return TextField(
       key: fieldKey,

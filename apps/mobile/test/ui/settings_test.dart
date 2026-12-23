@@ -194,6 +194,10 @@ void main() {
         find.byKey(const ValueKey('settings_categories_tile')),
         -200,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings_categories_tile')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_categories_tile')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('categories_screen')), findsOneWidget);
@@ -298,11 +302,15 @@ void main() {
       expect(bridge.openInboxCalls, greaterThan(callsBefore));
       expect(find.textContaining('Up to date:'), findsOneWidget);
 
-      // Budget editor save button uses Butter in dark mode (set earlier above).
+      // Budget editor save button uses the bright green in dark mode (set earlier above).
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('settings_budget_tile')),
         -200,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings_budget_tile')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_budget_tile')));
       await tester.pumpAndSettle();
       final saveBudgetBtn = tester.widget<FilledButton>(

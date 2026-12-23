@@ -39,10 +39,10 @@ Widget _host({required int toSort, bool blur = false}) => MaterialApp(
 
 void main() {
   group('todayWallyMood follows SM-4 priority', () {
-    test('hiding beats everything', () {
+    test('hiding the amount beats everything', () {
       expect(
         _mood(blur: true, justCleared: true, over: true, toSort: 3),
-        WallyMood.hiding,
+        WallyMood.peeking,
       );
     });
     test('celebrating beats over budget', () {

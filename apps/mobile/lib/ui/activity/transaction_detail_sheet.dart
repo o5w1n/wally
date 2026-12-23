@@ -383,6 +383,8 @@ class _TransactionDetailSheetBodyState
                       onPressed: _busy ? null : _toggleEditing,
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
+                        padding: EdgeInsets.zero,
+                        alignment: AlignmentDirectional.centerEnd,
                       ),
                       child: const Text('Edit'),
                     ),
@@ -468,10 +470,7 @@ class _TransactionDetailSheetBodyState
                   blurred: blur,
                   showSign: isInflow,
                   smallPesewas: true,
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    fontSize: 34,
-                    height: 1.15,
-                    fontWeight: FontWeight.w600,
+                  style: theme.textTheme.headlineLarge?.copyWith(
                     color: isInflow ? semantic.positive : null,
                   ),
                 ),
@@ -631,7 +630,7 @@ class _TransactionDetailSheetBodyState
           QuickLogError(quickLogOverCashText(effectiveCashPool))
         else if (_errorText != null)
           QuickLogError(_errorText!),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         WallyTactilePress(
           child: FilledButton(
             key: const ValueKey('detail_save_button'),

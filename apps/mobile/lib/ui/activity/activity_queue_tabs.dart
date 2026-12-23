@@ -10,11 +10,11 @@ import '../../providers/daily_loop_providers.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_card.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_hint.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
-import 'activity_widgets.dart';
 import 'redacted_preview_sheet.dart';
 import 'sort_sheet.dart';
 
@@ -45,12 +45,11 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
   @override
   void initState() {
     super.initState();
-    final totalMs =
-        activityRowEntranceDuration.inMilliseconds +
-        activityRowStaggerDelay.inMilliseconds * (activityMaxStaggeredRows - 1);
     _entranceController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: totalMs),
+      duration: WallyStaggeredEntrance.durationFor(
+        WallyStaggeredEntrance.maxStaggeredRows,
+      ),
       value: widget.animateOnFirstLoad ? 0 : 1,
     );
   }
@@ -148,7 +147,7 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
             children: [
               for (var i = 0; i < toSort.length; i++) ...[
                 if (i > 0) const WallyCardDivider(),
-                ActivityStaggeredRowEntrance(
+                WallyStaggeredEntrance(
                   controller: _entranceController,
                   index: i,
                   child: TransactionRow(
@@ -158,8 +157,11 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
                     nowUtc: nowUtc,
                     trailingHint: 'Tap to sort',
                     showCategory: false,
-                    onTap: () =>
-                        showSortSheet(context, txn: toSort[i].transaction),
+                    onTap: () => showSortSheet(
+                      context,
+                      txn: toSort[i].transaction,
+                      queueLength: toSort.length,
+                    ),
                   ),
                 ),
               ],
@@ -229,6 +231,7 @@ class ActivityUnrecognisedTab extends StatefulWidget {
   const ActivityUnrecognisedTab({
     super.key,
     required this.unrecognised,
+    required this.blur,
     required this.isLoading,
     required this.nowUtc,
     required this.animateOnFirstLoad,
@@ -236,6 +239,9 @@ class ActivityUnrecognisedTab extends StatefulWidget {
   });
 
   final List<RawMessage> unrecognised;
+
+  /// Messages hold amounts, so hiding amounts hides their text too.
+  final bool blur;
   final bool isLoading;
   final DateTime nowUtc;
   final bool animateOnFirstLoad;
@@ -254,12 +260,11 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
   @override
   void initState() {
     super.initState();
-    final totalMs =
-        activityRowEntranceDuration.inMilliseconds +
-        activityRowStaggerDelay.inMilliseconds * (activityMaxStaggeredRows - 1);
     _entranceController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: totalMs),
+      duration: WallyStaggeredEntrance.durationFor(
+        WallyStaggeredEntrance.maxStaggeredRows,
+      ),
       value: widget.animateOnFirstLoad ? 0 : 1,
     );
   }
@@ -346,10 +351,10 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
           guide: WallyGuide.unrecognised,
           title: "Wally couldn't read these yet",
           body:
-              "They aren't in your totals. Tap one to see it, or to share a "
-              'copy with your details hidden.',
+              "They aren't in your totals. Tap one to record it yourself, or "
+              'to share a copy with your details hidden.',
           fallback: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(
               "Wally couldn't read these yet",
               style: Theme.of(context).textTheme.bodyMedium
@@ -382,12 +387,16 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
     );
     // Standing alone as a row's second line, it starts with a capital.
     final when = '${relative[0].toUpperCase()}${relative.substring(1)}';
-    return ActivityStaggeredRowEntrance(
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final message = widget.blur
+        ? 'Message hidden'
+        : raw.body.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return WallyStaggeredEntrance(
       controller: _entranceController,
       index: itemIndex,
       child: Semantics(
         button: true,
-        label: 'Unrecognised message from ${raw.sender}, $when',
+        label: 'Unrecognised message, $when. $message',
         onTap: () => showRedactedPreviewSheet(context, raw: raw),
         excludeSemantics: true,
         child: InkWell(
@@ -417,17 +426,12 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Sender IDs are one word ("MobileMoney"); at
-                        // large text it shrinks to fit rather than breaking
-                        // mid-word.
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            raw.sender,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w500,
-                            ),
+                        Text(
+                          message,
+                          maxLines: stacked ? 3 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                         const SizedBox(height: 2),

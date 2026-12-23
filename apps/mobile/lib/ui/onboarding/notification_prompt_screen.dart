@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../../providers/app_providers.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// One-time onboarding step right after SMS permission is granted, explaining
@@ -88,7 +89,7 @@ class _NotificationPromptScreenState
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final isDark = theme.brightness == Brightness.dark;
-    final iconColor = isDark ? brand.butter : brand.deepGreen;
+    final iconColor = brand.primaryFill;
     final overlayStyle =
         (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(statusBarColor: Colors.transparent);
@@ -112,14 +113,13 @@ class _NotificationPromptScreenState
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _NudgePreview(iconColor: iconColor),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 32),
                           Semantics(
                             header: true,
                             child: Text(
                               'Sort a send without opening Wally',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
                                 color: brand.ink,
                               ),
                             ),
@@ -141,23 +141,21 @@ class _NotificationPromptScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton(
-                          key: const ValueKey(
-                            'onboarding_notifications_allow_button',
-                          ),
-                          onPressed: _submitting ? null : _onAllowPressed,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.primaryFill,
-                            foregroundColor: brand.onPrimaryFill,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                        WallyTactilePress(
+                          enabled: !_submitting,
+                          child: FilledButton(
+                            key: const ValueKey(
+                              'onboarding_notifications_allow_button',
                             ),
+                            onPressed: _submitting ? null : _onAllowPressed,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              shape: const StadiumBorder(),
+                              backgroundColor: brand.primaryFill,
+                              foregroundColor: brand.onPrimaryFill,
+                            ),
+                            child: const Text('Turn on notifications'),
                           ),
-                          child: const Text('Turn on notifications'),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
@@ -168,11 +166,6 @@ class _NotificationPromptScreenState
                           style: TextButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: brand.ink,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
                           ),
                           child: const Text('Not now'),
                         ),
@@ -214,7 +207,7 @@ class _NudgePreview extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -241,7 +234,7 @@ class _NudgePreview extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Wrap(
-                spacing: 20,
+                spacing: 16,
                 runSpacing: 8,
                 children: [
                   for (final name in const ['Food', 'Family', 'Transport'])

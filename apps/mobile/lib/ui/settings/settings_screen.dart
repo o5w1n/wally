@@ -267,15 +267,10 @@ class SettingsScreen extends ConsumerWidget {
 
     final header = Padding(
       key: const ValueKey('settings_header_band'),
-      padding: EdgeInsets.fromLTRB(20, topInset + 12, 20, 8),
+      padding: EdgeInsets.fromLTRB(16, topInset + 12, 16, 8),
       child: Semantics(
         header: true,
-        child: Text(
-          'Settings',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        child: Text('Settings', style: theme.textTheme.headlineSmall),
       ),
     );
 
@@ -404,7 +399,7 @@ class SettingsScreen extends ConsumerWidget {
           _SettingsSwitchRow(
             key: const ValueKey('settings_balance_blur_switch'),
             icon: Icons.visibility_off_outlined,
-            title: 'Hide amounts',
+            title: 'Hide all amounts',
             value: appState?.balanceBlur ?? false,
             onChanged: (val) {
               HapticFeedback.selectionClick();
@@ -515,7 +510,7 @@ class _SectionHeader extends StatelessWidget {
     return Semantics(
       header: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Text(
           title,
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -633,7 +628,7 @@ class _SettingsRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+          padding: EdgeInsets.fromLTRB(16, 8, showChevron ? 12 : 16, 8),
           child: Row(
             children: [
               _RowIcon(icon, color: color),

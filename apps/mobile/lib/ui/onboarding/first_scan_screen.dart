@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../../data/db/wally_database.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
 import 'scan_card_stack.dart';
@@ -96,7 +97,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
     final hasError = effectiveError != null && !scanState.isScanning;
     final isReady = summary != null && !scanState.isScanning && !hasError;
 
-    // Screen 08 (Payoff) always sits on Deep Green (#044035) in light and dark mode.
+    // Screen 08 (Payoff) always sits on Deep Green in light and dark mode.
     if (isReady) {
       final recent =
           ref
@@ -152,12 +153,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                   'All done',
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.headlineMedium
-                                      ?.copyWith(
-                                        fontSize: 28,
-                                        height: 1.2,
-                                        fontWeight: FontWeight.w600,
-                                        color: brand.onGreenInk,
-                                      ),
+                                      ?.copyWith(color: brand.onGreenInk),
                                 ),
                                 if (payoff != null) ...[
                                   const SizedBox(height: 24),
@@ -171,7 +167,9 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                       children: [
                                         _PayoffCountUpAmount(
                                           targetPesewas: payoff.outflowPesewas,
-                                          color: brand.butter,
+                                          color: WallyBrandPalette
+                                              .dark
+                                              .primaryFill,
                                           style: theme.textTheme.displaySmall,
                                         ),
                                         const SizedBox(height: 4),
@@ -180,7 +178,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                           textAlign: TextAlign.center,
                                           style: theme.textTheme.bodyLarge
                                               ?.copyWith(
-                                                fontSize: 16,
                                                 fontWeight: FontWeight.w500,
                                                 color: brand.onGreenInk,
                                               ),
@@ -197,8 +194,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                   ),
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontSize: 14,
-                                    height: 1.4,
                                     color: brand.onGreenMuted,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
@@ -213,20 +208,18 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                      child: FilledButton(
-                        onPressed: _finishing ? null : _continueToBudgetSetup,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(56),
-                          shape: const StadiumBorder(),
-                          backgroundColor: brand.butter,
-                          foregroundColor: brand.charcoal,
-                          textStyle: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                      child: WallyTactilePress(
+                        enabled: !_finishing,
+                        child: FilledButton(
+                          onPressed: _finishing ? null : _continueToBudgetSetup,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(56),
+                            shape: const StadiumBorder(),
+                            backgroundColor: brand.onGreenInk,
+                            foregroundColor: brand.deepGreen,
                           ),
+                          child: const Text('Continue'),
                         ),
-                        child: const Text('Continue'),
                       ),
                     ),
                   ],
@@ -281,8 +274,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               'Could not finish reading messages',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w600,
                                 color: brand.ink,
                               ),
                             ),
@@ -291,7 +282,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               effectiveError,
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 16,
                                 color: brand.mutedInk,
                               ),
                             ),
@@ -303,14 +293,11 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               size: 100,
                               card3Variant: WallyCard3Variant.deepGreen,
                             ),
-                            const SizedBox(height: 36),
+                            const SizedBox(height: 32),
                             Text(
                               'Setting up your MoMo ledger',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontSize: 24,
-                                height: 1.25,
-                                fontWeight: FontWeight.w600,
                                 color: brand.ink,
                               ),
                             ),
@@ -330,14 +317,13 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 16),
                             Text(
                               scanState.total > 0
                                   ? 'Reading your MoMo messages: ${scanState.done} of ${scanState.total}'
                                   : 'Checking your MoMo messages...',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 16,
                                 fontWeight: FontWeight.w600,
                                 color: brand.ink,
                                 fontFeatures: const [
@@ -345,12 +331,11 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                             Text(
                               'Everything stays on your phone.',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                fontSize: 14,
                                 color: brand.mutedInk,
                               ),
                             ),
@@ -361,24 +346,22 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                   ),
                   if (hasError)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          FilledButton(
-                            onPressed: _finishing ? null : _retryFirstScan,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                              shape: const StadiumBorder(),
-                              backgroundColor: brand.primaryFill,
-                              foregroundColor: brand.onPrimaryFill,
-                              textStyle: const TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                          WallyTactilePress(
+                            enabled: !_finishing,
+                            child: FilledButton(
+                              onPressed: _finishing ? null : _retryFirstScan,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52),
+                                shape: const StadiumBorder(),
+                                backgroundColor: brand.primaryFill,
+                                foregroundColor: brand.onPrimaryFill,
                               ),
+                              child: const Text('Try scan again'),
                             ),
-                            child: const Text('Try scan again'),
                           ),
                           const SizedBox(height: 8),
                           TextButton(
@@ -388,11 +371,6 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                             style: TextButton.styleFrom(
                               minimumSize: const Size.fromHeight(48),
                               foregroundColor: brand.ink,
-                              textStyle: const TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
                             ),
                             child: const Text('Use manual entry instead'),
                           ),
@@ -435,10 +413,7 @@ class _PayoffCountUpAmountState extends State<_PayoffCountUpAmount>
   void initState() {
     super.initState();
     _startTarget = widget.targetPesewas;
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
+    _controller = AnimationController(vsync: this, duration: WallyMotion.count);
   }
 
   @override
@@ -485,7 +460,7 @@ class _PayoffCountUpAmountState extends State<_PayoffCountUpAmount>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final eased = Curves.easeOutCubic.transform(_controller.value);
+        final eased = WallyMotion.easeOut.transform(_controller.value);
         final displayPesewas = _controller.isCompleted || eased >= 1.0
             ? widget.targetPesewas
             : (widget.targetPesewas * eased).round();

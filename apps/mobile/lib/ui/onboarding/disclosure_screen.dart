@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/db/tables.dart';
 import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
 
@@ -102,7 +103,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final pointIconColor = isDark ? brand.butter : brand.deepGreen;
+    final pointIconColor = brand.primaryFill;
     final overlayStyle =
         (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(statusBarColor: Colors.transparent);
@@ -142,7 +143,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                           const Center(
                             child: DisclosurePadlockIllustration(size: 112),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 32),
                           // Onboarding centres its short headlines under
                           // the illustration; the list below stays
                           // start-aligned so each line is easy to scan.
@@ -150,9 +151,6 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                             'Let Wally read your MoMo messages',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium?.copyWith(
-                              fontSize: 28,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                             ),
                           ),
@@ -163,7 +161,7 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                               borderRadius: BorderRadius.circular(24),
                             ),
                             child: Padding(
-                              padding: const EdgeInsets.all(20),
+                              padding: const EdgeInsets.all(16),
                               child: Column(
                                 children: [
                                   _DisclosurePoint(
@@ -197,24 +195,20 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                             'Android will ask to "send and view SMS". Wally can\'t send any.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              height: 1.4,
                               color: brand.mutedInk,
                             ),
                           ),
                           if (isDenied) ...[
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 24),
                             Container(
-                              padding: const EdgeInsets.all(14),
+                              padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
                                 color: brand.stepBadgeBg,
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(16),
                               ),
                               child: Text(
                                 'SMS permission was not granted. You can allow it now or choose Not now to enter transactions manually.',
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontSize: 14,
-                                  height: 1.4,
                                   color: brand.ink,
                                 ),
                               ),
@@ -225,32 +219,30 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton(
-                          onPressed: _submitting ? null : _onAllowPressed,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.primaryFill,
-                            foregroundColor: brand.onPrimaryFill,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 12,
+                        WallyTactilePress(
+                          enabled: !_submitting,
+                          child: FilledButton(
+                            onPressed: _submitting ? null : _onAllowPressed,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              shape: const StadiumBorder(),
+                              backgroundColor: brand.primaryFill,
+                              foregroundColor: brand.onPrimaryFill,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                             ),
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
+                            // ONB-1: the label names the outcome (Play
+                            // prominent disclosure), so it is never shortened.
+                            child: const Text(
+                              'Allow Wally to read MoMo messages',
+                              textAlign: TextAlign.center,
                             ),
-                          ),
-                          // ONB-1: the label names the outcome (Play
-                          // prominent disclosure), so it is never shortened.
-                          child: const Text(
-                            'Allow Wally to read MoMo messages',
-                            textAlign: TextAlign.center,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -259,11 +251,6 @@ class _DisclosureScreenState extends ConsumerState<DisclosureScreen> {
                           style: TextButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: brand.ink,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
                           ),
                           child: const Text('Not now'),
                         ),
@@ -303,15 +290,11 @@ class _DisclosurePoint extends StatelessWidget {
           padding: const EdgeInsets.only(top: 2),
           child: Icon(icon, color: iconColor, size: 22),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 16),
         Expanded(
           child: Text(
             text,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontSize: 16,
-              height: 1.4,
-              color: textColor,
-            ),
+            style: theme.textTheme.bodyLarge?.copyWith(color: textColor),
           ),
         ),
       ],

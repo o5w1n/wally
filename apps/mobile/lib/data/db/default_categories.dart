@@ -209,7 +209,7 @@ const List<CategoriesCompanion> defaultCategorySeeds = <CategoriesCompanion>[
     id: Value(DefaultCategoryIds.notSortedYet),
     name: Value('To sort'),
     slug: Value('not_sorted_yet'),
-    icon: Value('help_outline'),
+    icon: Value('person'),
     colorHex: Value('#F59E0B'),
     kind: Value(CategoryKind.spend),
     excludeFromTotals: Value(false),

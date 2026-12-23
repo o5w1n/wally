@@ -22,7 +22,6 @@ class WallyShellScaffold extends ConsumerStatefulWidget {
 
 class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
   static const int _todayBranch = 0;
-  static const int _settingsBranch = 2;
 
   bool _openingSortSheet = false;
 
@@ -70,8 +69,6 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
     final toSortCount = ref.watch(toSortCountProvider).asData?.value ?? 0;
 
     final index = widget.navigationShell.currentIndex;
-    // Logging from Settings is out of place, so `+` stays off that screen.
-    final showQuickLog = index != _settingsBranch;
 
     return PopScope(
       canPop: index == _todayBranch,
@@ -85,7 +82,7 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
           currentIndex: index,
           onSelect: _onTapDestination,
           toSortCount: toSortCount,
-          onQuickLog: showQuickLog ? () => showQuickLogSheet(context) : null,
+          onQuickLog: () => showQuickLogSheet(context),
         ),
       ),
     );

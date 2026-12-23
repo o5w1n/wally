@@ -127,11 +127,11 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 280),
+      duration: WallyMotion.standard,
     );
     final curved = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutCubic,
+      curve: WallyMotion.easeOut,
     );
     _fade = curved;
     _slide = Tween<Offset>(
@@ -176,16 +176,13 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
       children: [
         Text(
           widget.celebration.title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: brand.charcoal,
-            fontWeight: FontWeight.w700,
-          ),
+          style: theme.textTheme.titleMedium?.copyWith(color: brand.ink),
         ),
         const SizedBox(height: 4),
         Text(
           widget.celebration.body,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: brand.onButterMuted,
+            color: brand.mutedInk,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -196,14 +193,14 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
             key: const ValueKey('today_celebration_dismiss'),
             onPressed: widget.onDismiss,
             style: TextButton.styleFrom(
-              foregroundColor: brand.deepGreen,
+              foregroundColor: brand.primaryFill,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
               tapTargetSize: MaterialTapTargetSize.padded,
             ),
             child: const Text(
               'Dismiss',
-              style: TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
         ),
@@ -212,8 +209,8 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
 
     final card = Material(
       key: const ValueKey('today_celebration_card'),
-      color: brand.butter,
-      borderRadius: BorderRadius.circular(20),
+      color: brand.stepBadgeBg,
+      borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -235,7 +232,7 @@ class _TodayCelebrationCardState extends State<TodayCelebrationCard>
                 children: [
                   WallyIfShown(
                     child: Padding(
-                      padding: const EdgeInsets.only(right: 14),
+                      padding: const EdgeInsets.only(right: 16),
                       child: mascot,
                     ),
                   ),

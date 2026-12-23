@@ -46,8 +46,8 @@ class TransactionRow extends StatelessWidget {
   final bool underDayHeader;
 
   /// False where every row shares one category and action (the To sort
-  /// queue): the meta line then shows only the time. TalkBack still hears
-  /// the hint.
+  /// queue): the meta line then shows the MoMo reference, if there is one,
+  /// and the time. TalkBack still hears the hint.
   final bool showCategory;
 
   @override
@@ -65,8 +65,9 @@ class TransactionRow extends StatelessWidget {
     );
     final title = transactionTitle(item);
     final hint = trailingHint != null ? ' · $trailingHint' : '';
+    final reference = showCategory ? null : _referenceBesideTitle(txn, title);
     final subtitle = !showCategory
-        ? when
+        ? [?reference, when].join(' · ')
         : underDayHeader
         ? '${cat.name}$hint'
         : compactSubtitle
@@ -90,6 +91,7 @@ class TransactionRow extends StatelessWidget {
         item,
         blur: blur,
         nowUtc: nowUtc,
+        reference: reference,
         hint: trailingHint,
       ),
       excludeSemantics: true,
@@ -99,7 +101,7 @@ class TransactionRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 CategoryDisc(category: cat),
@@ -150,18 +152,25 @@ class TransactionRow extends StatelessWidget {
 /// A category as a solid disc: its colour as the fill, the glyph in paper or
 /// charcoal, whichever contrasts more (every seed colour reaches 4:1).
 class CategoryDisc extends StatelessWidget {
-  const CategoryDisc({super.key, required this.category, this.size = 40});
+  const CategoryDisc({
+    super.key,
+    required this.category,
+    this.size = 40,
+    this.fill,
+  });
 
   final Category category;
   final double size;
 
+  /// Replaces the category's own colour.
+  final Color? fill;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final fill = CategoryColors.resolveFill(
-      category.colorHex,
-      theme.brightness,
-    );
+    final fill =
+        this.fill ??
+        CategoryColors.resolveFill(category.colorHex, theme.brightness);
     return Container(
       width: size,
       height: size,
@@ -177,8 +186,8 @@ class CategoryDisc extends StatelessWidget {
 
 /// Paper or charcoal, whichever reads better on [fill].
 Color discGlyphColor(Color fill) {
-  const paper = Color(0xFFFFFBF2);
-  const charcoal = Color(0xFF242424);
+  final paper = WallyBrandPalette.light.paper;
+  final charcoal = WallyBrandPalette.light.charcoal;
   double ratio(Color a, Color b) {
     final la = a.computeLuminance();
     final lb = b.computeLuminance();
@@ -201,11 +210,21 @@ String transactionTitle(TransactionWithCategory item) {
   return item.category.name;
 }
 
+/// What the user typed in MoMo for [txn], unless the [title] already says it.
+String? _referenceBesideTitle(Transaction txn, String title) {
+  final reference = txn.reference?.trim();
+  if (reference == null || reference.isEmpty || reference == title.trim()) {
+    return null;
+  }
+  return reference;
+}
+
 /// The single phrase a screen reader speaks for a ledger row (A11Y-7).
 String transactionSemanticsLabel(
   TransactionWithCategory item, {
   required bool blur,
   required DateTime nowUtc,
+  String? reference,
   String? hint,
 }) {
   final txn = item.transaction;
@@ -232,6 +251,7 @@ String transactionSemanticsLabel(
     lead,
     blur ? 'amount hidden' : spokenCedis(txn.amountPesewas),
     item.category.name,
+    if (reference != null) 'reference $reference',
     AccraTime.formatRelativeDateTime(txn.occurredAt, nowUtc: nowUtc),
     ?hint,
   ].join(', ');

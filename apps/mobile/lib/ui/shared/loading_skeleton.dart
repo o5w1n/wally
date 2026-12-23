@@ -54,7 +54,7 @@ class _SkeletonRow extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
           Container(
@@ -97,7 +97,7 @@ class WallyLoadGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return AnimatedSwitcher(
-      duration: reduceMotion ? Duration.zero : WallyMotion.contentReveal,
+      duration: reduceMotion ? Duration.zero : WallyMotion.quick,
       switchInCurve: WallyMotion.easeOut,
       switchOutCurve: WallyMotion.easeOut,
       layoutBuilder: (current, previous) => Stack(

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/db/tables.dart';
 import '../../ingest/sms_bridge.dart';
 import '../../providers/app_providers.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
 
@@ -208,9 +209,6 @@ class _RestrictedSettingsScreenState
                             'Allow restricted settings',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium?.copyWith(
-                              fontSize: 28,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
                               color: brand.ink,
                             ),
                           ),
@@ -219,8 +217,6 @@ class _RestrictedSettingsScreenState
                             'Android blocks SMS permissions for apps installed outside Google Play until you allow restricted settings once.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 16,
-                              height: 1.45,
                               color: brand.mutedInk,
                             ),
                           ),
@@ -231,14 +227,14 @@ class _RestrictedSettingsScreenState
                             brand: brand,
                             textTheme: theme.textTheme,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           _RestrictedStepRow(
                             number: '2',
                             text: 'Tap the three-dot menu, then Allow restricted settings',
                             brand: brand,
                             textTheme: theme.textTheme,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           _RestrictedStepRow(
                             number: '3',
                             text: 'Return here and tap Check again',
@@ -250,7 +246,6 @@ class _RestrictedSettingsScreenState
                             Text(
                               _statusMessage!,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                fontSize: 14,
                                 color: semantic.warning,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -261,24 +256,22 @@ class _RestrictedSettingsScreenState
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton(
-                          onPressed: _busy ? null : _openAppInfo,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.primaryFill,
-                            foregroundColor: brand.onPrimaryFill,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                        WallyTactilePress(
+                          enabled: !_busy,
+                          child: FilledButton(
+                            onPressed: _busy ? null : _openAppInfo,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              shape: const StadiumBorder(),
+                              backgroundColor: brand.primaryFill,
+                              foregroundColor: brand.onPrimaryFill,
                             ),
+                            child: const Text('Open App info'),
                           ),
-                          child: const Text('Open App info'),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
@@ -286,11 +279,6 @@ class _RestrictedSettingsScreenState
                           style: TextButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
                             foregroundColor: brand.ink,
-                            textStyle: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
                           ),
                           child: const Text('Check again'),
                         ),
@@ -356,13 +344,11 @@ class _RestrictedStepRow extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 16),
         Expanded(
           child: Text(
             text,
             style: textTheme.bodyLarge?.copyWith(
-              fontSize: 16,
-              height: 1.35,
               fontWeight: FontWeight.w500,
               color: brand.ink,
             ),

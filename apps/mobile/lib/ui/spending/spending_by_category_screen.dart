@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../../data/db/default_categories.dart';
 import '../../domain/accra_cycle.dart';
 import '../../domain/category_spending.dart';
 import '../../domain/ledger_totals.dart';
@@ -15,6 +16,7 @@ import '../shared/wally_card.dart';
 import '../shared/wally_page_header.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'spending_daily_bars.dart';
@@ -46,7 +48,7 @@ class _SpendingByCategoryScreenState
     super.initState();
     _budgetBarController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 500),
+      duration: WallyMotion.count,
     );
   }
 
@@ -150,7 +152,7 @@ class _SpendingByCategoryScreenState
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Material(
         color: brand.raisedSurface,
-        shape: const StadiumBorder(),
+        shape: StadiumBorder(side: WallyTheme.cardOutline(context)),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -189,7 +191,7 @@ class _SpendingByCategoryScreenState
       WallyCard(
         key: const ValueKey('spending_summary_card'),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: _SummaryHeaderBlock(
             cycleOutflowPesewas: cycleTotals.totalOutflow,
             budgetPesewas: budgetPesewas,
@@ -238,7 +240,7 @@ class _SpendingByCategoryScreenState
               )
             else ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
                 child: SpendingDonutChart(
                   items: summary.items,
                   totalPesewas: summary.totalCategorizedSpendPesewas,
@@ -262,6 +264,23 @@ class _SpendingByCategoryScreenState
                   blur: blur,
                   onTap: () => _handleCategoryTap(item),
                 ),
+                if (item.category.id == DefaultCategoryIds.notSortedYet)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: WallyTactilePress(
+                      child: FilledButton(
+                        key: const ValueKey('spending_sort_these'),
+                        onPressed: () => context.go('/activity?tab=to_sort'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: brand.primaryFill,
+                          foregroundColor: brand.onPrimaryFill,
+                          shape: const StadiumBorder(),
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        child: const Text('Sort these'),
+                      ),
+                    ),
+                  ),
               ],
               const SizedBox(height: 8),
             ],
@@ -273,7 +292,7 @@ class _SpendingByCategoryScreenState
         WallyCard(
           key: const ValueKey('spending_daily_card'),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             child: SpendingDailyBars(
               points: dailyPoints,
               blurred: blur,
@@ -336,7 +355,6 @@ class _SummaryHeaderBlock extends StatelessWidget {
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final colors = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final budget = budgetPesewas;
 
     Widget headlineRow;
@@ -357,7 +375,6 @@ class _SummaryHeaderBlock extends StatelessWidget {
             cycleOutflowPesewas,
             blurred: blurred,
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w600,
               color: colors.onSurface,
             ),
           ),
@@ -378,9 +395,7 @@ class _SummaryHeaderBlock extends StatelessWidget {
       final barRatio = budget > 0
           ? (cycleOutflowPesewas / budget).clamp(0.0, 1.0)
           : 0.0;
-      final fillColor = isOver
-          ? semantic.negative
-          : (isDark ? const Color(0xFF149A7E) : brand.deepGreen);
+      final fillColor = isOver ? semantic.negative : brand.primaryFill;
 
       headlineRow = Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -390,13 +405,12 @@ class _SummaryHeaderBlock extends StatelessWidget {
         children: [
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
+            spacing: 8,
             children: [
               WallyMoneyText(
                 cycleOutflowPesewas,
                 blurred: blurred,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
                   color: colors.onSurface,
                 ),
               ),
@@ -421,12 +435,12 @@ class _SummaryHeaderBlock extends StatelessWidget {
 
       progressBar = ExcludeSemantics(
         child: Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.only(top: 12),
           child: AnimatedBuilder(
             animation: barAnimation,
             builder: (context, _) {
               final animatedValue =
-                  barRatio * Curves.easeOutCubic.transform(barAnimation.value);
+                  barRatio * WallyMotion.easeOut.transform(barAnimation.value);
               return ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: SizedBox(
@@ -485,8 +499,8 @@ class _CategoryLegendRow extends StatelessWidget {
     final semantic = WallyTheme.semanticOf(context);
     final isDark = theme.brightness == Brightness.dark;
     final cat = item.category;
-    final sliceColor = CategoryColors.resolveFill(
-      cat.colorHex,
+    final sliceColor = CategoryColors.resolveSpendingFill(
+      cat,
       theme.brightness,
     );
     final stacked =
@@ -564,7 +578,7 @@ class _CategoryLegendRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                CategoryDisc(category: cat),
+                CategoryDisc(category: cat, fill: sliceColor),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Padding(

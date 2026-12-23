@@ -81,6 +81,41 @@ void main() {
       expect(OtpPromoGuard.check(pinClinicReceipt), isNull);
     });
 
+    test('keeps an unread receipt that only mentions a PIN, bonus or promo', () {
+      const receipt =
+          'New wording for GHS 5.00 to SOMEBODY. Transaction Id: 90000000009. ';
+      for (final tail in [
+        'Never share your PIN.',
+        'You got a bonus.',
+        'Join our promo.',
+      ]) {
+        expect(OtpPromoGuard.check('$receipt$tail'), isNull, reason: tail);
+      }
+    });
+
+    test('still drops codes and failures that carry an amount and an id', () {
+      const base = 'GHS 5.00 to SOMEBODY. Transaction Id: 90000000009. ';
+      for (final text in [
+        '${base}Your OTP is 491202.',
+        '${base}Verification code 491202.',
+        '${base}Payment failed. Never share your PIN.',
+        '${base}Bonus not applied, transaction declined.',
+      ]) {
+        expect(OtpPromoGuard.check(text), isNotNull, reason: text);
+      }
+    });
+
+    test('needs both an amount and a transaction id to keep a message', () {
+      expect(
+        OtpPromoGuard.check('Enter your PIN to approve GHS 5.00'),
+        isNotNull,
+      );
+      expect(
+        OtpPromoGuard.check('Bonus! Transaction Id: 90000000009'),
+        isNotNull,
+      );
+    });
+
     test('rejects none of the 108 real MTN fixtures', () {
       final fixtures = loadMomoFixtures();
       expect(fixtures.length, 108);

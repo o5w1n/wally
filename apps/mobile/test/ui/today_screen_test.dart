@@ -620,6 +620,17 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('1 to sort'), findsOneWidget);
+      // Wally and the button end on the same right edge, however short the
+      // amount beside Wally is.
+      expect(
+        tester.getTopRight(find.byType(WallyMascot)).dx,
+        tester.getTopRight(pill).dx,
+      );
+      expect(
+        tester.getTopLeft(pill).dx,
+        tester.getTopLeft(find.byKey(const ValueKey('today_summary_card'))).dx +
+            16,
+      );
       expect(
         find.byKey(const ValueKey('today_unrecognised_badge')),
         findsOneWidget,
@@ -677,8 +688,8 @@ void main() {
       expect(find.text('November finished under budget'), findsOneWidget);
       expect(find.text('You stayed GH₵185 under budget.'), findsOneWidget);
 
-      // Balance blur masks the saved amount on the celebration card too.
-      await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
+      // Hiding every amount masks the saved one on the celebration card too.
+      await db.appStateDao.setBalanceBlur(true);
       await tester.pumpAndSettle();
       expect(find.text('You stayed under budget.'), findsOneWidget);
 
@@ -803,7 +814,7 @@ void main() {
       expect(backdropFinder, findsOneWidget);
       expect(
         tester.widget<ColoredBox>(backdropFinder).color,
-        todayHeroFillColor(TodayHeroTone.green),
+        todayHeroFillColor(TodayHeroTone.green, Brightness.light),
       );
 
       await tester.drag(find.byType(ListView).first, const Offset(0, -450));

@@ -8,7 +8,7 @@ import '../theme/wally_theme.dart';
 enum TodayHeroTone { green, butter, blush }
 
 /// Under budget (or no budget) is green, the last quarter of the budget is
-/// butter, over budget is blush. Integer maths only: money stays in pesewas.
+/// orange (butter), over budget is crimson (blush). Integer maths only: money stays in pesewas.
 TodayHeroTone todayHeroTone(SafeToSpendSnapshot? snapshot) {
   final budget = snapshot?.budgetPesewas;
   if (snapshot == null ||
@@ -31,65 +31,64 @@ int budgetPercentLeft({
   return ((remainingPesewas * 100) + (budgetPesewas ~/ 2)) ~/ budgetPesewas;
 }
 
-/// Ink for each fill, AA on its background (§1 of the v3 motion spec).
+/// Fill and ink for each tone, AA on each other: deep fills with pale ink in
+/// light mode, bright fills with deep ink in dark mode.
 class _ToneInk {
-  const _ToneInk({
-    required this.fill,
-    required this.ink,
-    required this.muted,
-    required this.alert,
-    required this.statusBar,
-  });
+  const _ToneInk({required this.fill, required this.ink, required this.muted});
 
   final Color fill;
   final Color ink;
   final Color muted;
-  final Color alert;
-  final SystemUiOverlayStyle statusBar;
 
-  static const _brand = WallyBrandPalette.light;
-  static const _alertRed = Color(0xFF991B1B);
-
-  static _ToneInk of(TodayHeroTone tone) => switch (tone) {
-    TodayHeroTone.green => _ToneInk(
-      fill: _brand.deepGreen,
-      ink: _brand.paper,
-      muted: _brand.onGreenMuted,
-      alert: _brand.paper,
-      statusBar: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
-    ),
-    TodayHeroTone.butter => _ToneInk(
-      fill: _brand.butter,
-      ink: _brand.charcoal,
-      muted: _brand.onButterMuted,
-      alert: _alertRed,
-      statusBar: SystemUiOverlayStyle.dark.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
-    ),
-    TodayHeroTone.blush => _ToneInk(
-      fill: _brand.blush,
-      ink: _brand.charcoal,
-      muted: _brand.onBlushMuted,
-      alert: _alertRed,
-      statusBar: SystemUiOverlayStyle.dark.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
-    ),
-  };
+  static _ToneInk of(TodayHeroTone tone, Brightness brightness) =>
+      switch ((tone, brightness)) {
+        (TodayHeroTone.green, Brightness.light) => const _ToneInk(
+          fill: Color(0xFF0A5749),
+          ink: Color(0xFFF2FFFD),
+          muted: Color(0xFFC5E3DE),
+        ),
+        (TodayHeroTone.green, Brightness.dark) => const _ToneInk(
+          fill: Color(0xFF66E3CC),
+          ink: Color(0xFF04211C),
+          muted: Color(0xFF06362D),
+        ),
+        (TodayHeroTone.butter, Brightness.light) => const _ToneInk(
+          fill: Color(0xFF8C430F),
+          ink: Color(0xFFFFF7F2),
+          muted: Color(0xFFFFEBDE),
+        ),
+        (TodayHeroTone.butter, Brightness.dark) => const _ToneInk(
+          fill: Color(0xFFE39A66),
+          ink: Color(0xFF211004),
+          muted: Color(0xFF361A06),
+        ),
+        (TodayHeroTone.blush, Brightness.light) => const _ToneInk(
+          fill: Color(0xFF8C0F24),
+          ink: Color(0xFFFFF2F4),
+          muted: Color(0xFFFFDEE3),
+        ),
+        (TodayHeroTone.blush, Brightness.dark) => const _ToneInk(
+          fill: Color(0xFFE3667B),
+          ink: Color(0xFF210409),
+          muted: Color(0xFF36060E),
+        ),
+      };
 }
 
 /// Fill colour behind the Today hero for [tone].
-Color todayHeroFillColor(TodayHeroTone tone) => _ToneInk.of(tone).fill;
+Color todayHeroFillColor(TodayHeroTone tone, Brightness brightness) =>
+    _ToneInk.of(tone, brightness).fill;
 
-/// Status-bar icon brightness style for [tone].
-SystemUiOverlayStyle todayHeroStatusBarStyle(TodayHeroTone tone) =>
-    _ToneInk.of(tone).statusBar;
+/// Status-bar icons over the hero: light on the deep light-mode fills, dark on
+/// the bright dark-mode ones.
+SystemUiOverlayStyle todayHeroStatusBarStyle(Brightness brightness) =>
+    (brightness == Brightness.dark
+            ? SystemUiOverlayStyle.dark
+            : SystemUiOverlayStyle.light)
+        .copyWith(statusBarColor: Colors.transparent);
 
 /// Edge-to-edge colour field under the status bar holding the screen title,
-/// the hide-amounts toggle and the hero content.
+/// the eye for its own amount and the hero content.
 ///
 /// Re-themes its subtree so the hero's existing text, dividers and buttons
 /// pick up the tone's ink without each widget knowing about the fill.
@@ -118,8 +117,8 @@ class TodayHeroFrame extends StatelessWidget {
       colorScheme: base.colorScheme.copyWith(
         onSurface: ink.ink,
         onSurfaceVariant: ink.muted,
-        secondaryContainer: const Color(0xFFFFD67C),
-        onSecondaryContainer: const Color(0xFF242424),
+        secondaryContainer: ink.ink,
+        onSecondaryContainer: ink.fill,
       ),
       textTheme: base.textTheme.apply(
         bodyColor: ink.ink,
@@ -133,7 +132,7 @@ class TodayHeroFrame extends StatelessWidget {
         ...base.extensions.values.where((e) => e is! WallySemanticColors),
         semantic.copyWith(
           positive: ink.ink,
-          negative: ink.alert,
+          negative: ink.ink,
           mutedText: ink.muted,
         ),
       ],
@@ -142,8 +141,8 @@ class TodayHeroFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = _ToneInk.of(tone);
     final base = Theme.of(context);
+    final ink = _ToneInk.of(tone, base.brightness);
     final topInset = MediaQuery.paddingOf(context).top;
     final themed = Theme(
       data: _themeFor(base, ink),
@@ -151,7 +150,7 @@ class TodayHeroFrame extends StatelessWidget {
         key: ValueKey('today_hero_${tone.name}'),
         color: ink.fill,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(20, topInset + 10, 12, 24),
+          padding: EdgeInsets.fromLTRB(16, topInset + 12, 8, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -160,7 +159,7 @@ class TodayHeroFrame extends StatelessWidget {
                   Expanded(
                     child: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 10,
+                      spacing: 8,
                       runSpacing: 2,
                       children: [
                         Semantics(
@@ -170,7 +169,6 @@ class TodayHeroFrame extends StatelessWidget {
                             'Today',
                             style: base.textTheme.headlineSmall?.copyWith(
                               color: ink.ink,
-                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -190,7 +188,7 @@ class TodayHeroFrame extends StatelessWidget {
                   ),
                   IconButton(
                     key: const ValueKey('today_balance_blur_button'),
-                    tooltip: blur ? 'Show amounts' : 'Hide amounts',
+                    tooltip: blur ? 'Show this amount' : 'Hide this amount',
                     constraints: const BoxConstraints(
                       minWidth: 48,
                       minHeight: 48,
@@ -208,7 +206,7 @@ class TodayHeroFrame extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Padding(padding: const EdgeInsets.only(right: 8), child: child),
             ],
           ),
@@ -217,7 +215,7 @@ class TodayHeroFrame extends StatelessWidget {
     );
     if (!annotateStatusBar) return themed;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: ink.statusBar,
+      value: todayHeroStatusBarStyle(base.brightness),
       child: themed,
     );
   }

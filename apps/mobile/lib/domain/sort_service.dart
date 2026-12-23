@@ -67,6 +67,19 @@ class DismissRawUndoToken extends UndoToken {
   });
 }
 
+/// Reverses recording an unread message by hand.
+class RecordMessageUndoToken extends UndoToken {
+  final String rawId;
+  final String txnId;
+  final int expectedUpdatedAt;
+
+  const RecordMessageUndoToken({
+    required this.rawId,
+    required this.txnId,
+    required this.expectedUpdatedAt,
+  });
+}
+
 /// Outcome of executing [SortService.undo].
 enum UndoResult {
   applied,
@@ -300,6 +313,8 @@ class SortService {
           return _undoSoftDelete(token);
         case DismissRawUndoToken():
           return _undoDismissRaw(token);
+        case RecordMessageUndoToken():
+          return _undoRecordMessage(token);
       }
     });
   }
@@ -369,6 +384,30 @@ class SortService {
     }
 
     await db.rawMessageDao.updateStatus(token.rawId, token.priorStatus);
+    return UndoResult.applied;
+  }
+
+  Future<UndoResult> _undoRecordMessage(RecordMessageUndoToken token) async {
+    final txn = await db.transactionDao.findById(token.txnId);
+    final raw = await db.rawMessageDao.findById(token.rawId);
+    if (txn == null ||
+        raw == null ||
+        txn.deletedAt != null ||
+        txn.updatedAt != token.expectedUpdatedAt ||
+        raw.transactionId != txn.id) {
+      return UndoResult.stale;
+    }
+
+    final now = _nowUtcMs();
+    await (db.update(db.transactions)..where((t) => t.id.equals(txn.id)))
+        .write(
+      TransactionsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+    await db.rawMessageDao.updateParseOutcome(
+      raw.id,
+      status: ParseStatus.unrecognised,
+      parserVersion: raw.parserVersion,
+    );
     return UndoResult.applied;
   }
 
