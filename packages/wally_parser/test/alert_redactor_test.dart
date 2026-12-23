@@ -212,6 +212,37 @@ void main() {
       expect(redactor.redact(original), expected);
     });
 
+    test('masks phone numbers written with separators', () {
+      const cases = {
+        'to 024 412 3456.': 'to 000 000 0000.',
+        'to 024-412-3456,': 'to 000-000-0000,',
+        'to 024.412.3456.': 'to 000.000.0000.',
+        'to (024) 412 3456': 'to (000) 000 0000',
+        'to +233 24 412 3456': 'to +233 00 000 0000',
+        'to +233 (0)24 412 3456': 'to +233 (0)00 000 0000',
+        'to 0 2 4 4 1 2 3 4 5 6': 'to 0 0 0 0 0 0 0 0 0 0',
+        'to 024 412 3456 GHS 50.00': 'to 000 000 0000 GHS 50.00',
+      };
+      for (final MapEntry(key: original, value: expected) in cases.entries) {
+        final result = redactor.redactWithRanges(original);
+        expect(result.text, expected);
+        expect(result.hiddenRanges, hasLength(1), reason: original);
+      }
+    });
+
+    test('does not mistake amounts, dates or short ids for phone numbers', () {
+      const unchanged = [
+        'GHS 0.00. 90000 GHS 0.25 9000 1234',
+        'Fee GHS 0.25 2026-12-01 10:15:00',
+        'at 2026-12-01 10:15:00. Reference: 12345',
+        'at 02-12-2026 10:15:00',
+        'ID: 02412 GHS 1,024.41',
+      ];
+      for (final original in unchanged) {
+        expect(redactor.redact(original), original);
+      }
+    });
+
     test('keeps short numbers like 2026 unmasked', () {
       const original = 'Payment made in 2026 for GHS 10.00. ID: 12345.';
       final result = redactor.redactWithRanges(original);

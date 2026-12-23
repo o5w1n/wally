@@ -80,6 +80,11 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _handleAppActive();
     });
+    // Housekeeping only: a failure here must not get in the way of startup.
+    ref
+        .read(ledgerExportServiceProvider)
+        .clearStaleExports()
+        .catchError((Object _) {});
   }
 
   @override

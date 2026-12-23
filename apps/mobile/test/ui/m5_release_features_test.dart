@@ -228,6 +228,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings_export_tile')));
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('settings_export_warning')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const ValueKey('settings_export_csv_tile')));
       await pumpUntil(tester, () => bridge.sharedFiles.isNotEmpty);
       await tester.pumpAndSettle();

@@ -62,7 +62,19 @@ class RedactedAlert {
 /// Masks names, free-text references, and long numeric identifiers from alert
 /// bodies while preserving template vocabulary, amounts, dates, and offsets.
 class AlertRedactor {
+  /// A Ghana phone number, with or without separators: `024 412 3456`,
+  /// `024-412-3456`, `+233 (0)24 412 3456`. It must not start on a decimal
+  /// amount or a day-month-year timestamp, or run into an amount.
+  static const String _phone =
+      r'(?<!\d)(?<!\d\.)'
+      r'(?!\d+\.\d{2}(?!\d))'
+      r'(?!\d{2}[ .\-]\d{2}[ .\-]\d{4} \d{2}:)'
+      r'(?:233[ .\u00A0\-]?(?:\(0\)[ \u00A0]?)?|0[ .\u00A0\-]?)'
+      r'[2-5](?:(?:\) ?|[ .\u00A0\-])?\d){8}'
+      r'(?!\d|\.\d{2}(?!\d))';
+
   static final RegExp _tokenPattern = RegExp(
+    '($_phone)|'
     r'((?<![\d.,])(?:\d[\d,]*\.\d+|\d{1,3}(?:,\d{3})+)(?!\d))|(\p{L}+)|(\d+)',
     unicode: true,
   );
@@ -81,7 +93,8 @@ class AlertRedactor {
   /// Unmodifiable set of lowercased vocabulary words preserved unmasked.
   Set<String> get vocabulary => _vocabulary;
 
-  /// Returns [body] with non-vocabulary words and 6+ digit numbers masked.
+  /// Returns [body] with non-vocabulary words, phone numbers and 6+ digit
+  /// numbers masked.
   String redact(String body) => redactWithRanges(body).text;
 
   /// Returns [body] redacted alongside the exact masked [RedactedRange] spans.
@@ -98,11 +111,15 @@ class AlertRedactor {
       late final String replacement;
       late final bool isHidden;
 
-      final amountGroup = match.group(1);
-      final wordGroup = match.group(2);
-      final digitsGroup = match.group(3);
+      final phoneGroup = match.group(1);
+      final amountGroup = match.group(2);
+      final wordGroup = match.group(3);
+      final digitsGroup = match.group(4);
 
-      if (amountGroup != null) {
+      if (phoneGroup != null) {
+        replacement = _maskPhone(phoneGroup);
+        isHidden = true;
+      } else if (amountGroup != null) {
         replacement = amountGroup;
         isHidden = false;
       } else if (wordGroup != null) {
@@ -143,6 +160,14 @@ class AlertRedactor {
       buffer.toString(),
       List<RedactedRange>.unmodifiable(hiddenRanges),
     );
+  }
+
+  /// Masks the digits of [phone] and keeps its separators where they were.
+  static String _maskPhone(String phone) {
+    final digit = RegExp(r'\d');
+    final masked = _maskLongDigits(phone.replaceAll(RegExp(r'\D'), ''));
+    var next = 0;
+    return phone.replaceAllMapped(digit, (_) => masked[next++]);
   }
 
   static String _maskLongDigits(String digits) {

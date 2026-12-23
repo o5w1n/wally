@@ -110,7 +110,7 @@ Future<bool> runHeadlessLiveDrain({
               txnId: txn.id,
               amountFormatted: Money.formatGhs(txn.amountPesewas),
               counterpartyName: formattedName,
-              hideAmounts: appState.balanceBlur,
+              hideAmounts: appState.balanceBlur || appState.appLockEnabled,
               suggestions: suggestions,
             );
           }

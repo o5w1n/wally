@@ -303,12 +303,20 @@ class SmsBridgeUnitTest {
             ToSortNotifier.buildToSortText("GH₵45.00", null, hideAmounts = false),
         )
         assertEquals(
-            "To Kwame Boateng",
+            "A MoMo send to sort",
             ToSortNotifier.buildToSortText("GH₵45.00", "Kwame Boateng", hideAmounts = true),
         )
         assertEquals(
-            "A MoMo send",
+            "A MoMo send to sort",
             ToSortNotifier.buildToSortText("GH₵45.00", "   ", hideAmounts = true),
+        )
+        assertEquals(
+            android.app.Notification.VISIBILITY_SECRET,
+            ToSortNotifier.toSortVisibility(hideAmounts = false),
+        )
+        assertEquals(
+            android.app.Notification.VISIBILITY_PRIVATE,
+            ToSortNotifier.toSortVisibility(hideAmounts = true),
         )
         assertEquals(
             "Sorted as Food & Market",
