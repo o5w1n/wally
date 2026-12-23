@@ -256,6 +256,26 @@ void main() {
     },
   );
 
+  test('runHeadlessLiveDrain hides notification details while app lock is on',
+      () async {
+    await db.appStateDao.setAppLockEnabled(true);
+    bridge.pending = const [
+      PendingSmsRecord(
+        address: 'MobileMoney',
+        body: transferOutSms,
+        receivedAtUtcMs: 1790000001000,
+      ),
+    ];
+
+    await runHeadlessLiveDrain(
+      db: db,
+      bridge: bridge,
+      pipeline: IngestionPipeline(db: db),
+    );
+
+    expect(bridge.notifications.single.hideAmounts, isTrue);
+  });
+
   test(
     'runHeadlessLiveDrain passes hideAmounts and up to 3 deduped suggestions',
     () async {

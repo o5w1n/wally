@@ -154,6 +154,25 @@ void main() {
     },
   );
 
+  test('clearStaleExports removes only files older than an hour', () async {
+    final old = await service.writeExportFile(format: 'csv', baseDir: tempDir);
+    final recent = await service.writeExportFile(
+      format: 'json',
+      baseDir: tempDir,
+    );
+    final now = DateTime.utc(2026, 12, 12, 18, 0);
+    await old.setLastModified(now.subtract(const Duration(minutes: 61)));
+    await recent.setLastModified(now.subtract(const Duration(minutes: 59)));
+
+    await service.clearStaleExports(baseDir: tempDir);
+    expect(old.existsSync(), isFalse);
+    expect(recent.existsSync(), isTrue);
+
+    // Nothing on disk is a no-op.
+    await service.clearExports(baseDir: tempDir);
+    await service.clearStaleExports(baseDir: tempDir);
+  });
+
   test('clearExports removes every written export file', () async {
     await service.writeExportFile(format: 'csv', baseDir: tempDir);
     await service.writeExportFile(format: 'json', baseDir: tempDir);

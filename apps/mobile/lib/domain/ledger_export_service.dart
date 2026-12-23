@@ -167,6 +167,19 @@ class LedgerExportService {
     }
   }
 
+  /// Deletes export files older than an hour. Newer ones stay, because the app
+  /// they were shared to may still be reading them.
+  Future<void> clearStaleExports({Directory? baseDir}) async {
+    final exportsDir = await _exportsDir(baseDir);
+    if (!await exportsDir.exists()) return;
+    final cutoff = _nowUtc().subtract(const Duration(hours: 1));
+    await for (final entry in exportsDir.list()) {
+      if (entry is File && (await entry.lastModified()).isBefore(cutoff)) {
+        await entry.delete();
+      }
+    }
+  }
+
   Future<Directory> _exportsDir(Directory? baseDir) async {
     final root = baseDir ?? defaultExportDir ?? await getTemporaryDirectory();
     return Directory(p.join(root.path, 'exports'));

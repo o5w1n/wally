@@ -133,6 +133,7 @@ abstract interface class SmsBridge {
   Future<void> scheduleDailyCatchUp();
 
   /// Posts a heads-up notification prompting the user to sort a new send.
+  /// With [hideAmounts] it shows neither the amount nor the counterparty.
   Future<void> postToSortNotification({
     required String txnId,
     required String amountFormatted,

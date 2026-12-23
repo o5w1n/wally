@@ -173,6 +173,14 @@ Future<void> showExportLedgerSheet(
                   color: semantic.mutedText,
                 ),
               ),
+              const SizedBox(height: 8),
+              Text(
+                'The file shows names, amounts, balances and notes, and may '
+                'include phone numbers. Anyone you send it to can read it.',
+                key: const ValueKey('settings_export_warning'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium,
+              ),
               const SizedBox(height: 16),
               const Divider(height: 1),
               ListTile(

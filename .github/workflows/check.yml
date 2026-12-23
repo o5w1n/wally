@@ -36,3 +36,8 @@ jobs:
           cache: true
       - run: flutter build apk --debug
         working-directory: apps/mobile
+      # Never shared: with no signing key here, this build falls back to the debug key.
+      - run: flutter build apk --release
+        working-directory: apps/mobile
+      - name: Release build must not have internet access
+        run: bash scripts/check-apk-permissions.sh apps/mobile/build/app/outputs/flutter-apk/app-release.apk

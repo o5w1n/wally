@@ -60,13 +60,17 @@ object ToSortNotifier {
         counterpartyName: String?,
         hideAmounts: Boolean,
     ): String {
+        if (hideAmounts) return PUBLIC_NOTIFICATION_TEXT
         val cleaned = counterpartyName?.trim()
-        return if (hideAmounts) {
-            if (!cleaned.isNullOrEmpty()) "To $cleaned" else "A MoMo send"
-        } else {
-            if (!cleaned.isNullOrEmpty()) "$amountFormatted to $cleaned" else "$amountFormatted send"
-        }
+        return if (!cleaned.isNullOrEmpty()) "$amountFormatted to $cleaned" else "$amountFormatted send"
     }
+
+    /**
+     * A phone set to show all notification content ignores the public version of a PRIVATE
+     * notification, so one that carries a name and amount is SECRET: kept off a secure lock screen.
+     */
+    fun toSortVisibility(hideAmounts: Boolean): Int =
+        if (hideAmounts) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_SECRET
 
     fun buildSortedConfirmationText(categoryName: String): String =
         "Sorted as ${categoryName.trim()}"
@@ -142,7 +146,7 @@ object ToSortNotifier {
             .setContentIntent(bodyPendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setVisibility(toSortVisibility(hideAmounts))
             .setPublicVersion(publicNotification)
 
         suggestions
