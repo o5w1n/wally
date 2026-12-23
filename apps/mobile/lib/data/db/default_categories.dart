@@ -217,3 +217,32 @@ const List<CategoriesCompanion> defaultCategorySeeds = <CategoriesCompanion>[
     sortOrder: Value(17),
   ),
 ];
+
+/// Short names for the default categories, for alert buttons. Android gives
+/// three buttons one row and cuts a longer label short ("Transport &…").
+const _alertButtonLabels = {
+  'Food & Market': 'Food',
+  'Transport & Fuel': 'Transport',
+  'Utilities & Bills': 'Bills',
+  'Airtime & Data': 'Airtime',
+  'Rent & Housing': 'Rent',
+  'Health & Pharmacy': 'Health',
+  'Entertainment': 'Fun',
+  'Family & Gifts': 'Family',
+  'Savings & Investments': 'Savings',
+  'Loan Repayments': 'Loans',
+};
+
+/// The label for a category's alert button. A name the user chose is shown as
+/// typed, and a short name one of [otherNames] already uses is not taken.
+String alertButtonLabel(
+  String name, {
+  Iterable<String> otherNames = const [],
+}) {
+  final short = _alertButtonLabels[name];
+  if (short == null) return name;
+  final taken = otherNames.any(
+    (other) => other.trim().toLowerCase() == short.toLowerCase(),
+  );
+  return taken ? name : short;
+}

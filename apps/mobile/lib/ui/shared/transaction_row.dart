@@ -11,7 +11,8 @@ export '../../core/display_name.dart';
 
 /// Text scale at which the amount moves under the title instead of beside it
 /// (A11Y-5): from here a long amount no longer fits beside a readable title.
-const double _stackedTextScale = 1.5;
+/// Just under Android's 1.3 step, which can arrive as 1.2999.
+const double _stackedTextScale = 1.25;
 
 /// One ledger row for Today and Activity.
 ///

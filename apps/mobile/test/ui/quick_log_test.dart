@@ -644,4 +644,89 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  Future<void> typeQuickLog(WidgetTester tester, String text) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('quick_log_text_field')),
+      text,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<List<TransactionWithCategory>> savedRows() => db.transactionDao
+      .listActiveInRange(0, fixedNow.millisecondsSinceEpoch + 100000);
+
+  testWidgets('An unknown word keeps the amount and asks for a category', (
+    tester,
+  ) async {
+    await typeQuickLog(tester, '15 zobolo');
+
+    expect(find.byKey(const ValueKey('quick_log_helper')), findsNothing);
+    expect(find.text('GH₵15.00'), findsOneWidget);
+    expect(find.text('No category yet'), findsOneWidget);
+    expect(find.text('Save GH₵15.00 expense'), findsNothing);
+
+    // The button asks first and saves nothing.
+    final button = find.byKey(const ValueKey('quick_log_confirm_button'));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(await savedRows(), isEmpty);
+    await tester.tap(
+      find.byKey(const ValueKey('quick_log_pick_category_dining_out')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save GH₵15.00 expense'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    final saved = (await savedRows()).single;
+    expect(saved.transaction.amountPesewas, 1500);
+    expect(saved.transaction.note, 'zobolo');
+    expect(saved.category.id, DefaultCategoryIds.diningOut);
+  });
+
+  testWidgets('Income needs no category question', (tester) async {
+    await typeQuickLog(tester, '15 zobolo');
+    await tester.tap(find.byKey(const ValueKey('quick_log_direction_inflow')));
+    await tester.pumpAndSettle();
+    expect(find.text('Save GH₵15.00 income'), findsOneWidget);
+  });
+
+  testWidgets('Two amounts ask for one, not for an amount', (tester) async {
+    await typeQuickLog(tester, '15 20 waakye');
+    expect(
+      find.text('Type one amount at a time, or use the full form'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('quick_log_confirm_button')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('A bare amount is not repeated as its own note', (tester) async {
+    await typeQuickLog(tester, '15');
+    expect(find.byIcon(Icons.notes), findsNothing);
+  });
+
+  testWidgets('The chosen category chip shows its tick without the icon', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick_log_mode_toggle')));
+    await tester.pumpAndSettle();
+
+    final chips = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip));
+    expect(chips.where((c) => c.selected), hasLength(1));
+    for (final chip in chips) {
+      expect(chip.avatar == null, chip.selected);
+      expect(chip.showCheckmark, isNot(isFalse));
+    }
+  });
 }

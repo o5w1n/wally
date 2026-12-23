@@ -119,33 +119,30 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
     return result;
   }
 
-  String _resolveCategoryId(QuickLogDraft draft, List<Category> categories) {
-    if (_overrideCategoryId != null &&
-        categories.any((c) => c.id == _overrideCategoryId)) {
-      return _overrideCategoryId!;
+  /// The category the user picked, or the parsed one unless they flipped the
+  /// direction away from what the parser read. Null when Wally doesn't know
+  /// the words: the sheet then asks instead of guessing.
+  String? _quickCategoryId(QuickLogDraft draft, List<Category> categories) {
+    final picked = _overrideCategoryId;
+    if (picked != null && categories.any((c) => c.id == picked)) return picked;
+    final direction = _overrideDirection ?? draft.direction;
+    if (direction == draft.direction) {
+      final parsed = categories
+          .where((c) => c.slug == draft.categorySlug)
+          .firstOrNull;
+      if (parsed != null) return parsed.id;
     }
-    final slug = draft.categorySlug;
-    if (slug != null) {
-      for (final c in categories) {
-        if (c.slug == slug) return c.id;
-      }
-    }
-    if (draft.direction == Direction.inflow) {
-      return DefaultCategoryIds.income;
-    }
-    return DefaultCategoryIds.foodMarket;
+    return direction == Direction.inflow ? DefaultCategoryIds.income : null;
   }
 
-  /// The parsed category, unless the user picked one or flipped the
-  /// direction away from what the parser read.
-  String _quickCategoryId(QuickLogDraft draft, List<Category> categories) {
-    final direction = _overrideDirection ?? draft.direction;
-    if (_overrideCategoryId == null && direction != draft.direction) {
-      return direction == Direction.inflow
-          ? DefaultCategoryIds.income
-          : DefaultCategoryIds.foodMarket;
+  Future<void> _pickQuickCategory(
+    List<Category> categories,
+    String? currentCategoryId,
+  ) async {
+    final chosen = await _pickCategory(categories, currentCategoryId);
+    if (chosen != null && mounted) {
+      setState(() => _overrideCategoryId = chosen.id);
     }
-    return _resolveCategoryId(draft, categories);
   }
 
   void _switchToManual({
@@ -163,7 +160,8 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       _manualAmountController.text = Money.formatPlain(draft.amountPesewas!);
     }
     _manualDirection = direction;
-    _manualCategoryId = _quickCategoryId(draft, categories);
+    _manualCategoryId =
+        _quickCategoryId(draft, categories) ?? DefaultCategoryIds.foodMarket;
     _manualDrawFromCashPool =
         direction == Direction.outflow &&
         (_overrideDrawFromCashPool ?? draft.drawFromCashPool);
@@ -175,7 +173,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
 
   Future<Category?> _pickCategory(
     List<Category> categories,
-    String currentCategoryId,
+    String? currentCategoryId,
   ) async {
     final selectable = categories
         .where((c) => c.id != DefaultCategoryIds.notSortedYet)
@@ -358,10 +356,16 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
       hasCashPool: cashPoolRemaining > 0,
       counterpartyRules: _ruleSlugMap(categories, rules),
     );
-    final isHighConfidence =
-        draft.confidence >= 0.75 &&
+    // One clear amount is enough to go on. Unknown words score below the
+    // parser's 0.75 but only leave the category open.
+    final hasOneAmount =
+        draft.confidence >= 0.6 &&
         draft.amountPesewas != null &&
         draft.amountPesewas! > 0;
+    // With nothing but an amount typed, the parser hands it back as the note.
+    final quickNote = Money.tryParsePesewas(draft.note) == null
+        ? draft.note
+        : '';
     final quickDirection = _overrideDirection ?? draft.direction;
     final quickCategoryId = _quickCategoryId(draft, categories);
     final quickCategory = categories
@@ -477,7 +481,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
             )
           : QuickLogPinnedLayout(
               footer: [
-                if (isHighConfidence) ...[
+                if (hasOneAmount) ...[
                   if (quickExceedsPool)
                     QuickLogError(quickLogOverCashText(cashPoolRemaining))
                   else if (_errorText != null)
@@ -488,6 +492,8 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                       key: const ValueKey('quick_log_confirm_button'),
                       onPressed: _busy || quickExceedsPool
                           ? null
+                          : quickCategoryId == null
+                          ? () => _pickQuickCategory(categories, null)
                           : () => _saveTransaction(
                               amountPesewas: draft.amountPesewas!,
                               direction: quickDirection,
@@ -495,9 +501,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                               occurredAtUtcMs: ref
                                   .read(clockProvider)()
                                   .millisecondsSinceEpoch,
-                              note: draft.note.isEmpty
-                                  ? quickText.trim()
-                                  : draft.note,
+                              note: quickNote,
                               drawFromCashPool: quickDrawFromCash,
                               source: TxnSource.quickLog,
                               cashPoolRemaining: cashPoolRemaining,
@@ -509,8 +513,10 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                         minimumSize: const Size.fromHeight(52),
                       ),
                       child: Text(
-                        'Save ${Money.formatGhs(draft.amountPesewas!)} '
-                        '${quickDirection == Direction.outflow ? 'expense' : 'income'}',
+                        quickCategoryId == null
+                            ? 'Choose a category'
+                            : 'Save ${Money.formatGhs(draft.amountPesewas!)} '
+                                  '${quickDirection == Direction.outflow ? 'expense' : 'income'}',
                         style: const TextStyle(
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
@@ -554,7 +560,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                     });
                   },
                 ),
-                if (isHighConfidence) ...[
+                if (hasOneAmount) ...[
                   Column(
                     key: const ValueKey('quick_log_parse_strip'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -585,26 +591,36 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                             QuickLogCategoryRow(
                               key: const ValueKey('quick_log_category_pill'),
                               category: quickCategory,
-                              onTap: () async {
-                                final chosen = await _pickCategory(
-                                  categories,
-                                  quickCategory.id,
-                                );
-                                if (chosen != null && mounted) {
-                                  setState(
-                                    () => _overrideCategoryId = chosen.id,
-                                  );
-                                }
-                              },
+                              onTap: () => _pickQuickCategory(
+                                categories,
+                                quickCategory.id,
+                              ),
+                            )
+                          else if (quickCategoryId == null)
+                            QuickLogRow(
+                              key: const ValueKey('quick_log_no_category'),
+                              leading: Icon(
+                                Icons.category_outlined,
+                                size: 22,
+                                color: semantic.mutedText,
+                              ),
+                              label: 'No category yet',
+                              muted: true,
+                              onTap: () => _pickQuickCategory(categories, null),
+                              trailing: Icon(
+                                Icons.chevron_right,
+                                size: 20,
+                                color: semantic.mutedText,
+                              ),
                             ),
-                          if (draft.note.isNotEmpty)
+                          if (quickNote.isNotEmpty)
                             QuickLogRow(
                               leading: Icon(
                                 Icons.notes,
                                 size: 22,
                                 color: semantic.mutedText,
                               ),
-                              label: draft.note,
+                              label: quickNote,
                               muted: true,
                             ),
                           if (quickDirection == Direction.outflow &&
@@ -626,7 +642,9 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   Text(
                     quickText.trim().isEmpty
                         ? 'Like "20 trotro" or "500 salary"'
-                        : 'Add an amount, or use the full form',
+                        : draft.amountPesewas == null
+                        ? 'Add an amount, or use the full form'
+                        : 'Type one amount at a time, or use the full form',
                     key: const ValueKey('quick_log_helper'),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: semantic.mutedText,

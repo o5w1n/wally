@@ -361,7 +361,20 @@ void main() {
       expect(posted.suggestions, hasLength(3));
       expect(posted.suggestions.map((s) => s.id).toSet(), hasLength(3));
       expect(posted.suggestions.first.id, DefaultCategoryIds.foodMarket);
-      expect(posted.suggestions.first.name, 'Food & Market');
+      // Android cuts longer labels short when three share a row.
+      expect(posted.suggestions.first.name, 'Food');
     },
   );
+
+  test('alert buttons shorten default names only', () {
+    expect(alertButtonLabel('Transport & Fuel'), 'Transport');
+    expect(alertButtonLabel('Dining Out'), 'Dining Out');
+    // Names the user chose stay as typed.
+    expect(alertButtonLabel('Mum & Dad'), 'Mum & Dad');
+    // Two buttons never read the same.
+    expect(
+      alertButtonLabel('Food & Market', otherNames: ['food']),
+      'Food & Market',
+    );
+  });
 }

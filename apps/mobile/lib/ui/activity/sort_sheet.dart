@@ -423,7 +423,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
       final totalChanged = combinedToken.snapshots.length;
       final batchCount = totalChanged - 1;
       final message = batchCount > 0
-          ? '$batchCount past sends moved to ${cat.name}'
+          ? '$batchCount past ${batchCount == 1 ? 'send' : 'sends'} moved to ${cat.name}'
           : 'Always using ${cat.name} for $_counterpartyLabel';
       widget.onComplete((token: combinedToken, message: message));
     } finally {
@@ -692,11 +692,34 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                               ),
                           ],
                         );
+                        // The tints share one height, so a one-line name
+                        // beside a two-line name still reads as a row.
+                        Widget guessRow() => IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final (i, cat) in guesses.indexed) ...[
+                                if (i > 0) const SizedBox(width: gap),
+                                SizedBox(
+                                  width: tileWidth,
+                                  child: _SortTile(
+                                    key: ValueKey('sort_category_${cat.slug}'),
+                                    category: cat,
+                                    suggested: true,
+                                    onTap: _busy
+                                        ? null
+                                        : () => _onTapCategory(cat),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (guesses.isNotEmpty) ...[
-                              grid(guesses, true),
+                              columns == 1 ? grid(guesses, true) : guessRow(),
                               const SizedBox(height: 8),
                             ],
                             grid(rest, false, includeAddTile: true),

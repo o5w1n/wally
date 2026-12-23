@@ -13,6 +13,8 @@ import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/shared/wally_mascot.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../support/montserrat.dart';
+
 class _FakeSmsBridge implements SmsBridge {
   String? sharedText;
   String? sharedSubject;
@@ -225,6 +227,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(
         find.byKey(const ValueKey('wally_undo_countdown_bar')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('1 past send moved to Food & Market'),
         findsOneWidget,
       );
 
@@ -794,4 +800,51 @@ void main() {
       expect(find.byKey(const ValueKey('txn_row_t-rm-1')), findsOneWidget);
     },
   );
+
+  testWidgets('Suggested categories share one height', (tester) async {
+    // Which names wrap depends on the real font's width.
+    await tester.runAsync(loadMontserrat);
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final ts = DateTime.utc(2026, 12, 22, 10).millisecondsSinceEpoch;
+    Future<void> send(String id, String category, {bool edited = false}) =>
+        db.transactionDao.insertTransaction(
+          TransactionsCompanion.insert(
+            id: id,
+            provider: 'MTN_MOMO',
+            dedupKey: 'MTN_MOMO|$id',
+            type: const Value(TransactionType.transferOut),
+            direction: Direction.outflow,
+            amountPesewas: 4500,
+            counterpartyName: const Value('KWAME BOATENG'),
+            reference: const Value('trotro'),
+            occurredAt: ts,
+            categoryId: category,
+            userEdited: Value(edited),
+            source: TxnSource.smsLive,
+            createdAt: ts,
+            updatedAt: ts,
+          ),
+        );
+    // Shopping fits one line; the reference brings in Transport & Fuel,
+    // which needs two.
+    await send('past', DefaultCategoryIds.shopping, edited: true);
+    await send('new', DefaultCategoryIds.notSortedYet);
+
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('today_to_sort_badge')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('txn_row_new')));
+    await tester.pumpAndSettle();
+
+    final tints = find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.hint == 'Suggested',
+    );
+    expect(tints, findsAtLeastNWidgets(2));
+    final heights = {
+      for (final e in tints.evaluate()) e.size!.height.round(),
+    };
+    expect(heights, hasLength(1));
+  });
 }

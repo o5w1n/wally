@@ -801,6 +801,71 @@ void main() {
       },
     );
 
+    Future<void> scanInbox(WidgetTester tester, List<String> bodies) async {
+      bridge.nextRequestOutcome = PermissionRequestOutcome.granted;
+      bridge.inboxRecords = [
+        for (final (i, body) in bodies.indexed)
+          InboxSmsRecord(
+            smsId: i + 1,
+            address: 'MobileMoney',
+            body: body,
+            dateUtcMs: 1790000000000 + i,
+          ),
+      ];
+      await openDisclosure(tester);
+      await tester.tap(find.text('Allow Wally to read MoMo messages'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a scan with no MoMo messages says so and can run again', (
+      tester,
+    ) async {
+      await scanInbox(tester, const []);
+
+      expect(find.text('No MoMo messages found'), findsOneWidget);
+      expect(find.text('All done'), findsNothing);
+      expect(find.text('0 transactions found'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
+
+      bridge.inboxRecords = const [
+        InboxSmsRecord(
+          smsId: 1,
+          address: 'MobileMoney',
+          body: sampleSms1,
+          dateUtcMs: 1790000000000,
+        ),
+      ];
+      await tester.tap(find.text('Scan again'));
+      await tester.pumpAndSettle();
+      expect(find.text('All done'), findsOneWidget);
+      expect(find.text('1 transaction found'), findsOneWidget);
+      expect(find.text('Scan again'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a scan that only finds OTPs says there are no payments', (
+      tester,
+    ) async {
+      await scanInbox(tester, const ['Your OTP is 100004. Do not share.']);
+      expect(find.text('No MoMo payments found'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a scan that reads nothing points to Unrecognised', (
+      tester,
+    ) async {
+      await scanInbox(tester, const [
+        'MTN MoMo: unexpected system notice xyz 123',
+      ]);
+      expect(find.text('No payments read yet'), findsOneWidget);
+      expect(find.textContaining('could not read 1 message.'), findsOneWidget);
+      expect(find.textContaining('Unrecognised'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
     testWidgets(
       'FirstScanScreen shows recovery UI instead of 0 of 0 progress when runFirstScan() returns null',
       (tester) async {
