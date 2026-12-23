@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #0a0a0a;
+  --color-green: #0a5749;
+  --color-night: #04211c;
+  --color-ink: #06362d;
+  --color-muted: #27574e;
+  --color-mist: #edf3f1;
+  --color-mint: #66e3cc;
+  --color-blush: #ffe5e5;
+  --color-orange: #e39a66;
+  --color-rust: #8c430f;
+  --color-bark: #211004;
+  /* The one-glyph ₵ files go first: next/font puts an Arial fallback inside the main families, and Arial has a ₵. */
+  --font-sans: var(--font-montserrat-cedi), var(--font-montserrat), sans-serif;
+  --font-display: var(--font-anybody-cedi), var(--font-anybody), sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-green);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    overflow-x: clip;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-white);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 8px var(--color-night);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-display);
+    font-weight: 850;
+    font-stretch: 108%;
+    line-height: 0.94;
+    letter-spacing: -0.025em;
+  }
+
+  /* Wally sits between the coloured sections and everything you read or press. */
+  .wally-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    width: 100%;
+    height: 100lvh;
+    pointer-events: none;
+  }
+  .above-wally {
+    position: relative;
+    z-index: 20;
+  }
+  .wally-spot {
+    position: absolute;
+    aspect-ratio: 699 / 643;
+    pointer-events: none;
+  }
+  @media (scripting: enabled) {
+    html:not(.wally-flat-on) .wally-flat {
+      visibility: hidden;
+    }
+  }
+
+  .hero-title {
+    font-size: min(15vw, 11svh);
+    font-stretch: 84%;
+  }
+  .hero-title > span {
+    display: block;
+    white-space: nowrap;
+  }
+  .spot-hero {
+    left: 50%;
+    bottom: -13svh;
+    width: min(112vw, 52svh);
+    translate: -50% 0;
+  }
+  .spot-read {
+    left: 50%;
+    bottom: 3svh;
+    width: min(44vw, 21svh);
+    translate: -50% 0;
+  }
+  .spot-day {
+    left: 50%;
+    bottom: 4svh;
+    width: min(56vw, 30svh);
+    translate: -50% 0;
+  }
+  .spot-secret {
+    left: 50%;
+    bottom: 36svh;
+    width: max(196vw, 62svh);
+    translate: -50% 0;
+  }
+  .spot-join {
+    left: 50%;
+    top: 5rem;
+    width: min(56vw, 28svh);
+    translate: -50% 0;
+  }
+
+  @media (min-width: 900px) {
+    .hero-title {
+      font-size: min(8.4vw, 15svh);
+      font-stretch: 98%;
+    }
+    .spot-hero {
+      left: 63%;
+      bottom: -36svh;
+      width: min(66vw, 100svh);
+    }
+    .spot-read {
+      left: 79%;
+      bottom: 16svh;
+      width: min(30vw, 52svh);
+    }
+    .spot-day {
+      left: 80%;
+      bottom: 8svh;
+      width: min(30vw, 48svh);
+    }
+    .spot-secret {
+      bottom: -10svh;
+      width: max(148vw, 210svh);
+    }
+    .spot-join {
+      top: auto;
+      left: 76%;
+      bottom: 2rem;
+      width: min(34vw, 58svh);
+    }
+  }
+
+  /* One load-in: the headline is squeezed until Wally has come up under it. */
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-title > span {
+      animation: unsqueeze 1100ms cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+    }
+    .hero-title > span:nth-child(2) {
+      animation-delay: 70ms;
+    }
+    .hero-title > span:nth-child(3) {
+      animation-delay: 140ms;
+    }
+  }
+  @keyframes unsqueeze {
+    from {
+      font-stretch: 60%;
+    }
+  }
+
+  .panel-stack {
+    display: grid;
+    gap: 4rem;
+    padding: 10svh 1.25rem 28svh;
+  }
+  @media (min-width: 900px) {
+    .panel-stack {
+      width: 60%;
+      height: 100%;
+      align-content: center;
+      padding: 6rem 2.5rem;
+    }
+  }
+  .secret-question {
+    min-height: 100svh;
+    padding-block: 13svh 0;
+  }
+  /* The headline goes exactly where a mouth would. */
+  .secret-mouth {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(36svh + 13vw);
+  }
+  .secret-answer {
+    opacity: calc(1 - var(--let-go, 0) * 4);
+  }
+  .secret-proof {
+    position: absolute;
+    inset-inline: 0;
+    top: 68svh;
+  }
+  @media (min-width: 900px) {
+    .secret-mouth {
+      bottom: calc(7svh + 7rem);
+    }
+    .secret-proof {
+      top: auto;
+      bottom: 6svh;
+    }
+  }
+  .secret-face {
+    position: relative;
+    height: 100svh;
+    overflow: clip;
+  }
+
+  /* Scroll-told scenes. Without scripts, or with reduced motion, they are plain stacked sections. */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 560px) {
+    .scene-read {
+      height: 340lvh;
+    }
+    .scene-secret {
+      height: 380lvh;
+    }
+    .scene-stick {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      overflow: clip;
+    }
+    .panel-stack {
+      gap: 0;
+    }
+    .panel-stack > * {
+      grid-area: 1 / 1;
+    }
+    .panel-after > *,
+    .secret-answer > * {
+      opacity: 0;
+    }
+    .secret-question {
+      position: absolute;
+      inset: 0 0 auto;
+      min-height: 0;
+      opacity: 0;
+    }
+    .secret-face .wally-flat {
+      opacity: 0;
+    }
+  }
+}
