@@ -624,18 +624,56 @@ class WallyMoneyText extends StatelessWidget {
   /// exact.
   final bool smallPesewas;
 
+  /// The width this figure needs on one line at the current text size, so a
+  /// layout can move it to its own line before it breaks in the middle.
+  static double widthOf(
+    BuildContext context,
+    int pesewas, {
+    bool blurred = false,
+    bool showSign = false,
+    TextStyle? style,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: _format(pesewas, blurred: blurred, showSign: showSign),
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(_tabular(context, style)),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  static String _format(
+    int pesewas, {
+    required bool blurred,
+    required bool showSign,
+    bool trimZeroDecimals = false,
+  }) => blurred
+      ? 'GH₵ ••••'
+      : Money.formatGhs(
+          pesewas,
+          showSign: showSign,
+          trimZeroDecimals: trimZeroDecimals,
+        );
+
+  static TextStyle _tabular(BuildContext context, TextStyle? style) =>
+      (style ?? Theme.of(context).textTheme.bodyLarge ?? const TextStyle())
+          .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
   @override
   Widget build(BuildContext context) {
-    final formatted = blurred
-        ? 'GH₵ ••••'
-        : Money.formatGhs(
-            pesewas,
-            showSign: showSign,
-            trimZeroDecimals: trimZeroDecimals,
-          );
-    final baseStyle =
-        (style ?? Theme.of(context).textTheme.bodyLarge ?? const TextStyle())
-            .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final formatted = _format(
+      pesewas,
+      blurred: blurred,
+      showSign: showSign,
+      trimZeroDecimals: trimZeroDecimals,
+    );
+    final baseStyle = _tabular(context, style);
     final semanticsLabel = blurred ? 'amount hidden' : spokenCedis(pesewas);
     final point = formatted.lastIndexOf('.');
     if (!smallPesewas || blurred || point < 0) {

@@ -11,7 +11,7 @@ Future<Category?> showCategoryPickerSheet(
   BuildContext context, {
   required String title,
   required List<Category> categories,
-  required String currentCategoryId,
+  required String? currentCategoryId,
   required String keyPrefix,
 }) {
   return showWallySheet<Category>(

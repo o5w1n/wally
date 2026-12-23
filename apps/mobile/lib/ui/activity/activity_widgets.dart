@@ -5,24 +5,50 @@ import '../theme/wally_theme.dart';
 
 enum ActivityDirectionFilter { all, outflow, inflow }
 
-/// Text scale at which multi-column strips stack vertically (A11Y-5).
-const double activityStackedFilterScale = 1.5;
-
 /// Compact Money in · Money out · Fees summary strip for the selected cycle.
+///
+/// Money in and Money out share a line only while both figures fit whole.
+/// Long amounts and larger text move them to a line each (A11Y-5).
 class ActivitySummaryStrip extends StatelessWidget {
   const ActivitySummaryStrip({
     super.key,
     required this.totals,
     required this.blur,
-    required this.stacked,
   });
 
   final PeriodTotals totals;
   final bool blur;
-  final bool stacked;
+
+  static const double _columnGap = 16;
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columnWidth = (constraints.maxWidth - _columnGap) / 2;
+        final style = Theme.of(context).textTheme.titleMedium;
+        final fits =
+            WallyMoneyText.widthOf(
+                  context,
+                  totals.moneyIn,
+                  blurred: blur,
+                  showSign: true,
+                  style: style,
+                ) <=
+                columnWidth &&
+            WallyMoneyText.widthOf(
+                  context,
+                  totals.totalOutflow,
+                  blurred: blur,
+                  style: style,
+                ) <=
+                columnWidth;
+        return _strip(context, stacked: !fits);
+      },
+    );
+  }
+
+  Widget _strip(BuildContext context, {required bool stacked}) {
     final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
     final colors = theme.colorScheme;
@@ -74,7 +100,7 @@ class ActivitySummaryStrip extends StatelessWidget {
                 color: semantic.positive,
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: _columnGap),
             Expanded(
               child: _SummaryColumn(
                 label: 'Money out',
@@ -97,15 +123,19 @@ class ActivitySummaryStrip extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: _columnGap),
               Expanded(
-                child: WallyMoneyText(
-                  totals.fees,
-                  key: const ValueKey('activity_fees_amount'),
-                  blurred: blur,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: semantic.warning,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: WallyMoneyText(
+                    totals.fees,
+                    key: const ValueKey('activity_fees_amount'),
+                    blurred: blur,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: semantic.warning,
+                    ),
                   ),
                 ),
               ),
@@ -196,13 +226,16 @@ class _SummaryStackedRow extends StatelessWidget {
                 color: labelColor ?? semantic.mutedText,
               ),
             ),
-            WallyMoneyText(
-              pesewas,
-              blurred: blur,
-              showSign: showSign,
-              style: amountStyle?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: color,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: WallyMoneyText(
+                pesewas,
+                blurred: blur,
+                showSign: showSign,
+                style: amountStyle?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
               ),
             ),
           ],

@@ -218,8 +218,6 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
         : widget.categories
               .where((c) => c.id == widget.selectedCategoryId)
               .firstOrNull;
-    final stacked =
-        MediaQuery.textScalerOf(context).scale(1) >= activityStackedFilterScale;
 
     return ListView(
       padding: WallyDock.scrollPadding(context),
@@ -254,7 +252,6 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
               child: ActivitySummaryStrip(
                 totals: cycleTotals,
                 blur: widget.blur,
-                stacked: stacked,
               ),
             ),
           ),

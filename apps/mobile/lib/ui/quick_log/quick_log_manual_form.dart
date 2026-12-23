@@ -164,17 +164,19 @@ class QuickLogManualForm extends StatelessWidget {
                   ChoiceChip(
                     key: ValueKey('manual_cat_chip_${c.slug}'),
                     materialTapTargetSize: MaterialTapTargetSize.padded,
-                    avatar: Icon(
-                      categoryIconData(c.icon),
-                      size: 18,
-                      color: c.id == selectedCategoryId
-                          ? colors.onSecondaryContainer
-                          : CategoryColors.resolveIconColor(
+                    // The tick takes the icon's place; drawn together they
+                    // overlap and neither can be read.
+                    avatar: c.id == selectedCategoryId
+                        ? null
+                        : Icon(
+                            categoryIconData(c.icon),
+                            size: 18,
+                            color: CategoryColors.resolveIconColor(
                               c.colorHex,
                               colors.surface,
                               theme.brightness,
                             ),
-                    ),
+                          ),
                     label: Text(c.name),
                     selected: c.id == selectedCategoryId,
                     onSelected: (_) {

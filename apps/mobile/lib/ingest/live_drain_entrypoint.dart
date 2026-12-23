@@ -98,7 +98,15 @@ Future<bool> runHeadlessLiveDrain({
               final cat = byId[id];
               if (cat == null) continue;
               suggestions.add(
-                NotificationCategoryOption(id: cat.id, name: cat.name),
+                NotificationCategoryOption(
+                  id: cat.id,
+                  name: alertButtonLabel(
+                    cat.name,
+                    otherNames: byId.values
+                        .where((c) => c.id != cat.id)
+                        .map((c) => c.name),
+                  ),
+                ),
               );
               if (suggestions.length >= 3) break;
             }

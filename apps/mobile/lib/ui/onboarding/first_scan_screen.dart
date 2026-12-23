@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../../data/db/wally_database.dart';
+import '../../ingest/inbox_scanner.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 import 'onboarding_illustrations.dart';
@@ -80,9 +81,17 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
     final errorMessage = scanState.errorMessage;
     final finishedWithoutSummary =
         _scanTriggered && !scanState.isScanning && summary == null;
+    // A repeat scan finds nothing new but still has a ledger to show, so an
+    // empty result needs both the count and the stored transactions.
+    final ledger = ref.watch(transactionsStreamProvider);
+    final foundNoneNow = summary != null && summary.newTransactions == 0;
+    final checkingLedger =
+        foundNoneNow && !ledger.hasValue && !ledger.hasError;
+    final nothingFound =
+        foundNoneNow && !checkingLedger && (ledger.value ?? const []).isEmpty;
     final effectiveError =
         errorMessage ??
-        (finishedWithoutSummary
+        (finishedWithoutSummary || (nothingFound && summary.failed > 0)
             ? 'Could not finish reading your MoMo messages. Try again or use manual entry instead.'
             : null);
     final payoff = ref.watch(onboardingReferenceOutflowProvider);
@@ -95,18 +104,18 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
         : 0.0;
 
     final hasError = effectiveError != null && !scanState.isScanning;
-    final isReady = summary != null && !scanState.isScanning && !hasError;
+    final isReady =
+        summary != null &&
+        !scanState.isScanning &&
+        !hasError &&
+        !checkingLedger;
 
     // Screen 08 (Payoff) always sits on Deep Green in light and dark mode.
     if (isReady) {
       final recent =
-          ref
-              .watch(transactionsStreamProvider)
-              .asData
-              ?.value
-              .take(ScanCardStack.maxCards)
-              .toList() ??
+          ledger.asData?.value.take(ScanCardStack.maxCards).toList() ??
           const <TransactionWithCategory>[];
+      final empty = nothingFound ? emptyScanCopy(summary) : null;
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light.copyWith(
           statusBarColor: Colors.transparent,
@@ -134,7 +143,23 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                if (recent.isEmpty)
+                                if (empty != null)
+                                  Container(
+                                    width: 72,
+                                    height: 72,
+                                    decoration: BoxDecoration(
+                                      color: brand.onGreenInk.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.sms_outlined,
+                                      size: 32,
+                                      color: brand.onGreenInk,
+                                    ),
+                                  )
+                                else if (recent.isEmpty)
                                   const PayoffCheckIllustration(size: 72)
                                 else
                                   // Decorative: the count below says what
@@ -150,7 +175,7 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                   ),
                                 const SizedBox(height: 32),
                                 Text(
-                                  'All done',
+                                  empty?.title ?? 'All done',
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.headlineMedium
                                       ?.copyWith(color: brand.onGreenInk),
@@ -188,10 +213,11 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                                 ],
                                 const SizedBox(height: 16),
                                 Text(
-                                  foundSummary(
-                                    summary.newTransactions,
-                                    summary.unrecognised,
-                                  ),
+                                  empty?.body ??
+                                      foundSummary(
+                                        summary.newTransactions,
+                                        summary.unrecognised,
+                                      ),
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: brand.onGreenMuted,
@@ -208,18 +234,36 @@ class _FirstScanScreenState extends ConsumerState<FirstScanScreen> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                      child: WallyTactilePress(
-                        enabled: !_finishing,
-                        child: FilledButton(
-                          onPressed: _finishing ? null : _continueToBudgetSetup,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(56),
-                            shape: const StadiumBorder(),
-                            backgroundColor: brand.onGreenInk,
-                            foregroundColor: brand.deepGreen,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          WallyTactilePress(
+                            enabled: !_finishing,
+                            child: FilledButton(
+                              onPressed: _finishing
+                                  ? null
+                                  : _continueToBudgetSetup,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(56),
+                                shape: const StadiumBorder(),
+                                backgroundColor: brand.onGreenInk,
+                                foregroundColor: brand.deepGreen,
+                              ),
+                              child: const Text('Continue'),
+                            ),
                           ),
-                          child: const Text('Continue'),
-                        ),
+                          if (empty != null) ...[
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: _finishing ? null : _retryFirstScan,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                                foregroundColor: brand.onGreenInk,
+                              ),
+                              child: const Text('Scan again'),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ],
@@ -473,6 +517,37 @@ class _PayoffCountUpAmountState extends State<_PayoffCountUpAmount>
       },
     );
   }
+}
+
+/// What the first scan says when it leaves the ledger empty: why, and what
+/// happens next.
+@visibleForTesting
+({String title, String body}) emptyScanCopy(ScanSummary summary) {
+  const addYourself = 'You can also add spending yourself with the + button.';
+  final unread = summary.unrecognised;
+  if (unread > 0) {
+    return (
+      title: 'No payments read yet',
+      body:
+          'Wally could not read $unread ${unread == 1 ? 'message' : 'messages'}. '
+          'Find ${unread == 1 ? 'it' : 'them'} in Activity, under '
+          'Unrecognised.',
+    );
+  }
+  if (summary.scanned > 0) {
+    return (
+      title: 'No MoMo payments found',
+      body:
+          'Your texts from MobileMoney have no payments in them yet. New '
+          'payments will show up in Wally. $addYourself',
+    );
+  }
+  return (
+    title: 'No MoMo messages found',
+    body:
+        'Wally looked for texts from MobileMoney and found none on this '
+        'phone. New ones will show up in Wally. $addYourself',
+  );
 }
 
 /// ONB-4's end count, without the zero half: "2 transactions found",
