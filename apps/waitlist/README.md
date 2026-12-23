@@ -13,11 +13,11 @@ Without the settings below the page works, but the form says it can't save the e
 
 ## Turn sign-ups on
 
-1. Create a Supabase project and run `supabase/migrations/20261223120000_waitlist.sql` in its SQL editor.
-2. Copy `.env.example` to `.env.local` and fill it in. Set the same three values in the hosting project.
+1. Create an API key at resend.com with **Full access**. A "Sending access" key can't add people to the list.
+2. Copy `.env.example` to `.env` and put the key in it. Set the same value in the hosting project.
 
-The name and email on `/privacy` are in `src/lib/contact.ts`. If the app or the sign-up table changes what it stores, update `src/app/privacy/page.tsx` and its date.
+Sign-ups appear under Contacts in Resend. To email them you first have to verify a domain there.
 
-Sign-ups land in the `waitlist` table. The website can add to it and can't read it.
+The name and email on `/privacy` are in `src/lib/contact.ts`. If the app or the waitlist changes what it stores, update `src/app/privacy/page.tsx` and its date.
 
-Host it somewhere that sets `x-forwarded-for` itself, as Vercel does. The sign-up limit counts by that address.
+Host it somewhere that sets `x-forwarded-for` itself, as Vercel does. The sign-up limit counts by that address. It's kept in memory, so on a host that runs several copies of the site each copy counts separately.
