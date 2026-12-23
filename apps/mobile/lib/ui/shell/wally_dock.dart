@@ -126,16 +126,14 @@ class _DockItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = WallyTheme.brandOf(context);
-    final semantic = WallyTheme.semanticOf(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = selected ? brand.primaryFill : brand.mutedInk;
 
     Widget glyph = Icon(selected ? selectedIcon : icon, size: 24, color: color);
     if (badgeCount > 0) {
-      // CON-4: To Sort counts use the warning token, never error red.
+      // CON-4: To sort counts are orange, never error red.
       glyph = Badge(
-        backgroundColor: semantic.warning,
-        textColor: isDark ? brand.charcoal : brand.paper,
+        backgroundColor: brand.accentFill,
+        textColor: brand.onAccentFill,
         label: Text('$badgeCount'),
         child: glyph,
       );
@@ -219,7 +217,7 @@ class WallyQuickLogButton extends StatelessWidget {
         child: WallyTactilePress(
           child: Material(
             key: const ValueKey('nav_quick_log'),
-            color: brand.accent,
+            color: brand.accentFill,
             shape: const CircleBorder(),
             elevation: 6,
             shadowColor: Colors.black.withValues(alpha: 0.5),
@@ -228,7 +226,7 @@ class WallyQuickLogButton extends StatelessWidget {
               onTap: onPressed,
               child: SizedBox.square(
                 dimension: size,
-                child: Icon(Icons.add, size: 28, color: brand.onAccent),
+                child: Icon(Icons.add, size: 28, color: brand.onAccentFill),
               ),
             ),
           ),

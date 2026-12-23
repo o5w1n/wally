@@ -37,10 +37,15 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
   /// A quiet fill inside a card or sheet: a text field, a chosen row.
   final Color inset;
 
-  /// The orange 10%: the quick-log +, accent icons, and everything that needs a
-  /// look (fees, To sort, running low) through [WallySemanticColors.warning].
+  /// The orange 10% as text and small icons: fees, counts, running low (also
+  /// through [WallySemanticColors.warning]). Dark enough to read on white.
   final Color accent;
-  final Color onAccent;
+
+  /// The same orange as a filled shape: the quick-log +, To sort discs and
+  /// badges, Sort buttons. Too bright for text on white, so it always carries
+  /// [onAccentFill].
+  final Color accentFill;
+  final Color onAccentFill;
 
   const WallyBrandPalette({
     required this.deepGreen,
@@ -64,7 +69,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     required this.page,
     required this.inset,
     required this.accent,
-    required this.onAccent,
+    required this.accentFill,
+    required this.onAccentFill,
   });
 
   static const light = WallyBrandPalette(
@@ -89,7 +95,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     page: Color(0xFFFFFFFF),
     inset: Color(0xFFF2F5F4),
     accent: Color(0xFF8C430F),
-    onAccent: Color(0xFFFFFFFF),
+    accentFill: Color(0xFFF28C38),
+    onAccentFill: Color(0xFF2A1303),
   );
 
   static const dark = WallyBrandPalette(
@@ -114,7 +121,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     page: Color(0xFF0A0A0A),
     inset: Color(0xFF0A0A0A),
     accent: Color(0xFFE39A66),
-    onAccent: Color(0xFF211004),
+    accentFill: Color(0xFFE39A66),
+    onAccentFill: Color(0xFF211004),
   );
 
   @override
@@ -140,7 +148,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
     Color? page,
     Color? inset,
     Color? accent,
-    Color? onAccent,
+    Color? accentFill,
+    Color? onAccentFill,
   }) {
     return WallyBrandPalette(
       deepGreen: deepGreen ?? this.deepGreen,
@@ -164,7 +173,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
       page: page ?? this.page,
       inset: inset ?? this.inset,
       accent: accent ?? this.accent,
-      onAccent: onAccent ?? this.onAccent,
+      accentFill: accentFill ?? this.accentFill,
+      onAccentFill: onAccentFill ?? this.onAccentFill,
     );
   }
 
@@ -196,7 +206,8 @@ class WallyBrandPalette extends ThemeExtension<WallyBrandPalette> {
       page: Color.lerp(page, other.page, t)!,
       inset: Color.lerp(inset, other.inset, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
-      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
+      accentFill: Color.lerp(accentFill, other.accentFill, t)!,
+      onAccentFill: Color.lerp(onAccentFill, other.onAccentFill, t)!,
     );
   }
 }

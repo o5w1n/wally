@@ -272,8 +272,8 @@ class _SpendingByCategoryScreenState
                         key: const ValueKey('spending_sort_these'),
                         onPressed: () => context.go('/activity?tab=to_sort'),
                         style: FilledButton.styleFrom(
-                          backgroundColor: brand.primaryFill,
-                          foregroundColor: brand.onPrimaryFill,
+                          backgroundColor: brand.accentFill,
+                          foregroundColor: brand.onAccentFill,
                           shape: const StadiumBorder(),
                           minimumSize: const Size.fromHeight(48),
                         ),

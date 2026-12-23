@@ -458,14 +458,14 @@ void main() {
     final add = tester.widget<Material>(
       find.byKey(const ValueKey('nav_quick_log')),
     );
-    expect(add.color, WallyBrandPalette.light.accent);
+    expect(add.color, WallyBrandPalette.light.accentFill);
     final plus = tester.widget<Icon>(
       find.descendant(
         of: find.byKey(const ValueKey('nav_quick_log')),
         matching: find.byIcon(Icons.add),
       ),
     );
-    expect(plus.color, WallyBrandPalette.light.onAccent);
+    expect(plus.color, WallyBrandPalette.light.onAccentFill);
 
     await tester.tap(find.byKey(const ValueKey('nav_settings')));
     await tester.pumpAndSettle();

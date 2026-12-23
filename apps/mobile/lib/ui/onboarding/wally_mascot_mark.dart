@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/wally_theme.dart';
 import 'wally_logo_paths.dart';
 
 /// Variant of the front card in the Wally mascot lockup.
@@ -127,7 +128,7 @@ Widget wallyMascotHeroShuttle(
           final color = startsPaper
               ? Color.lerp(
                   const Color(0xFFFFFFFF),
-                  const Color(0xFF044035),
+                  WallyBrandPalette.light.deepGreen,
                   Curves.easeInOut.transform(animation.value),
                 )
               : null;
@@ -238,7 +239,7 @@ class _WallyMascotPainter extends CustomPainter {
   static const Color _butter = Color(0xFFFFD67C);
   static const Color _charcoal = Color(0xFF242424);
   static const Color _blush = Color(0xFFFFE5E5);
-  static const Color _deepGreen = Color(0xFF044035);
+  static final Color _deepGreen = WallyBrandPalette.light.deepGreen;
   static const Color _paper = Color(0xFFFFFFFF);
 
   static final Path _card1 = WallyLogoPaths.card1Path();

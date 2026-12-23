@@ -414,7 +414,12 @@ void main() {
           brand.primaryFill,
           brand.raisedSurface,
         );
-        check('onAccent/accent', brand.onAccent, brand.accent);
+        check(
+          'onAccentFill/accentFill',
+          brand.onAccentFill,
+          brand.accentFill,
+        );
+        check('accent/raisedSurface', brand.accent, brand.raisedSurface);
         expect(failures, isEmpty);
       });
 
@@ -422,6 +427,15 @@ void main() {
         final brand = theme.extension<WallyBrandPalette>()!;
         for (final surface in [brand.page, brand.raisedSurface]) {
           expect(_contrast(brand.accent, surface), greaterThanOrEqualTo(3));
+          // A11Y-3 covers icons and borders. In light mode the bright fill is
+          // neither (2.4:1 on white): its glyph or label is what has to be
+          // seen, and that is held to 4.5:1 on the fill above.
+          if (theme.brightness == Brightness.dark) {
+            expect(
+              _contrast(brand.accentFill, surface),
+              greaterThanOrEqualTo(3),
+            );
+          }
           expect(
             _contrast(brand.subtleBorder, surface),
             greaterThanOrEqualTo(3),

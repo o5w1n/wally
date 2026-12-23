@@ -11,6 +11,8 @@ import 'wally_theme.dart';
 /// colour is drawn as stored.
 abstract final class CategoryColors {
   static const Map<String, ({Color light, Color dark})> _pairByHex = {
+    // Swatches people can pick (categoryColorPalette), or could in older
+    // versions (the last two).
     '#044035': (light: Color(0xFF0A5749), dark: Color(0xFF66E3CC)),
     '#10B981': (light: Color(0xFF0F8C4E), dark: Color(0xFF66E3A5)),
     '#F4B942': (light: Color(0xFF8C6B0F), dark: Color(0xFFFFDA73)),
@@ -18,16 +20,28 @@ abstract final class CategoryColors {
     '#8E6BBF': (light: Color(0xFF5F3F8C), dark: Color(0xFFB696E3)),
     '#C9956B': (light: Color(0xFF8C623F), dark: Color(0xFFE3B996)),
     '#0D9488': (light: Color(0xFF0F8C8C), dark: Color(0xFF14B8B8)),
-    '#6366F1': (light: Color(0xFF0F128C), dark: Color(0xFF6668E3)),
-    '#2F7D6E': (light: Color(0xFF398C0F), dark: Color(0xFF90E366)),
-    '#F97316': (light: Color(0xFF0F428C), dark: Color(0xFF6696E3)),
     '#EC4899': (light: Color(0xFF8C0F4E), dark: Color(0xFFE366A5)),
-    '#14B8A6': (light: Color(0xFF8C0F8C), dark: Color(0xFFE366E3)),
-    '#059669': (light: Color(0xFF6D8C0F), dark: Color(0xFFC4E366)),
-    '#6B7280': (light: Color(0xFF81868C), dark: Color(0xFFA9AFB8)),
-    '#D97706': (light: Color(0xFFB5662E), dark: Color(0xFFC4713A)),
-    '#16A34A': (light: Color(0xFF0A5716), dark: Color(0xFF66E37B)),
     '#F59E0B': (light: Color(0xFF8C430F), dark: Color(0xFFE39A66)),
+    // Built-in categories. In light mode every pair stays apart under the common
+    // kinds of colour blindness (theme_palette_test.dart). Their own hexes, so
+    // these never repaint a swatch someone picked.
+    '#006640': (light: Color(0xFF006640), dark: Color(0xFF66E3CC)),
+    '#AA6F00': (light: Color(0xFFAA6F00), dark: Color(0xFFFFDA73)),
+    '#009BCF': (light: Color(0xFF009BCF), dark: Color(0xFF66C8E3)),
+    '#703388': (light: Color(0xFF703388), dark: Color(0xFFB696E3)),
+    '#7668AA': (light: Color(0xFF7668AA), dark: Color(0xFF6668E3)),
+    '#009159': (light: Color(0xFF009159), dark: Color(0xFF90E366)),
+    '#8385FF': (light: Color(0xFF8385FF), dark: Color(0xFF6696E3)),
+    '#B63985': (light: Color(0xFFB63985), dark: Color(0xFFE366A5)),
+    '#DD66BC': (light: Color(0xFFDD66BC), dark: Color(0xFFE366E3)),
+    '#7E4A00': (light: Color(0xFF7E4A00), dark: Color(0xFFE3B996)),
+    '#8C9C00': (light: Color(0xFF8C9C00), dark: Color(0xFFC4E366)),
+    '#1053B2': (light: Color(0xFF1053B2), dark: Color(0xFF64748B)),
+    '#00A098': (light: Color(0xFF00A098), dark: Color(0xFF14B8B8)),
+    '#6B7280': (light: Color(0xFF81868C), dark: Color(0xFFA9AFB8)),
+    '#D97706': (light: Color(0xFFB84810), dark: Color(0xFFC4713A)),
+    '#16A34A': (light: Color(0xFF0A5716), dark: Color(0xFF66E37B)),
+    '#F28C38': (light: Color(0xFFF28C38), dark: Color(0xFFE39A66)),
   };
 
   static String _normalizeHex(String hex) {

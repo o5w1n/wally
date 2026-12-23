@@ -687,16 +687,86 @@ void main() {
       final byId = {for (final c in cats) c.id: c.colorHex};
 
       expect(byId[DefaultCategoryIds.foodMarket], '#64748B');
-      expect(byId[DefaultCategoryIds.transportFuel], '#F4B942');
-      expect(byId[DefaultCategoryIds.utilitiesBills], '#3B8296');
-      expect(byId[DefaultCategoryIds.airtimeData], '#8E6BBF');
-      expect(byId[DefaultCategoryIds.healthPharmacy], '#2F7D6E');
-      expect(byId[DefaultCategoryIds.familyGifts], '#C9956B');
+      expect(byId[DefaultCategoryIds.transportFuel], '#AA6F00');
+      expect(byId[DefaultCategoryIds.utilitiesBills], '#009BCF');
+      expect(byId[DefaultCategoryIds.airtimeData], '#703388');
+      expect(byId[DefaultCategoryIds.healthPharmacy], '#009159');
+      expect(byId[DefaultCategoryIds.familyGifts], '#7E4A00');
       expect(
         (await upgraded.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
         upgraded.schemaVersion,
       );
+    });
+
+    test('v10 -> current recolours untouched built-ins, never a colour '
+        'someone chose', () async {
+      const v10Hexes = {
+        DefaultCategoryIds.foodMarket: '#044035',
+        DefaultCategoryIds.transportFuel: '#F4B942',
+        DefaultCategoryIds.utilitiesBills: '#3B8296',
+        DefaultCategoryIds.airtimeData: '#8E6BBF',
+        DefaultCategoryIds.rentHousing: '#6366F1',
+        DefaultCategoryIds.healthPharmacy: '#2F7D6E',
+        DefaultCategoryIds.diningOut: '#F97316',
+        DefaultCategoryIds.shopping: '#EC4899',
+        DefaultCategoryIds.entertainment: '#14B8A6',
+        DefaultCategoryIds.familyGifts: '#C9956B',
+        DefaultCategoryIds.savingsInvestments: '#059669',
+        DefaultCategoryIds.loanRepayments: '#64748B',
+        DefaultCategoryIds.cash: '#0D9488',
+        DefaultCategoryIds.notSortedYet: '#F59E0B',
+      };
+      // Cash was repainted Lavender by hand; "mine" is a category of their own
+      // on a colour Food & Market used to share.
+      final rows = {
+        ...v10Hexes,
+        DefaultCategoryIds.cash: '#8E6BBF',
+        'mine': '#044035',
+      };
+      final upgraded = WallyDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute('''
+              CREATE TABLE categories (
+                id TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                slug TEXT NOT NULL,
+                icon TEXT NOT NULL,
+                color_hex TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                exclude_from_totals INTEGER NOT NULL DEFAULT 0,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                deleted_at INTEGER NULL
+              )
+            ''');
+            for (final MapEntry(key: id, value: hex) in rows.entries) {
+              raw.execute(
+                'INSERT INTO categories (id, name, slug, icon, color_hex, '
+                "kind) VALUES (?, ?, ?, 'category', ?, 'spend')",
+                [id, id, id, hex],
+              );
+            }
+            raw.userVersion = 10;
+          },
+        ),
+      );
+      addTearDown(upgraded.close);
+
+      final cats = await upgraded.select(upgraded.categories).get();
+      final byId = {for (final c in cats) c.id: c.colorHex};
+      final seeds = {
+        for (final s in defaultCategorySeeds) s.id.value: s.colorHex.value,
+      };
+
+      expect(byId['mine'], '#044035');
+      expect(byId[DefaultCategoryIds.cash], '#8E6BBF');
+      for (final id in v10Hexes.keys) {
+        if (id == DefaultCategoryIds.cash) continue;
+        expect(byId[id], seeds[id], reason: id);
+        expect(byId[id], isNot(v10Hexes[id]), reason: id);
+      }
     });
 
     test('v5 -> current adds notification flags (off) and Wally (shown), and preserves existing app_state', () async {

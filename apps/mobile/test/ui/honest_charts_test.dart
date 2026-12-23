@@ -169,7 +169,7 @@ void main() {
           matching: find.byType(CustomPaint),
         ),
         paints
-          ..arc(color: CategoryColors.resolveFill('#044035', Brightness.light))
+          ..arc(color: CategoryColors.resolveFill('#006640', Brightness.light))
           ..arc(color: grey),
       );
 

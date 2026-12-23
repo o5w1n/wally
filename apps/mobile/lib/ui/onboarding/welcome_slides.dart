@@ -282,7 +282,7 @@ class _CategoryDisc extends StatelessWidget {
 }
 
 const _foodIcon = 'shopping_basket';
-const _foodHex = '#044035';
+const _foodHex = '#006640';
 
 class _LedgerRow extends StatelessWidget {
   const _LedgerRow({
@@ -383,7 +383,7 @@ class _AlertToLedgerArt extends StatelessWidget {
                 SizedBox(height: 12),
                 _LedgerRow(
                   icon: 'cell_tower',
-                  colorHex: '#8E6BBF',
+                  colorHex: '#703388',
                   name: 'MTN Airtime',
                   category: 'Airtime & Data',
                   pesewas: 400,
@@ -529,8 +529,8 @@ class _SortOnceArt extends StatelessWidget {
                 Row(
                   children: [
                     choice(_foodIcon, _foodHex, 'Food', chosen: true),
-                    choice('directions_car', '#F4B942', 'Transport'),
-                    choice('card_giftcard', '#C9956B', 'Family'),
+                    choice('directions_car', '#AA6F00', 'Transport'),
+                    choice('card_giftcard', '#7E4A00', 'Family'),
                   ],
                 ),
               ],
