@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../../data/db/default_categories.dart';
 import '../../domain/accra_cycle.dart';
 import '../../domain/category_spending.dart';
 import '../../domain/ledger_totals.dart';
@@ -15,6 +16,7 @@ import '../shared/wally_card.dart';
 import '../shared/wally_page_header.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
+import '../shared/wally_motion_widgets.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'spending_daily_bars.dart';
@@ -262,6 +264,23 @@ class _SpendingByCategoryScreenState
                   blur: blur,
                   onTap: () => _handleCategoryTap(item),
                 ),
+                if (item.category.id == DefaultCategoryIds.notSortedYet)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: WallyTactilePress(
+                      child: FilledButton(
+                        key: const ValueKey('spending_sort_these'),
+                        onPressed: () => context.go('/activity?tab=to_sort'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: brand.primaryFill,
+                          foregroundColor: brand.onPrimaryFill,
+                          shape: const StadiumBorder(),
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        child: const Text('Sort these'),
+                      ),
+                    ),
+                  ),
               ],
               const SizedBox(height: 8),
             ],
@@ -480,8 +499,8 @@ class _CategoryLegendRow extends StatelessWidget {
     final semantic = WallyTheme.semanticOf(context);
     final isDark = theme.brightness == Brightness.dark;
     final cat = item.category;
-    final sliceColor = CategoryColors.resolveFill(
-      cat.colorHex,
+    final sliceColor = CategoryColors.resolveSpendingFill(
+      cat,
       theme.brightness,
     );
     final stacked =
@@ -559,7 +578,7 @@ class _CategoryLegendRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                CategoryDisc(category: cat),
+                CategoryDisc(category: cat, fill: sliceColor),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Padding(

@@ -623,6 +623,97 @@ void main() {
       expect(upgradedRaw.transactionId, txnsAfterUpgrade.single.id);
     });
 
+    group('dismissed messages', () {
+      const body = 'New wording for GHS 40.00 to KOFI ADJEI MENSAH.';
+      const receivedAt = 1790083065000;
+
+      Future<void> dismissOne() => db.rawMessageDao.insertRaw(
+        RawMessagesCompanion.insert(
+          id: 'raw-dismissed',
+          sender: 'MobileMoney',
+          body: body,
+          bodyHash: BodyHash.of(body),
+          receivedAt: receivedAt,
+          parseStatus: ParseStatus.dismissed,
+          parserVersion: 1,
+        ),
+      );
+
+      IngestionPipeline reading(ParseResult Function(int receivedAt) result) =>
+          IngestionPipeline(
+            db: db,
+            registry: ParserRegistry([
+              _StubParser(version: 2, onParse: (_, _, at) => result(at)),
+            ]),
+            nowUtcMs: nowUtcMs,
+            nextId: nextId,
+          );
+
+      ParseResult parsed(int at) => Parsed(
+        ParsedTransaction(
+          type: TransactionType.transferOut,
+          amountPesewas: 4000,
+          counterpartyName: 'KOFI ADJEI MENSAH',
+          providerTxnId: '90007948831',
+          occurredAt: at,
+        ),
+      );
+
+      Future<void> logByHand({required int occurredAt, int amount = 4000}) =>
+          db.transactionDao.insertTransaction(
+            TransactionsCompanion.insert(
+              id: 'by-hand',
+              provider: 'MANUAL',
+              dedupKey: 'manual|by-hand',
+              direction: Direction.outflow,
+              amountPesewas: amount,
+              occurredAt: occurredAt,
+              categoryId: DefaultCategoryIds.foodMarket,
+              source: TxnSource.quickLog,
+              createdAt: occurredAt,
+              updatedAt: occurredAt,
+            ),
+          );
+
+      Future<RawMessage> raw() async =>
+          (await db.rawMessageDao.findById('raw-dismissed'))!;
+
+      test('join the ledger once the parser can read them', () async {
+        await dismissOne();
+        expect(await reading(parsed).reparseUnrecognised(), 1);
+        expect((await raw()).parseStatus, ParseStatus.parsed);
+        expect(await db.select(db.transactions).get(), hasLength(1));
+      });
+
+      test('stay dismissed while the parser still cannot read them', () async {
+        await dismissOne();
+        final pipeline = reading((_) => const Unrecognised());
+        expect(await pipeline.reparseUnrecognised(), 0);
+        expect((await raw()).parseStatus, ParseStatus.dismissed);
+        expect((await raw()).parserVersion, 2);
+      });
+
+      test('are not counted again when the user logged them by hand', () async {
+        await dismissOne();
+        await logByHand(
+          occurredAt:
+              receivedAt + const Duration(hours: 5).inMilliseconds,
+        );
+        expect(await reading(parsed).reparseUnrecognised(), 0);
+        expect((await raw()).parseStatus, ParseStatus.dismissed);
+        expect(await db.select(db.transactions).get(), hasLength(1));
+      });
+
+      test('are counted when the hand-logged entry is another payment', () async {
+        await dismissOne();
+        await logByHand(
+          occurredAt: receivedAt + const Duration(days: 3).inMilliseconds,
+        );
+        expect(await reading(parsed).reparseUnrecognised(), 1);
+        expect(await db.select(db.transactions).get(), hasLength(2));
+      });
+    });
+
     test('7. case-insensitive sender dedup ("mobilemoney" vs "MobileMoney") and redacted ArgumentError', () async {
       final pipeline = IngestionPipeline(
         db: db,

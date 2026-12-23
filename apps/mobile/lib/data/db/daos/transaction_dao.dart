@@ -30,6 +30,17 @@ class TransactionDao extends DatabaseAccessor<WallyDatabase>
         .getSingleOrNull();
   }
 
+  /// The To sort queue, newest first.
+  Future<List<Transaction>> listInCategory(String categoryId) {
+    return (select(transactions)
+          ..where((t) => t.deletedAt.isNull() & t.categoryId.equals(categoryId))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.occurredAt),
+            (t) => OrderingTerm.desc(t.createdAt),
+          ]))
+        .get();
+  }
+
   Stream<Transaction?> watchById(String id) {
     return (select(transactions)..where((t) => t.id.equals(id)))
         .watchSingleOrNull();
@@ -38,6 +49,33 @@ class TransactionDao extends DatabaseAccessor<WallyDatabase>
   Future<Transaction?> findByDedupKey(String dedupKey) {
     return (select(transactions)..where((t) => t.dedupKey.equals(dedupKey)))
         .getSingleOrNull();
+  }
+
+  /// Whether the user typed in an entry for the same money close to
+  /// [occurredAtUtcMs]. Entries recorded from a MoMo message don't count:
+  /// they belong to that message.
+  Future<bool> hasHandLoggedMatch({
+    required int amountPesewas,
+    required Direction direction,
+    required int occurredAtUtcMs,
+    required Duration within,
+  }) async {
+    final match =
+        await (select(transactions)
+              ..where(
+                (t) =>
+                    t.deletedAt.isNull() &
+                    t.provider.equals('MANUAL') &
+                    t.amountPesewas.equals(amountPesewas) &
+                    t.direction.equalsValue(direction) &
+                    t.occurredAt.isBetweenValues(
+                      occurredAtUtcMs - within.inMilliseconds,
+                      occurredAtUtcMs + within.inMilliseconds,
+                    ),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return match != null;
   }
 
   Future<void> insertTransaction(TransactionsCompanion row) {

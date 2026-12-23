@@ -65,7 +65,9 @@ class TodayGuides extends ConsumerWidget {
     final logged = transactions.any(
       (t) =>
           t.transaction.source == TxnSource.quickLog ||
-          t.transaction.source == TxnSource.manual,
+          // A MoMo message recorded by hand isn't cash.
+          (t.transaction.source == TxnSource.manual &&
+              t.transaction.provider == 'MANUAL'),
     );
     final steps = [
       // Once refused, the capture banner above already offers this.

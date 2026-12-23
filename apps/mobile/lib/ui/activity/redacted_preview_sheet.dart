@@ -6,12 +6,13 @@ import '../../core/accra_time.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../quick_log/quick_log_sheet.dart';
 import '../shared/wally_sheet.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens an unrecognised SMS: the full message as received, why it isn't in
-/// the ledger, and two actions. Sharing goes through a redacted preview step
+/// the ledger, and three actions. Sharing goes through a redacted preview step
 /// first, so masked spans are visible before the share sheet opens (§6.4,
 /// FR-09, CLO-2).
 Future<void> showRedactedPreviewSheet(
@@ -90,6 +91,14 @@ class _RedactedPreviewSheetBodyState
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _onRecord() {
+    if (_busy) return;
+    Navigator.of(context).pop();
+    if (widget.parentContext.mounted) {
+      showRecordMessageSheet(widget.parentContext, raw: widget.raw);
     }
   }
 
@@ -209,12 +218,27 @@ class _RedactedPreviewSheetBodyState
       const SizedBox(height: 24),
       WallyTactilePress(
         enabled: !_busy,
-        child: FilledButton.icon(
-          key: const ValueKey('share_redacted_start_button'),
-          onPressed: _busy ? null : () => setState(() => _previewing = true),
+        child: FilledButton(
+          key: const ValueKey('record_unrecognised_button'),
+          onPressed: _busy ? null : _onRecord,
           style: FilledButton.styleFrom(
             backgroundColor: brand.primaryFill,
             foregroundColor: brand.onPrimaryFill,
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(48),
+          ),
+          child: const Text('Record it myself'),
+        ),
+      ),
+      const SizedBox(height: 8),
+      WallyTactilePress(
+        enabled: !_busy,
+        child: OutlinedButton.icon(
+          key: const ValueKey('share_redacted_start_button'),
+          onPressed: _busy ? null : () => setState(() => _previewing = true),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: brand.primaryFill,
+            side: WallyTheme.cardOutline(context),
             shape: const StadiumBorder(),
             minimumSize: const Size.fromHeight(48),
           ),

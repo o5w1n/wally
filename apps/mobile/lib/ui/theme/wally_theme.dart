@@ -882,7 +882,7 @@ IconData categoryIconData(String iconName) {
     'swap_horiz' => Icons.swap_horiz,
     'receipt_long' => Icons.receipt_long_outlined,
     'arrow_downward' => Icons.arrow_downward,
-    'sell' => Icons.sell_outlined,
+    'person' => Icons.person_outline,
     'local_cafe' => Icons.local_cafe_outlined,
     'school' => Icons.school_outlined,
     'pets' => Icons.pets_outlined,

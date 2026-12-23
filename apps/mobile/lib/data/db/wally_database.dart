@@ -49,7 +49,7 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -98,7 +98,9 @@ class WallyDatabase extends _$WallyDatabase {
       if (from < 9) {
         await _addMissingAppStateColumns(m, [appState.hideTopAmount]);
         await _splitHideAmountsToV9();
-        await _tagQueueCategoryToV9();
+      }
+      if (from < 10) {
+        await _personQueueIconToV10();
       }
     },
   );
@@ -146,12 +148,13 @@ class WallyDatabase extends _$WallyDatabase {
     );
   }
 
-  /// To sort gets a tag instead of the question mark.
-  Future<void> _tagQueueCategoryToV9() async {
+  /// To sort holds sends to people, so it shows a person instead of the
+  /// question mark (or v9's tag).
+  Future<void> _personQueueIconToV10() async {
     if (!await _hasTable('categories')) return;
     await customStatement(
-      'UPDATE categories SET icon = ? WHERE id = ? AND icon = ?',
-      ['sell', DefaultCategoryIds.notSortedYet, 'help_outline'],
+      'UPDATE categories SET icon = ? WHERE id = ? AND icon IN (?, ?)',
+      ['person', DefaultCategoryIds.notSortedYet, 'help_outline', 'sell'],
     );
   }
 

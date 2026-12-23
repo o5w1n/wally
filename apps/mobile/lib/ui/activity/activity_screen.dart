@@ -274,6 +274,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                   ),
                   ActivityUnrecognisedTab(
                     unrecognised: unrecognised,
+                    blur: appState?.balanceBlur ?? false,
                     isLoading: !unrecognisedAsync.hasValue,
                     nowUtc: nowUtc,
                     animateOnFirstLoad: !_unrecognisedAnimatedOnce,

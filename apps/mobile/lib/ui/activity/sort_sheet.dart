@@ -22,53 +22,254 @@ import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
 /// Opens the To Sort bottom sheet for [txn] (FR-11, FR-12c, VIS-4, CLO-2, REV-1).
+///
+/// With [queueLength], the sheet belongs to the To sort queue: after each send
+/// it moves on to the next one instead of closing.
 Future<void> showSortSheet(
   BuildContext context, {
   required Transaction txn,
   bool openedFromNotification = false,
+  int? queueLength,
 }) async {
   final parentMessenger = ScaffoldMessenger.maybeOf(context);
   final sortService = ProviderScope.containerOf(
     context,
     listen: false,
   ).read(sortServiceProvider);
-  SortUndoToken? pendingSingleSortToken;
-  String? pendingCategoryName;
-  var snackBarShown = false;
+  // The latest sort, so closing the sheet at any point still offers Undo.
+  _LastSort? lastSort;
 
   await showWallySheet<void>(
     context: context,
-    builder: (sheetContext) => _SortSheetBody(
-      txn: txn,
-      openedFromNotification: openedFromNotification,
-      onSingleSorted: (token, categoryName) {
-        pendingSingleSortToken = token;
-        pendingCategoryName = categoryName;
-      },
-      onComplete: ({required SortUndoToken token, required String message}) {
-        snackBarShown = true;
-        Navigator.of(sheetContext).pop();
-        showWallyUndoSnackBarWithMessenger(
-          parentMessenger,
-          message: message,
-          onUndo: () => sortService.undo(token),
-        );
-      },
-    ),
+    builder: (sheetContext) => queueLength == null
+        ? _SortSheetBody(
+            txn: txn,
+            openedFromNotification: openedFromNotification,
+            onSingleSorted: (sort) => lastSort = sort,
+            onComplete: (sort) {
+              lastSort = sort;
+              Navigator.of(sheetContext).pop();
+            },
+            onGone: () => Navigator.of(sheetContext).pop(),
+          )
+        : _SortRun(
+            first: txn,
+            queueLength: queueLength,
+            onLastSortChanged: (sort) => lastSort = sort,
+          ),
   );
 
-  // If the user closed the sheet after the initial tap without clicking
-  // "Always use" or "Just this once", still surface the 5-second Undo SnackBar.
-  if (!snackBarShown && pendingSingleSortToken != null) {
-    final token = pendingSingleSortToken!;
-    final catName = pendingCategoryName ?? 'category';
+  final sort = lastSort;
+  if (sort != null) {
     showWallyUndoSnackBarWithMessenger(
       parentMessenger,
-      message: 'Sorted as $catName',
-      onUndo: () => sortService.undo(token),
+      message: sort.message,
+      onUndo: () => sortService.undo(sort.token),
     );
   }
 }
+
+typedef _LastSort = ({SortUndoToken token, String message});
+
+/// Sorts the To sort queue in one sitting: the same person's sends first, then
+/// the newest. The snackbar sits behind the sheet, so Undo lives in here until
+/// the sheet closes.
+class _SortRun extends ConsumerStatefulWidget {
+  const _SortRun({
+    required this.first,
+    required this.queueLength,
+    required this.onLastSortChanged,
+  });
+
+  final Transaction first;
+  final int queueLength;
+  final ValueChanged<_LastSort?> onLastSortChanged;
+
+  @override
+  ConsumerState<_SortRun> createState() => _SortRunState();
+}
+
+class _SortRunState extends ConsumerState<_SortRun> {
+  late Transaction _txn = widget.first;
+  late int _left = widget.queueLength;
+  final Set<String> _skipped = {};
+  _LastSort? _last;
+  Transaction? _lastTxn;
+  bool _stale = false;
+  bool _sortedAny = false;
+  bool _moving = false;
+
+  /// Each stop gets fresh state, including a send Undo comes back to.
+  int _stop = 0;
+
+  Future<List<Transaction>> _queue() async {
+    final all = await ref
+        .read(databaseProvider)
+        .transactionDao
+        .listInCategory(DefaultCategoryIds.notSortedYet);
+    return all.where((t) => !_skipped.contains(t.id)).toList();
+  }
+
+  bool _samePerson(Transaction other) {
+    final id = Categoriser.normalizeId(_txn.counterpartyId);
+    if (id != null) return Categoriser.normalizeId(other.counterpartyId) == id;
+    final name = Categoriser.normalizeName(_txn.counterpartyName);
+    return name != null &&
+        Categoriser.normalizeName(other.counterpartyName) == name;
+  }
+
+  Future<void> _moveOn() async {
+    if (_moving) return;
+    _moving = true;
+    try {
+      final queue = await _queue();
+      if (!mounted) return;
+      final next = queue.where(_samePerson).firstOrNull ?? queue.firstOrNull;
+      if (next == null) {
+        Navigator.of(context).pop();
+        return;
+      }
+      setState(() {
+        _txn = next;
+        _left = queue.length;
+        _stop++;
+      });
+    } finally {
+      _moving = false;
+    }
+  }
+
+  void _onSorted(_LastSort sort) {
+    if (_moving) return;
+    _last = sort;
+    _lastTxn = _txn;
+    _stale = false;
+    _sortedAny = true;
+    widget.onLastSortChanged(sort);
+    _moveOn();
+  }
+
+  void _onSkip() {
+    if (_moving) return;
+    _skipped.add(_txn.id);
+    _moveOn();
+  }
+
+  Future<void> _onUndo() async {
+    final last = _last;
+    final lastTxn = _lastTxn;
+    if (_moving || last == null || lastTxn == null) return;
+    _moving = true;
+    try {
+      final result = await ref.read(sortServiceProvider).undo(last.token);
+      final queue = await _queue();
+      if (!mounted) return;
+      widget.onLastSortChanged(null);
+      setState(() {
+        _last = null;
+        _stale = result == UndoResult.stale;
+        if (!_stale) {
+          _txn = queue.where((t) => t.id == lastTxn.id).firstOrNull ?? _txn;
+          _left = queue.length;
+          _stop++;
+        }
+      });
+    } finally {
+      _moving = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final last = _last;
+    final body = _SortSheetBody(
+      txn: _txn,
+      openedFromNotification: false,
+      run: (
+        title: '$_left to sort',
+        closeLabel: _sortedAny ? 'Done' : 'Cancel',
+        onSkip: _onSkip,
+        notice: last != null
+            ? _SortRunNotice(message: last.message, onUndo: _onUndo)
+            : _stale
+            ? const _SortRunNotice(
+                message: 'This transaction changed. Edit it in Activity',
+              )
+            : null,
+      ),
+      onSingleSorted: widget.onLastSortChanged,
+      onComplete: _onSorted,
+      onGone: _moveOn,
+    );
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(_stop),
+      tween: Tween(begin: _stop == 0 ? 1 : 0, end: 1),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : WallyMotion.standard,
+      curve: WallyMotion.easeOut,
+      builder: (context, opacity, child) =>
+          Opacity(opacity: opacity, child: child),
+      child: body,
+    );
+  }
+}
+
+/// What just happened to the send before this one, with a way back.
+class _SortRunNotice extends StatelessWidget {
+  const _SortRunNotice({required this.message, this.onUndo});
+
+  final String message;
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = WallyTheme.brandOf(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(left: 16),
+      constraints: const BoxConstraints(minHeight: 48),
+      decoration: BoxDecoration(
+        color: brand.inset,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(message, style: theme.textTheme.bodyMedium),
+              ),
+            ),
+          ),
+          if (onUndo != null)
+            TextButton(
+              key: const ValueKey('sort_run_undo'),
+              onPressed: onUndo,
+              style: TextButton.styleFrom(
+                foregroundColor: brand.primaryFill,
+                minimumSize: const Size(48, 48),
+              ),
+              child: const Text('Undo'),
+            )
+          else
+            const SizedBox(width: 16),
+        ],
+      ),
+    );
+  }
+}
+
+/// How the sheet looks while it works through the queue.
+typedef _SortRunChrome = ({
+  String title,
+  String closeLabel,
+  VoidCallback onSkip,
+  Widget? notice,
+});
 
 class _SortSheetBody extends ConsumerStatefulWidget {
   const _SortSheetBody({
@@ -76,13 +277,20 @@ class _SortSheetBody extends ConsumerStatefulWidget {
     required this.openedFromNotification,
     required this.onSingleSorted,
     required this.onComplete,
+    required this.onGone,
+    this.run,
   });
 
   final Transaction txn;
   final bool openedFromNotification;
-  final void Function(SortUndoToken token, String categoryName) onSingleSorted;
-  final void Function({required SortUndoToken token, required String message})
-  onComplete;
+
+  /// The category is saved; "Always use" is still to be answered.
+  final ValueChanged<_LastSort> onSingleSorted;
+  final ValueChanged<_LastSort> onComplete;
+
+  /// The send was sorted or deleted somewhere else while this was open.
+  final VoidCallback onGone;
+  final _SortRunChrome? run;
 
   @override
   ConsumerState<_SortSheetBody> createState() => _SortSheetBodyState();
@@ -118,7 +326,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                 latest.deletedAt != null ||
                 latest.categoryId != DefaultCategoryIds.notSortedYet) {
               _autoClosed = true;
-              Navigator.of(context).pop();
+              widget.onGone();
             }
           });
     }
@@ -170,11 +378,11 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
       if (!mounted) return;
 
       if (!_hasCounterparty) {
-        widget.onComplete(token: token, message: 'Sorted as ${cat.name}');
+        widget.onComplete((token: token, message: 'Sorted as ${cat.name}'));
         return;
       }
 
-      widget.onSingleSorted(token, cat.name);
+      widget.onSingleSorted((token: token, message: 'Sorted as ${cat.name}'));
       final pastCount = await service.countUneditedForCounterparty(widget.txn);
       if (!mounted) return;
       setState(() {
@@ -217,7 +425,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
       final message = batchCount > 0
           ? '$batchCount past sends moved to ${cat.name}'
           : 'Always using ${cat.name} for $_counterpartyLabel';
-      widget.onComplete(token: combinedToken, message: message);
+      widget.onComplete((token: combinedToken, message: message));
     } finally {
       if (mounted) {
         setState(() {
@@ -231,7 +439,7 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
     final token = _initialToken;
     final cat = _chosenCategory;
     if (token == null || cat == null) return;
-    widget.onComplete(token: token, message: 'Sorted as ${cat.name}');
+    widget.onComplete((token: token, message: 'Sorted as ${cat.name}'));
   }
 
   Future<void> _onTapNewCategory(List<Category> activeCategories) async {
@@ -287,6 +495,9 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
               ? txn.reference!
               : 'MoMo send');
     final isInflow = txn.direction == Direction.inflow;
+    final reference = txn.reference?.trim() ?? '';
+    final run = widget.run;
+    final choosing = _chosenCategory == null;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -300,11 +511,28 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
         children: [
           WallySheetHeader(
             leading: WallySheetDismissButton(
-              label: 'Cancel',
+              // Picking a category saves it, so there's nothing to cancel.
+              label: run != null && !choosing
+                  ? 'Done'
+                  : run?.closeLabel ?? 'Cancel',
               onPressed: () => Navigator.of(context).pop(),
             ),
-            title: 'To sort',
+            title: run?.title ?? 'To sort',
+            trailing: run != null && choosing
+                ? TextButton(
+                    key: const ValueKey('sort_run_skip'),
+                    onPressed: _busy ? null : run.onSkip,
+                    style: TextButton.styleFrom(
+                      foregroundColor: brand.primaryFill,
+                      minimumSize: const Size(48, 48),
+                      padding: EdgeInsets.zero,
+                      alignment: AlignmentDirectional.centerEnd,
+                    ),
+                    child: const Text('Skip'),
+                  )
+                : null,
           ),
+          if (choosing) ?run?.notice,
           if (showNotificationHint)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -336,6 +564,15 @@ class _SortSheetBodyState extends ConsumerState<_SortSheetBody> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
+                        // What the user typed in MoMo is often the answer.
+                        if (reference.isNotEmpty && reference != title.trim())
+                          Text(
+                            '“$reference”',
+                            textAlign: TextAlign.center,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyLarge,
+                          ),
                         const SizedBox(height: 4),
                         FittedBox(
                           fit: BoxFit.scaleDown,

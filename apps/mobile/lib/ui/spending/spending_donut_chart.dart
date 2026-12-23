@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../../data/db/default_categories.dart';
 import '../../domain/category_spending.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
@@ -169,8 +170,8 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
       // Exact integer pesewas converted to radians only at the last step.
       final sweep =
           totalAvailableSweep * (item.amountPesewas / widget.totalPesewas);
-      final color = CategoryColors.resolveFill(
-        item.category.colorHex,
+      final color = CategoryColors.resolveSpendingFill(
+        item.category,
         brightness,
       );
       slices.add(
@@ -233,8 +234,8 @@ class _SpendingDonutChartState extends State<SpendingDonutChart>
 
     Color? selectedCenterColor;
     if (selected != null) {
-      final raw = CategoryColors.resolveFill(
-        selected.category.colorHex,
+      final raw = CategoryColors.resolveSpendingFill(
+        selected.category,
         brightness,
       );
       selectedCenterColor = CategoryColors.legibleTextColor(
@@ -516,7 +517,12 @@ class _DonutPainter extends CustomPainter {
               math.sin(slice.midAngle) * lift,
             );
 
-      paint.color = slice.color.withValues(alpha: opacity.clamp(0.0, 1.0));
+      // A thinner arc for unsorted money, so grey isn't the only difference.
+      final unsorted =
+          slice.item.category.id == DefaultCategoryIds.notSortedYet;
+      paint
+        ..strokeWidth = unsorted ? strokeWidth / 2 : strokeWidth
+        ..color = slice.color.withValues(alpha: opacity.clamp(0.0, 1.0));
       canvas.drawArc(
         Rect.fromCircle(center: center + offset, radius: ringRadius),
         slice.startAngle,

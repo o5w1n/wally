@@ -146,14 +146,19 @@ class IngestionPipeline {
     });
   }
 
-  /// Re-parses stored `unrecognised` raw messages whenever a registered parser
-  /// has a newer `version` than the row's `parserVersion`.
+  /// Re-parses stored `unrecognised` and `dismissed` raw messages whenever a
+  /// registered parser has a newer `version` than the row's `parserVersion`.
+  ///
+  /// A dismissed row stays dismissed unless it can now be read, and unless the
+  /// user already logged that payment by hand.
   ///
   /// Returns the count of raw messages upgraded to `parsed`.
   Future<int> reparseUnrecognised() {
     return db.transaction(() async {
-      final rows =
-          await db.rawMessageDao.listByStatus(ParseStatus.unrecognised);
+      final rows = [
+        ...await db.rawMessageDao.listByStatus(ParseStatus.unrecognised),
+        ...await db.rawMessageDao.listByStatus(ParseStatus.dismissed),
+      ];
       var upgraded = 0;
 
       for (final raw in rows) {
@@ -164,6 +169,15 @@ class IngestionPipeline {
 
         final result = parser.parse(raw.sender, raw.body, raw.receivedAt);
         switch (result) {
+          case Parsed(:final txn)
+              when raw.parseStatus == ParseStatus.dismissed &&
+                  await _isLoggedByHand(txn, raw, parser):
+            await db.rawMessageDao.updateParseOutcome(
+              raw.id,
+              status: ParseStatus.dismissed,
+              parserVersion: parser.version,
+            );
+
           case Parsed(:final txn):
             await _upsertParsedTransaction(
               rawId: raw.id,
@@ -184,7 +198,7 @@ class IngestionPipeline {
           case Unrecognised():
             await db.rawMessageDao.updateParseOutcome(
               raw.id,
-              status: ParseStatus.unrecognised,
+              status: raw.parseStatus,
               parserVersion: parser.version,
             );
         }
@@ -193,6 +207,29 @@ class IngestionPipeline {
       WallyLogger.info('ingest', 'reparse upgraded=$upgraded');
       return upgraded;
     });
+  }
+
+  /// Before a message could be recorded from Unrecognised, dismissing it and
+  /// logging the payment by hand was the only way to count it.
+  Future<bool> _isLoggedByHand(
+    ParsedTransaction txn,
+    RawMessage raw,
+    MessageParser parser,
+  ) async {
+    final known = await db.transactionDao.findByDedupKey(
+      DedupKey.forParsed(
+        provider: _providerCode(parser.provider),
+        txn: txn,
+        bodyHash: raw.bodyHash,
+      ),
+    );
+    if (known != null) return false;
+    return db.transactionDao.hasHandLoggedMatch(
+      amountPesewas: txn.amountPesewas,
+      direction: txn.direction,
+      occurredAtUtcMs: txn.occurredAt,
+      within: const Duration(days: 1),
+    );
   }
 
   Future<IngestOutcome> _upsertParsedTransaction({

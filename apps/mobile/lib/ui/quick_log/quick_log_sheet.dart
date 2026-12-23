@@ -7,6 +7,7 @@ import '../../data/db/default_categories.dart';
 import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../domain/transaction_mutation_service.dart';
+import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../shared/category_picker_sheet.dart';
 import '../shared/wally_motion_widgets.dart';
@@ -23,10 +24,26 @@ Future<void> showQuickLogSheet(BuildContext context) {
   );
 }
 
+/// Opens the manual form filled in from a message Wally couldn't read. Saving
+/// takes the message out of Unrecognised.
+Future<void> showRecordMessageSheet(
+  BuildContext context, {
+  required RawMessage raw,
+}) {
+  return showWallySheet<void>(
+    context: context,
+    builder: (sheetContext) =>
+        _QuickLogSheetBody(parentContext: context, recording: raw),
+  );
+}
+
 class _QuickLogSheetBody extends ConsumerStatefulWidget {
-  const _QuickLogSheetBody({required this.parentContext});
+  const _QuickLogSheetBody({required this.parentContext, this.recording});
 
   final BuildContext parentContext;
+
+  /// The unread MoMo message this entry stands for, if any.
+  final RawMessage? recording;
 
   @override
   ConsumerState<_QuickLogSheetBody> createState() => _QuickLogSheetBodyState();
@@ -54,6 +71,28 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
     final savedDraft = ref.read(quickLogDraftSessionProvider);
     _quickTextController = TextEditingController(text: savedDraft);
     _manualOccurredAtUtcMs = ref.read(clockProvider)().millisecondsSinceEpoch;
+    final recording = widget.recording;
+    if (recording != null) _startFrom(recording);
+  }
+
+  /// The category read from the message being recorded.
+  String? _hintedCategoryId;
+
+  void _startFrom(RawMessage raw) {
+    final hints = AlertHints.of(raw.body);
+    final amount = hints.amountPesewas;
+    _manualMode = true;
+    _manualOccurredAtUtcMs = raw.receivedAt;
+    _manualDirection = hints.direction;
+    if (amount != null) {
+      _manualAmountController.text = Money.formatPlain(amount);
+    }
+    _manualCategoryId = hints.direction == Direction.inflow
+        ? DefaultCategoryIds.income
+        : hints.isAirtimeOrData
+        ? DefaultCategoryIds.airtimeData
+        : DefaultCategoryIds.notSortedYet;
+    _hintedCategoryId = _manualCategoryId;
   }
 
   @override
@@ -161,6 +200,9 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
         ...selectable.where((c) => c.id == DefaultCategoryIds.income),
       ],
     ];
+    // Leads the strip, so a choice Wally made is never off screen.
+    final fromMessage = ordered.indexWhere((c) => c.id == _hintedCategoryId);
+    if (fromMessage > 0) ordered.insert(0, ordered.removeAt(fromMessage));
     final quick = ordered.take(5).toList();
     final active = selectable
         .where((c) => c.id == _manualCategoryId)
@@ -255,6 +297,47 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
     }
   }
 
+  Future<void> _recordMessage(RawMessage raw, int amountPesewas) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _errorText = null;
+    });
+    try {
+      HapticFeedback.lightImpact();
+      final sortService = ref.read(sortServiceProvider);
+      final messenger = ScaffoldMessenger.maybeOf(widget.parentContext);
+      final token = await ref
+          .read(transactionMutationServiceProvider)
+          .recordMessage(
+            rawId: raw.id,
+            amountPesewas: amountPesewas,
+            direction: _manualDirection,
+            categoryId: _manualCategoryId,
+            occurredAtUtcMs: _manualOccurredAtUtcMs,
+            note: _manualNoteController.text,
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      final kindWord = _manualDirection == Direction.outflow
+          ? 'expense'
+          : 'income';
+      showWallyUndoSnackBarWithMessenger(
+        messenger,
+        message: 'Recorded ${Money.formatGhs(amountPesewas)} $kindWord',
+        onUndo: () => sortService.undo(token),
+      );
+    } on MessageAlreadyReadException {
+      if (mounted) {
+        setState(() {
+          _errorText = 'This message is already handled. Check Activity';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -298,6 +381,7 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
         .toList();
     final quickManualCategories = _quickManualCategories(selectableCategories);
     final nowUtc = ref.read(clockProvider)();
+    final recording = widget.recording;
 
     final cancel = Align(
       alignment: Alignment.centerLeft,
@@ -323,7 +407,8 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
               hasCategories: selectableCategories.isNotEmpty,
               occurredAtUtcMs: _manualOccurredAtUtcMs,
               nowUtc: nowUtc,
-              cashPoolRemaining: cashPoolRemaining,
+              // A MoMo payment never comes out of withdrawn cash.
+              cashPoolRemaining: recording == null ? cashPoolRemaining : 0,
               drawFromCashPool: _manualDrawFromCashPool,
               busy: _busy,
               errorText: _errorText,
@@ -334,7 +419,9 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                     _manualDrawFromCashPool = false;
                     _manualCategoryId = DefaultCategoryIds.income;
                   } else if (_manualCategoryId == DefaultCategoryIds.income) {
-                    _manualCategoryId = DefaultCategoryIds.foodMarket;
+                    _manualCategoryId = recording == null
+                        ? DefaultCategoryIds.foodMarket
+                        : DefaultCategoryIds.notSortedYet;
                   }
                   _errorText = null;
                 });
@@ -358,29 +445,35 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   _errorText = null;
                 });
               },
-              onSave: (amountPesewas) => _saveTransaction(
-                amountPesewas: amountPesewas,
-                direction: _manualDirection,
-                categoryId: _manualCategoryId,
-                occurredAtUtcMs: _manualOccurredAtUtcMs,
-                note: _manualNoteController.text,
-                drawFromCashPool: _manualDrawFromCashPool,
-                source: TxnSource.manual,
-                cashPoolRemaining: cashPoolRemaining,
-              ),
-              header: cancel,
-              modeToggle: QuickLogModeRow(
-                key: const ValueKey('quick_log_mode_toggle'),
-                label: 'Type it instead',
-                icon: Icons.keyboard_outlined,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  setState(() {
-                    _manualMode = false;
-                    _errorText = null;
-                  });
-                },
-              ),
+              onSave: (amountPesewas) => recording != null
+                  ? _recordMessage(recording, amountPesewas)
+                  : _saveTransaction(
+                      amountPesewas: amountPesewas,
+                      direction: _manualDirection,
+                      categoryId: _manualCategoryId,
+                      occurredAtUtcMs: _manualOccurredAtUtcMs,
+                      note: _manualNoteController.text,
+                      drawFromCashPool: _manualDrawFromCashPool,
+                      source: TxnSource.manual,
+                      cashPoolRemaining: cashPoolRemaining,
+                    ),
+              header: recording == null
+                  ? cancel
+                  : _RecordingHeader(raw: recording),
+              modeToggle: recording != null
+                  ? null
+                  : QuickLogModeRow(
+                      key: const ValueKey('quick_log_mode_toggle'),
+                      label: 'Type it instead',
+                      icon: Icons.keyboard_outlined,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _manualMode = false;
+                          _errorText = null;
+                        });
+                      },
+                    ),
             )
           : QuickLogPinnedLayout(
               footer: [
@@ -556,6 +649,79 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// The message being recorded, so the amount can be checked against it.
+class _RecordingHeader extends ConsumerStatefulWidget {
+  const _RecordingHeader({required this.raw});
+
+  final RawMessage raw;
+
+  @override
+  ConsumerState<_RecordingHeader> createState() => _RecordingHeaderState();
+}
+
+class _RecordingHeaderState extends ConsumerState<_RecordingHeader> {
+  bool _revealed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final blur =
+        ref.watch(appStateStreamProvider).asData?.value.balanceBlur ?? false;
+    final hidden = blur && !_revealed;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        WallySheetHeader(
+          leading: WallySheetDismissButton(
+            label: 'Cancel',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: 'Record it myself',
+        ),
+        const SizedBox(height: 4),
+        Container(
+          key: const ValueKey('recording_message'),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: WallyTheme.brandOf(context).inset,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: hidden
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Message hidden',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey('recording_reveal_button'),
+                      onPressed: () => setState(() => _revealed = true),
+                      style: TextButton.styleFrom(
+                        foregroundColor: WallyTheme.brandOf(context)
+                            .primaryFill,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: const Text('Show'),
+                    ),
+                  ],
+                )
+              : Text(widget.raw.body.trim(), style: theme.textTheme.bodyMedium),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Check the amount against the message before you save',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: WallyTheme.semanticOf(context).mutedText,
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 }

@@ -170,11 +170,11 @@ void main() {
     expect(shape?.side.style, BorderStyle.solid);
   });
 
-  test('To sort has a tag of its own, not the question mark', () {
+  test('To sort shows a person, since it holds sends to people', () {
     final toSort = defaultCategorySeeds.firstWhere(
       (c) => c.id.value == DefaultCategoryIds.notSortedYet,
     );
-    expect(categoryIconData(toSort.icon.value), Icons.sell_outlined);
+    expect(categoryIconData(toSort.icon.value), Icons.person_outline);
   });
 
   group('onboarding slides', () {

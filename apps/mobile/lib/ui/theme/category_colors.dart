@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/db/default_categories.dart';
+import '../../data/db/wally_database.dart';
 import 'wally_theme.dart';
 
 /// Shared category colour resolver backed by each category's stored DB `colorHex`.
@@ -53,6 +55,19 @@ abstract final class CategoryColors {
     }
     return parseHexColor(colorHex, fallback: fallback);
   }
+
+  /// [resolveFill] for the Spending page, where unsorted money is grey: there
+  /// it is a gap in the picture, not a category with a colour of its own.
+  static Color resolveSpendingFill(Category category, Brightness brightness) {
+    return resolveFill(
+      category.id == DefaultCategoryIds.notSortedYet
+          ? _unsortedHex
+          : category.colorHex,
+      brightness,
+    );
+  }
+
+  static const String _unsortedHex = '#6B7280';
 
   /// Resolves a contrast-checked (>= 3:1) icon colour for [colorHex] on its 14% tint.
   static Color resolveIconColor(
