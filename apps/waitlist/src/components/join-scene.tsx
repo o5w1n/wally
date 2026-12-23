@@ -118,8 +118,7 @@ export function JoinScene() {
         </p>
         <p>
           <strong className="block font-bold text-white">What this website keeps</strong>
-          Your email, so we can invite you, and for a short time a scrambled copy of your internet address, to stop spam.
-          The app keeps everything on your phone.
+          Your email, so we can invite you. The app keeps everything on your phone.
         </p>
         <p>
           <strong className="block font-bold text-white">Not an MTN product</strong>

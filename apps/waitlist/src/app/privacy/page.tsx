@@ -98,15 +98,14 @@ export default function Privacy() {
               ready and to invite you to try it early. We don&rsquo;t sell it or use it for anything else.
             </Item>
             <Item title="Your internet address">
-              To stop spam, we count how many sign-ups come from the same internet address in an hour. We store a
-              scrambled code in place of the address. Once a code is an hour old, the next sign-up from anyone deletes
-              it.
+              To stop spam, the website counts how many sign-ups come from the same internet address in an hour. It holds
+              the address in memory while it counts and doesn&rsquo;t save it with your email.
             </Item>
             <Item title="Cookies and tracking">
               This website sets no cookies. It has no ads and no analytics.
             </Item>
             <Item title="Companies that help us run it">
-              Supabase stores the waitlist for us. The company that hosts this website can see the internet address and
+              Resend stores the waitlist and sends our emails. The company that hosts this website can see the internet address and
               browser of each visitor, as any web host can. Their computers may be outside Ghana.
             </Item>
             <Item title="How long we keep your email">
