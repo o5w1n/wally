@@ -49,7 +49,7 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -78,7 +78,7 @@ class WallyDatabase extends _$WallyDatabase {
         );
       }
       if (from < 4) {
-        await _migrateDefaultCategoryColorsToV4();
+        await _rewriteDefaultColors(_v4DefaultColorRewrites);
       }
       if (from < 5) {
         await _renameQueueCategoryToV5();
@@ -102,6 +102,9 @@ class WallyDatabase extends _$WallyDatabase {
       if (from < 10) {
         await _personQueueIconToV10();
       }
+      if (from < 11) {
+        await _rewriteDefaultColors(_v11DefaultColorRewrites);
+      }
     },
   );
 
@@ -115,12 +118,34 @@ class WallyDatabase extends _$WallyDatabase {
     (DefaultCategoryIds.familyGifts, '#E11D48', '#C9956B'),
   ];
 
-  /// Updates the 6 default categories whose palette changed in v4, leaving any
-  /// category whose `color_hex` was already changed by the user untouched.
-  Future<void> _migrateDefaultCategoryColorsToV4() async {
+  /// The built-in categories get colours of their own, no longer shared with
+  /// the swatches people pick from.
+  static const List<(String id, String oldHex, String newHex)>
+  _v11DefaultColorRewrites = [
+    (DefaultCategoryIds.foodMarket, '#044035', '#006640'),
+    (DefaultCategoryIds.transportFuel, '#F4B942', '#AA6F00'),
+    (DefaultCategoryIds.utilitiesBills, '#3B8296', '#009BCF'),
+    (DefaultCategoryIds.airtimeData, '#8E6BBF', '#703388'),
+    (DefaultCategoryIds.rentHousing, '#6366F1', '#7668AA'),
+    (DefaultCategoryIds.healthPharmacy, '#2F7D6E', '#009159'),
+    (DefaultCategoryIds.diningOut, '#F97316', '#8385FF'),
+    (DefaultCategoryIds.shopping, '#EC4899', '#B63985'),
+    (DefaultCategoryIds.entertainment, '#14B8A6', '#DD66BC'),
+    (DefaultCategoryIds.familyGifts, '#C9956B', '#7E4A00'),
+    (DefaultCategoryIds.savingsInvestments, '#059669', '#8C9C00'),
+    (DefaultCategoryIds.loanRepayments, '#64748B', '#1053B2'),
+    (DefaultCategoryIds.cash, '#0D9488', '#00A098'),
+    (DefaultCategoryIds.notSortedYet, '#F59E0B', '#F28C38'),
+  ];
+
+  /// Updates default categories still on their old colour, leaving any whose
+  /// `color_hex` the user changed untouched.
+  Future<void> _rewriteDefaultColors(
+    List<(String id, String oldHex, String newHex)> rewrites,
+  ) async {
     if (!await _hasTable('categories')) return;
 
-    for (final (id, oldHex, newHex) in _v4DefaultColorRewrites) {
+    for (final (id, oldHex, newHex) in rewrites) {
       await customStatement(
         'UPDATE categories SET color_hex = ? '
         'WHERE id = ? AND UPPER(color_hex) = ?',
