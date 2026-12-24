@@ -122,6 +122,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('sort_summary')), findsNothing);
+    // Only the sheet closed, not the screen under it.
+    expect(find.text('Host'), findsOneWidget);
+  });
+
+  testWidgets('a send sorted elsewhere also closes the new category form', (tester) async {
+    final txn = await insertUnsorted();
+    final hostContext = await pumpHost(tester);
+    showSortSheet(hostContext, txn: txn, openedFromNotification: true);
+    await tester.pumpAndSettle();
+    final newTile = find.byKey(const ValueKey('sort_new_category_tile'));
+    await tester.ensureVisible(newTile);
+    await tester.tap(newTile);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sort_new_category_sheet')), findsOneWidget);
+
+    await SortService(db).sort(txn.id, DefaultCategoryIds.foodMarket);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sort_new_category_sheet')), findsNothing);
+    expect(find.byKey(const ValueKey('sort_summary')), findsNothing);
+    expect(find.text('Host'), findsOneWidget);
   });
 
   testWidgets('new category tile enforces duplicate match with Use existing instead, creates spend category, sorts, and keeps category on undo', (tester) async {
@@ -189,7 +209,7 @@ void main() {
     );
     expect(field.controller?.text.length, 24);
 
-    // Valid new category creates a spend category, sorts send, and shows Always use…
+    // Valid new category creates a spend category and sorts the send into it.
     await tester.enterText(
       find.byKey(const ValueKey('new_category_name_field')),
       'Salon',
@@ -197,9 +217,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(saveButton);
     await tester.tap(saveButton);
-    await tester.pumpAndSettle();
+    // Settling would wait out the five seconds Undo is offered for.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Always use Salon for Kwame Boateng?'), findsOneWidget);
+    expect(find.text('Sorted as Salon'), findsOneWidget);
+    expect(find.text('Host'), findsOneWidget);
     final created = (await db.categoryDao.listActiveCategories())
         .singleWhere((c) => c.name == 'Salon');
     expect(created.kind, CategoryKind.spend);
@@ -208,9 +232,7 @@ void main() {
     expect((await db.transactionDao.findById(txn.id))?.categoryId, created.id);
     expect(bridge.cancelledNotifications, contains(txn.id));
 
-    // Dismiss via "Just this once" then tap Undo -> txn reverts, Salon stays.
-    await tester.tap(find.byKey(const ValueKey('sort_just_once_button')));
-    await tester.pumpAndSettle();
+    // Undo -> txn reverts, Salon stays.
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
@@ -245,10 +267,13 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('new_category_use_existing_button')),
     );
-    await tester.pumpAndSettle();
+    // Settling would wait out the five seconds Undo is offered for.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(
-      find.text('Always use Food & Market for Kwame Boateng?'),
+      find.text('Sorted as Food & Market'),
       findsOneWidget,
     );
     expect(

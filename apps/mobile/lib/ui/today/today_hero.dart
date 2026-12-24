@@ -32,6 +32,34 @@ class _HeroInk {
 /// Fill colour behind the Today hero.
 Color todayHeroFillColor(Brightness brightness) => _HeroInk.of(brightness).fill;
 
+/// [base] with its text in the hero's ink, for anything on that fill.
+ThemeData todayHeroTheme(ThemeData base) {
+  final ink = _HeroInk.of(base.brightness);
+  final semantic =
+      base.extension<WallySemanticColors>() ?? WallySemanticColors.light;
+  return base.copyWith(
+    colorScheme: base.colorScheme.copyWith(
+      onSurface: ink.ink,
+      onSurfaceVariant: ink.muted,
+      secondaryContainer: ink.ink,
+      onSecondaryContainer: ink.fill,
+    ),
+    textTheme: base.textTheme.apply(bodyColor: ink.ink, displayColor: ink.ink),
+    iconTheme: base.iconTheme.copyWith(color: ink.ink),
+    dividerTheme: base.dividerTheme.copyWith(
+      color: ink.ink.withValues(alpha: 0.22),
+    ),
+    extensions: [
+      ...base.extensions.values.where((e) => e is! WallySemanticColors),
+      semantic.copyWith(
+        positive: ink.ink,
+        negative: ink.ink,
+        mutedText: ink.muted,
+      ),
+    ],
+  );
+}
+
 /// Fill and ink of [HeroPaceChip]. Fixed colours: inside the hero the theme's
 /// own status tokens are replaced by the hero's ink.
 ({Color fill, Color ink}) heroPaceColors(
@@ -154,42 +182,13 @@ class TodayHeroFrame extends StatelessWidget {
   final String? cycleDates;
   final bool annotateStatusBar;
 
-  ThemeData _themeFor(ThemeData base, _HeroInk ink) {
-    final semantic =
-        base.extension<WallySemanticColors>() ?? WallySemanticColors.light;
-    return base.copyWith(
-      colorScheme: base.colorScheme.copyWith(
-        onSurface: ink.ink,
-        onSurfaceVariant: ink.muted,
-        secondaryContainer: ink.ink,
-        onSecondaryContainer: ink.fill,
-      ),
-      textTheme: base.textTheme.apply(
-        bodyColor: ink.ink,
-        displayColor: ink.ink,
-      ),
-      iconTheme: base.iconTheme.copyWith(color: ink.ink),
-      dividerTheme: base.dividerTheme.copyWith(
-        color: ink.ink.withValues(alpha: 0.22),
-      ),
-      extensions: [
-        ...base.extensions.values.where((e) => e is! WallySemanticColors),
-        semantic.copyWith(
-          positive: ink.ink,
-          negative: ink.ink,
-          mutedText: ink.muted,
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context);
     final ink = _HeroInk.of(base.brightness);
     final topInset = MediaQuery.paddingOf(context).top;
     final themed = Theme(
-      data: _themeFor(base, ink),
+      data: todayHeroTheme(base),
       child: ColoredBox(
         color: ink.fill,
         child: Padding(

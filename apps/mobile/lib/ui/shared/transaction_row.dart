@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../../core/accra_time.dart';
 import '../../core/display_name.dart';
+import '../../data/db/default_categories.dart';
 import '../../data/db/wally_database.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
@@ -66,14 +69,16 @@ class TransactionRow extends StatelessWidget {
     );
     final title = transactionTitle(item);
     final hint = trailingHint != null ? ' · $trailingHint' : '';
+    final unsorted = cat.id == DefaultCategoryIds.notSortedYet;
+    final categoryLabel = unsorted ? 'What was it for?' : cat.name;
     final reference = showCategory ? null : _referenceBesideTitle(txn, title);
     final subtitle = !showCategory
         ? [?reference, when].join(' · ')
         : underDayHeader
-        ? '${cat.name}$hint'
+        ? '$categoryLabel$hint'
         : compactSubtitle
-        ? '${title == cat.name ? when : cat.name}$hint'
-        : '${cat.name} · $when$hint';
+        ? '${title == cat.name ? when : categoryLabel}$hint'
+        : '$categoryLabel · $when$hint';
 
     final amount = WallyMoneyText(
       txn.amountPesewas,
@@ -100,12 +105,15 @@ class TransactionRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
+          constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                CategoryDisc(category: cat),
+                if (unsorted)
+                  UnsortedDisc(name: txn.counterpartyName)
+                else
+                  CategoryDisc(category: cat),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -113,7 +121,7 @@ class TransactionRow extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        maxLines: stacked ? 2 : 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w500,
@@ -148,6 +156,73 @@ class TransactionRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Who a payment went to, in a dashed ring, until it's sorted. Sorting fills
+/// the disc with the category's colour, so the list brightens as it's done.
+class UnsortedDisc extends StatelessWidget {
+  const UnsortedDisc({super.key, required this.name, this.size = 40});
+
+  /// The name as MoMo sent it. Without a usable one the ring holds a `?`.
+  final String? name;
+  final double size;
+
+  static String? initialsOf(String? name) {
+    final words = displayName(name ?? '')
+        .split(RegExp(r'[^\p{L}]+', unicode: true))
+        .where((word) => word.isNotEmpty)
+        .take(2);
+    if (words.isEmpty) return null;
+    return words.map((word) => word.characters.first.toUpperCase()).join();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = WallyTheme.brandOf(context).accent;
+    final initials = initialsOf(name);
+    return CustomPaint(
+      painter: _DashedRingPainter(ink),
+      child: SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: initials == null
+              ? Icon(Icons.question_mark, size: size * 0.45, color: ink)
+              : Text(
+                  initials,
+                  // The ring keeps its size, so its letters do too.
+                  textScaler: TextScaler.noScaling,
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(color: ink),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedRingPainter extends CustomPainter {
+  const _DashedRingPainter(this.color);
+
+  final Color color;
+
+  static const int _dashes = 20;
+  static const double _strokeWidth = 1.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _strokeWidth;
+    final ring = (Offset.zero & size).deflate(_strokeWidth / 2);
+    const step = 2 * math.pi / _dashes;
+    for (var i = 0; i < _dashes; i++) {
+      canvas.drawArc(ring, i * step, step * 0.6, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRingPainter old) => old.color != color;
 }
 
 /// A category as a solid disc: its colour as the fill, the glyph in paper or

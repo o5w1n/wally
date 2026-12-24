@@ -138,7 +138,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nav_activity')));
       await tester.pumpAndSettle();
       expect(
-        find.byKey(const ValueKey('activity_summary_card')),
+        find.byKey(const ValueKey('activity_month_header')),
         findsOneWidget,
       );
       expect(brokenAmounts(tester), isEmpty, reason: 'Activity');

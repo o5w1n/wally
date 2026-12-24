@@ -6,12 +6,14 @@ import 'package:wally_mobile/app.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
 import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
+import 'package:wally_mobile/domain/sort_service.dart';
 import 'package:wally_mobile/domain/wally_guide.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../support/fake_sms_bridge.dart';
+import '../support/montserrat.dart';
 
 Finder k(String key) => find.byKey(ValueKey(key));
 
@@ -127,21 +129,18 @@ void main() {
     await openQueue(tester);
 
     await tapKey(tester, 'txn_row_yaw1');
-    expect(find.text('4 to sort'), findsOneWidget);
+    expect(find.text('1 of 4'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
 
     await tapKey(tester, 'sort_category_transport_fuel');
     // Already saved, so there is nothing left to cancel.
     expect(find.text('Cancel'), findsNothing);
     expect(find.text('Done'), findsOneWidget);
-    await tapKey(tester, 'sort_just_once_button');
-    expect(find.text('3 to sort'), findsOneWidget);
+    expect(find.text('2 of 4'), findsOneWidget);
     expect(inSummary('Yaw Boateng'), findsOneWidget);
     expect(find.text('Sorted as Transport & Fuel'), findsOneWidget);
-    // A new send starts at the categories, not at the last question.
-    expect(k('sort_just_once_button'), findsNothing);
 
     await tapKey(tester, 'sort_category_transport_fuel');
-    await tapKey(tester, 'sort_just_once_button');
     expect(inSummary('Esi Owusu'), findsOneWidget);
 
     expect(await categoryOf('yaw1'), DefaultCategoryIds.transportFuel);
@@ -149,7 +148,7 @@ void main() {
     expect(await categoryOf('esi'), DefaultCategoryIds.notSortedYet);
   });
 
-  testWidgets('Always use clears that person and moves to the next', (
+  testWidgets('the Always switch clears that person and moves to the next', (
     tester,
   ) async {
     await addSend('yaw1', name: 'YAW BOATENG', minutesAgo: 1);
@@ -158,12 +157,26 @@ void main() {
     await openQueue(tester);
 
     await tapKey(tester, 'txn_row_yaw1');
+    expect(find.text('Would also move 1 past send'), findsOneWidget);
+    await tapKey(tester, 'sort_always_switch');
     await tapKey(tester, 'sort_category_transport_fuel');
-    await tapKey(tester, 'sort_always_use_button');
 
     expect(inSummary('Ama Serwaa'), findsOneWidget);
-    expect(find.text('1 to sort'), findsWidgets);
+    expect(find.text('3 of 3'), findsOneWidget);
+    expect(find.text('1 past send moved to Transport & Fuel'), findsOneWidget);
     expect(await categoryOf('yaw2'), DefaultCategoryIds.transportFuel);
+    // It was for Yaw, so it's off again for Ama.
+    expect(find.text('Always for Ama Serwaa'), findsOneWidget);
+    expect(
+      tester.widget<SwitchListTile>(k('sort_always_switch')).value,
+      isFalse,
+    );
+
+    // One Undo takes back both sends and the rule.
+    await tapKey(tester, 'sort_run_undo');
+    expect(await categoryOf('yaw1'), DefaultCategoryIds.notSortedYet);
+    expect(await categoryOf('yaw2'), DefaultCategoryIds.notSortedYet);
+    expect(await db.categoryDao.listActiveRules(), isEmpty);
   });
 
   testWidgets('Undo inside the run goes back to that send', (tester) async {
@@ -173,7 +186,6 @@ void main() {
 
     await tapKey(tester, 'txn_row_yaw');
     await tapKey(tester, 'sort_category_transport_fuel');
-    await tapKey(tester, 'sort_just_once_button');
     expect(inSummary('Ama Serwaa'), findsOneWidget);
 
     await tapKey(tester, 'sort_run_undo');
@@ -198,6 +210,95 @@ void main() {
     expect(await categoryOf('ama'), DefaultCategoryIds.notSortedYet);
   });
 
+  testWidgets('the categories stay where they are from send to send', (
+    tester,
+  ) async {
+    // Row heights depend on the real font.
+    await tester.runAsync(loadMontserrat);
+    await addSend('yaw', name: 'YAW BOATENG', minutesAgo: 1, reference: 'Taxi');
+    await addSend('none', name: null, minutesAgo: 2);
+    await addSend('ama', name: 'AMA SERWAA', minutesAgo: 3);
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_yaw');
+    List<Rect> tiles() => [
+      for (final slug in ['food_market', 'transport_fuel', 'shopping'])
+        tester.getRect(k('sort_category_$slug')),
+    ];
+    final before = tiles();
+    expect(find.text('Transport'), findsOneWidget);
+
+    await tapKey(tester, 'sort_category_transport_fuel');
+    expect(k('sort_always_switch'), findsNothing);
+    expect(tiles(), before);
+    await tapKey(tester, 'sort_category_shopping');
+    expect(inSummary('Ama Serwaa'), findsOneWidget);
+    expect(tiles(), before);
+  });
+
+  testWidgets('TalkBack hears full category names and which are suggested', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await addSend('yaw', name: 'YAW BOATENG', minutesAgo: 1, reference: 'Taxi');
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_yaw');
+    final tile = tester.getSemantics(
+      find
+          .descendant(
+            of: k('sort_category_transport_fuel'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(tile.label, 'Transport & Fuel');
+    expect(tile.hint, 'Suggested');
+    handle.dispose();
+  });
+
+  testWidgets('a new category never lands on the send after', (tester) async {
+    await addSend('yaw', name: 'YAW BOATENG', minutesAgo: 1);
+    await addSend('ama', name: 'AMA SERWAA', minutesAgo: 2);
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_yaw');
+    await tapKey(tester, 'sort_new_category_tile');
+    await tester.enterText(k('new_category_name_field'), 'Salon');
+    // Yaw's send is sorted from its notification meanwhile.
+    await SortService(db).sort('yaw', DefaultCategoryIds.foodMarket);
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'new_category_save_button');
+
+    expect(inSummary('Ama Serwaa'), findsOneWidget);
+    expect(await categoryOf('ama'), DefaultCategoryIds.notSortedYet);
+    expect(await categoryOf('yaw'), DefaultCategoryIds.foodMarket);
+  });
+
+  testWidgets('a double tap sorts one send, not the next one too', (
+    tester,
+  ) async {
+    await addSend('yaw', name: 'YAW BOATENG', minutesAgo: 1);
+    await addSend('ama', name: 'AMA SERWAA', minutesAgo: 2);
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_yaw');
+    final tile = tester.getCenter(k('sort_category_food_market'));
+    await tester.tapAt(tile);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tapAt(tile);
+    await tester.pumpAndSettle();
+    expect(await categoryOf('yaw'), DefaultCategoryIds.foodMarket);
+    expect(await categoryOf('ama'), DefaultCategoryIds.notSortedYet);
+    expect(inSummary('Ama Serwaa'), findsOneWidget);
+  });
+
+  testWidgets('hidden amounts stay hidden on the card', (tester) async {
+    await addSend('yaw', name: 'YAW BOATENG', minutesAgo: 1);
+    await db.appStateDao.setBalanceBlur(true);
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_yaw');
+    expect(inSummary('GH₵ ••••'), findsOneWidget);
+    expect(find.textContaining('25.50'), findsNothing);
+  });
+
   testWidgets('closing after a sort still offers Undo for the last one', (
     tester,
   ) async {
@@ -207,7 +308,6 @@ void main() {
 
     await tapKey(tester, 'txn_row_yaw');
     await tapKey(tester, 'sort_category_transport_fuel');
-    await tapKey(tester, 'sort_just_once_button');
     await tester.tap(find.text('Done'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -237,7 +337,6 @@ void main() {
 
     await tapKey(tester, 'txn_row_yaw');
     await tapKey(tester, 'sort_category_transport_fuel');
-    await tapKey(tester, 'sort_just_once_button');
     expect(k('sort_run_undo'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

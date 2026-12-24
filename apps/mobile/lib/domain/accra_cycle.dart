@@ -147,6 +147,23 @@ abstract final class AccraCycle {
         '${endInclusive.year}';
   }
 
+  /// Names [cycle] as a screen title: `December`, `December 2025` in another
+  /// year, or `15 Nov - 14 Dec` for a payday cycle.
+  static String formatTitle(
+    AccraCycleRange cycle,
+    int cycleStartDay, {
+    required DateTime nowUtc,
+  }) {
+    final start = DateTime.fromMillisecondsSinceEpoch(
+      cycle.range.startUtcMs,
+      isUtc: true,
+    );
+    final name = cycleStartDay == 1
+        ? _fullMonths[start.month - 1]
+        : formatShortDateRange(cycle);
+    return start.year == nowUtc.toUtc().year ? name : '$name ${start.year}';
+  }
+
   /// Formats [cycle] as a compact date range (`1 Dec - 31 Dec`), short hyphen only.
   static String formatShortDateRange(AccraCycleRange cycle) {
     final start = DateTime.fromMillisecondsSinceEpoch(
