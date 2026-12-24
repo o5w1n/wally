@@ -32,6 +32,7 @@ const Map<String, TransactionType> _typeByWireName = <String, TransactionType>{
   'AIRTIME_DATA': TransactionType.airtimeData,
   'BILL_PAYMENT': TransactionType.billPayment,
   'CASH_OUT': TransactionType.cashOut,
+  'CASH_IN': TransactionType.cashIn,
 };
 
 const Map<String, Direction> _directionByWireName = <String, Direction>{

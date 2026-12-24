@@ -1,0 +1,18 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1798113600000,
+  "expected": {
+    "result": "Parsed",
+    "type": "CASH_IN",
+    "direction": "IN",
+    "amountPesewas": 20000,
+    "feePesewas": 0,
+    "taxPesewas": null,
+    "balanceAfterPesewas": 34701,
+    "counterpartyName": "JOHN DOES",
+    "counterpartyId": null,
+    "reference": null,
+    "providerTxnId": "90000000004",
+    "occurredAt": 1798113600000
+  }
+}

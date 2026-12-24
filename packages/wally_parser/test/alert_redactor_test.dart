@@ -14,8 +14,10 @@ void main() {
       final extracted = <String>{
         'airtime',
         'bank',
+        'bills',
         'bundle',
         'interest',
+        'inv',
         'mmibkpush',
         'mtn',
         'payments',
@@ -40,10 +42,10 @@ void main() {
 
       expect(redactor.vocabulary, equals(extracted));
       expect(redactor.vocabulary, equals(kMomoVocabulary));
-      expect(redactor.vocabulary.length, 64);
+      expect(redactor.vocabulary.length, 73);
     });
 
-    test('preserves GHS amounts and timestamps and masks long numbers across all 108 fixtures', () {
+    test('preserves GHS amounts and timestamps and masks long numbers across all 111 fixtures', () {
       final amountPattern = RegExp(r'GHS [\d,]+\.\d{2}');
       final timestampPattern = RegExp(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}');
       final longNumberPattern = RegExp(r'(?<![\d.,])\d{6,}(?![\d.,])');
@@ -104,7 +106,7 @@ void main() {
       }
     });
 
-    test('redact-then-parse parity holds across all 105 Parsed fixtures', () {
+    test('redact-then-parse parity holds across all 108 Parsed fixtures', () {
       var parsedCount = 0;
       for (final fixture in fixtures) {
         if (fixture.expected case Parsed(txn: final expectedTxn)) {
@@ -150,7 +152,7 @@ void main() {
           );
         }
       }
-      expect(parsedCount, 105);
+      expect(parsedCount, 108);
     });
   });
 
@@ -244,11 +246,11 @@ void main() {
     });
 
     test('keeps short numbers like 2026 unmasked', () {
-      const original = 'Payment made in 2026 for GHS 10.00. ID: 12345.';
+      const original = 'Payment made since 2026 for GHS 10.00. ID: 12345.';
       final result = redactor.redactWithRanges(original);
 
-      expect(result.text, 'Payment made xx 2026 for GHS 10.00. ID: 12345.');
-      expect(result.hiddenRanges.map((r) => r.slice(original)), <String>['in']);
+      expect(result.text, 'Payment made xxxxx 2026 for GHS 10.00. ID: 12345.');
+      expect(result.hiddenRanges.map((r) => r.slice(original)), <String>['since']);
     });
 
     test(

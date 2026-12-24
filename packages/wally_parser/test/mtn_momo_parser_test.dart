@@ -17,7 +17,7 @@ void main() {
   group('MtnMomoParser metadata and sender matching', () {
     test('reports expected provider and version', () {
       expect(parser.provider, Provider.mtnMomo);
-      expect(parser.version, 4);
+      expect(parser.version, 5);
     });
 
     test('accepts MobileMoney case-insensitively and rejects others', () {
@@ -34,9 +34,9 @@ void main() {
   });
 
   group('Quail + 2026 MTN MoMo fixtures', () {
-    test('contains all 108 fixtures (and at least 50)', () {
+    test('contains all 111 fixtures (and at least 50)', () {
       expect(fixtures.length, greaterThanOrEqualTo(50));
-      expect(fixtures.length, 108);
+      expect(fixtures.length, 111);
     });
 
     test('fixture folders match expected TransactionType or unrecognised', () {
@@ -107,22 +107,62 @@ void main() {
       );
     });
 
-    test('reads the "Payment for" airtime layout only for MTN payees', () {
-      String sms(String payee) =>
-          'Payment for GHS3.00 to $payee .Current Balance: GHS 12.34 . '
-          'Transaction Id: 90000000001. Fee charged: GHS0.00,Tax Charged 0.';
+    test('files the "Payment for" layout by payee', () {
+      TransactionType typeFor(String payee) =>
+          (parser.parse(
+                    'MobileMoney',
+                    'Payment for GHS3.00 to $payee .Current Balance: '
+                        'GHS 12.34 . Transaction Id: 90000000001. '
+                        'Fee charged: GHS0.00,Tax Charged 0.',
+                    fallbackTimestamp,
+                  )
+                  as Parsed)
+              .txn
+              .type;
 
-      final airtime = parser.parse(
-        'MobileMoney',
-        sms('MTN AIRTIME'),
-        fallbackTimestamp,
-      );
-      expect((airtime as Parsed).txn.type, TransactionType.airtimeData);
-      expect(airtime.txn.occurredAt, fallbackTimestamp);
+      expect(typeFor('MTN AIRTIME'), TransactionType.airtimeData);
+      expect(typeFor('Bills.INV'), TransactionType.billPayment);
+      expect(typeFor('Exampley Bank GH'), TransactionType.bankTransferOut);
+      // Unknown payees go to To sort, so the user says what it was for.
+      expect(typeFor('AMA MENSAH'), TransactionType.transferOut);
+      expect(typeFor('BANKOLE STORES'), TransactionType.transferOut);
+    });
+
+    test('never half-reads the "Payment for" and Cash In layouts', () {
+      for (final sms in [
+        'Payment for GHS to AMA MENSAH .Current Balance: GHS . '
+            'Transaction Id: 90000000001. Fee charged: GHS0.00,Tax Charged 0.',
+        'Cash In received for GHS 20.00 from AMA MENSAH. '
+            'Current Balance GHS 40.00',
+        'Cash In received for GHS  from AMA MENSAH. Current Balance GHS  '
+            'Available Balance GHS . Transaction ID: 90000000001. '
+            'Fee charged: GHS 0.',
+      ]) {
+        expect(
+          parser.parse('MobileMoney', sms, fallbackTimestamp),
+          const Unrecognised(),
+          reason: sms,
+        );
+      }
+    });
+
+    test('reads a notice about wallet limits as not a transaction', () {
+      const notice =
+          "Y'ello, MoMo wallet limits have been updated, Dec 24, 2026. "
+          'To view your wallet limits please click here: '
+          'https://mtn.example/momo-wallet-and-transaction-limits/';
       expect(
-        parser.parse('MobileMoney', sms('AMA MENSAH'), fallbackTimestamp),
-        isA<Unrecognised>(),
+        parser.parse('MobileMoney', notice, fallbackTimestamp),
+        const NotATransaction('notice'),
       );
+      // Anything that states an amount or an id stays visible to the user.
+      for (final extra in ['GHS 5.00 was sent.', 'Transaction Id: 9000.']) {
+        expect(
+          parser.parse('MobileMoney', '$extra $notice', fallbackTimestamp),
+          const Unrecognised(),
+          reason: extra,
+        );
+      }
     });
 
     test('handles missing period before Available Balance in CASH_OUT', () {

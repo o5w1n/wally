@@ -75,17 +75,43 @@ class MtnMomoParser implements MessageParser {
     r'Fee charged: GHS\s*(?<fee>[\d,]+\.\d{2})\.$',
   );
 
-  /// December 2026 airtime and bundle layout (fixture airtime_data/044). The
-  /// source screenshot masked the characters after the balance, so a full stop
-  /// there is optional. Limited to MTN's own payees: no other payee has been
-  /// seen in this layout.
-  static final RegExp _airtimePurchasePattern = RegExp(
+  /// December 2026 "Payment for" layout (fixtures airtime_data/044,
+  /// bill_payment/002, bank_transfer_out/002). The full stops around the
+  /// balance vary between messages.
+  static final RegExp _paymentForPattern = RegExp(
     r'^Payment for GHS\s*(?<amt>[\d,]+\.\d{2}) to '
-    r'(?<name>MTN (?:AIRTIME|BUNDLE))\s*\.\s*'
+    r'(?<name>.+?)\s*\.{1,2}\s*'
     r'Current Balance: GHS\s*(?<bal>[\d,]+\.\d{2})\s*\.?\s*'
     r'Transaction Id: (?<id>\d+)\. '
     r'Fee charged: GHS\s*(?<fee>[\d,]+\.\d{2}),\s*'
     r'Tax Charged (?:GHS\s*)?(?<tax>(?:[\d,]+(?:\.\d{1,2})?|-))\.?$',
+  );
+
+  /// Cash deposited with an agent (fixture cash_in/001). The advice after the
+  /// fee is not matched, because the sample came with those words masked.
+  static final RegExp _cashInPattern = RegExp(
+    r'^Cash In received for GHS\s*(?<amt>[\d,]+(?:\.\d{1,2})?) '
+    r'from (?<name>.+?)\s*\. '
+    r'Current Balance GHS\s*(?<bal>[\d,]+(?:\.\d{1,2})?)\s*\.?\s*'
+    r'Available Balance GHS\s*[\d,]+(?:\.\d{1,2})?\s*\. '
+    r'Transaction ID: (?<id>\d+)\. '
+    r'Fee charged: GHS\s*(?<fee>[\d,]+(?:\.\d{1,2})?)\.(?: .*)?$',
+    caseSensitive: false,
+  );
+
+  /// A service notice that links to an MTN page about the user's wallet.
+  static final RegExp _noticePattern = RegExp(
+    r'\byour wallet\b.*\bplease click here: https?://mtn\.',
+    caseSensitive: false,
+  );
+  static final RegExp _moneyOrIdPattern = RegExp(
+    r'\b(?:GHS|GHC)\b|GH[₵¢]|\btransaction\s+id\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _bankPayeePattern = RegExp(
+    r'\bBank\b',
+    caseSensitive: false,
   );
 
   static const Set<String> _airtimeDataPayees = <String>{
@@ -99,7 +125,7 @@ class MtnMomoParser implements MessageParser {
   Provider get provider => Provider.mtnMomo;
 
   @override
-  int get version => 4;
+  int get version => 5;
 
   @override
   bool accepts(String sender) => sender.toLowerCase() == 'mobilemoney';
@@ -128,9 +154,14 @@ class MtnMomoParser implements MessageParser {
       return _parsePaymentMade(paymentMadeMatch, receivedAt);
     }
 
-    final airtimeMatch = _airtimePurchasePattern.firstMatch(bodyForMatch);
-    if (airtimeMatch != null) {
-      return _parseAirtimePurchase(airtimeMatch, receivedAt);
+    final paymentForMatch = _paymentForPattern.firstMatch(bodyForMatch);
+    if (paymentForMatch != null) {
+      return _parsePaymentFor(paymentForMatch, receivedAt);
+    }
+
+    final cashInMatch = _cashInPattern.firstMatch(bodyForMatch);
+    if (cashInMatch != null) {
+      return _parseCashIn(cashInMatch, receivedAt);
     }
 
     final cashOutMatch =
@@ -138,6 +169,11 @@ class MtnMomoParser implements MessageParser {
         _cashOutV2Pattern.firstMatch(bodyForMatch);
     if (cashOutMatch != null) {
       return _parseCashOut(cashOutMatch, receivedAt);
+    }
+
+    if (_noticePattern.hasMatch(normalized) &&
+        !_moneyOrIdPattern.hasMatch(normalized)) {
+      return const NotATransaction('notice');
     }
 
     return const Unrecognised();
@@ -245,7 +281,7 @@ class MtnMomoParser implements MessageParser {
     );
   }
 
-  static ParseResult _parseAirtimePurchase(RegExpMatch match, int receivedAt) {
+  static ParseResult _parsePaymentFor(RegExpMatch match, int receivedAt) {
     final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
     final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
     final taxPesewas = _parseTaxPesewas(match.namedGroup('tax')!);
@@ -257,14 +293,52 @@ class MtnMomoParser implements MessageParser {
       return const Unrecognised();
     }
 
+    final name = match.namedGroup('name')!.trim();
     return Parsed(
       ParsedTransaction(
-        type: TransactionType.airtimeData,
+        type: _typeForPayee(name),
         amountPesewas: amountPesewas,
         feePesewas: feePesewas,
         taxPesewas: taxPesewas,
         balanceAfterPesewas: balanceAfterPesewas,
-        counterpartyName: match.namedGroup('name')!,
+        counterpartyName: name,
+        counterpartyId: null,
+        reference: null,
+        providerTxnId: match.namedGroup('id')!,
+        occurredAt: receivedAt,
+      ),
+    );
+  }
+
+  /// An unknown payee is a transfer out, which lands in To sort: the layout
+  /// doesn't say what the payment was for.
+  static TransactionType _typeForPayee(String name) {
+    if (_airtimeDataPayees.contains(name)) return TransactionType.airtimeData;
+    if (name.toLowerCase() == 'bills.inv') return TransactionType.billPayment;
+    if (_bankPayeePattern.hasMatch(name)) {
+      return TransactionType.bankTransferOut;
+    }
+    return TransactionType.transferOut;
+  }
+
+  static ParseResult _parseCashIn(RegExpMatch match, int receivedAt) {
+    final amountPesewas = Money.tryParsePesewas(match.namedGroup('amt')!);
+    final feePesewas = Money.tryParsePesewas(match.namedGroup('fee')!);
+    final balanceAfterPesewas = Money.tryParsePesewas(match.namedGroup('bal')!);
+    if (amountPesewas == null ||
+        feePesewas == null ||
+        balanceAfterPesewas == null) {
+      return const Unrecognised();
+    }
+
+    return Parsed(
+      ParsedTransaction(
+        type: TransactionType.cashIn,
+        amountPesewas: amountPesewas,
+        feePesewas: feePesewas,
+        taxPesewas: null,
+        balanceAfterPesewas: balanceAfterPesewas,
+        counterpartyName: match.namedGroup('name')!.trim(),
         counterpartyId: null,
         reference: null,
         providerTxnId: match.namedGroup('id')!,
