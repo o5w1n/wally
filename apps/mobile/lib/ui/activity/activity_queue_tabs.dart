@@ -9,7 +9,6 @@ import '../../domain/wally_guide.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../shared/loading_skeleton.dart';
 import '../shared/transaction_row.dart';
-import '../shared/wally_card.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_hint.dart';
 import '../shared/wally_if_shown.dart';
@@ -142,32 +141,24 @@ class _ActivityToSortTabState extends ConsumerState<ActivityToSortTab>
               "MoMo doesn't say, so Wally asks. Tap a send and pick a "
               'category. Wally can remember that person next time.',
         ),
-        WallyCard(
-          child: Column(
-            children: [
-              for (var i = 0; i < toSort.length; i++) ...[
-                if (i > 0) const WallyCardDivider(),
-                WallyStaggeredEntrance(
-                  controller: _entranceController,
-                  index: i,
-                  child: TransactionRow(
-                    key: ValueKey('txn_row_${toSort[i].transaction.id}'),
-                    item: toSort[i],
-                    blur: widget.blur,
-                    nowUtc: nowUtc,
-                    trailingHint: 'Tap to sort',
-                    showCategory: false,
-                    onTap: () => showSortSheet(
-                      context,
-                      txn: toSort[i].transaction,
-                      queueLength: toSort.length,
-                    ),
-                  ),
-                ),
-              ],
-            ],
+        for (var i = 0; i < toSort.length; i++)
+          WallyStaggeredEntrance(
+            controller: _entranceController,
+            index: i,
+            child: TransactionRow(
+              key: ValueKey('txn_row_${toSort[i].transaction.id}'),
+              item: toSort[i],
+              blur: widget.blur,
+              nowUtc: nowUtc,
+              trailingHint: 'Tap to sort',
+              showCategory: false,
+              onTap: () => showSortSheet(
+                context,
+                txn: toSort[i].transaction,
+                queueLength: toSort.length,
+              ),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -362,16 +353,8 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
             ),
           ),
         ),
-        WallyCard(
-          child: Column(
-            children: [
-              for (var i = 0; i < widget.unrecognised.length; i++) ...[
-                if (i > 0) const WallyCardDivider(),
-                _unrecognisedRow(context, i),
-              ],
-            ],
-          ),
-        ),
+        for (var i = 0; i < widget.unrecognised.length; i++)
+          _unrecognisedRow(context, i),
       ],
     );
   }

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +11,7 @@ import '../shared/enable_capture_sheet.dart';
 import '../theme/wally_theme.dart';
 import 'activity_all_tab.dart';
 import 'activity_filter_sheet.dart';
+import 'activity_month_header.dart';
 import 'activity_queue_tabs.dart';
 import 'activity_widgets.dart';
 
@@ -97,6 +96,25 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
     setState(() => _searchOpen = false);
   }
 
+  Future<void> _pickCycle(DateTime nowUtc, int startDay) async {
+    final rows =
+        ref.read(transactionsStreamProvider).asData?.value ??
+        const <TransactionWithCategory>[];
+    final offset = await showCyclePickerSheet(
+      context,
+      nowUtc: nowUtc,
+      cycleStartDay: startDay,
+      currentOffset: _cycleOffset,
+      earliestUtcMs: rows.isEmpty
+          ? null
+          : rows
+                .map((row) => row.transaction.occurredAt)
+                .reduce((a, b) => a < b ? a : b),
+    );
+    if (offset == null || !mounted) return;
+    setState(() => _cycleOffset = offset);
+  }
+
   Future<void> _openFilterSheet(
     BuildContext context,
     List<Category> categories,
@@ -161,7 +179,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
           children: [
             Padding(
               key: const ValueKey('activity_header_band'),
-              padding: EdgeInsets.fromLTRB(16, topInset + 12, 8, 12),
+              padding: EdgeInsets.fromLTRB(16, topInset + 8, 8, 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -183,14 +201,25 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Semantics(
-                                  header: true,
-                                  child: Text(
-                                    'Activity',
-                                    style: theme.textTheme.headlineSmall,
+                                if (onAll)
+                                  _MonthTitle(
+                                    title: AccraCycle.formatTitle(
+                                      cycle,
+                                      startDay,
+                                      nowUtc: nowUtc,
+                                    ),
+                                    onTap: () => _pickCycle(nowUtc, startDay),
+                                  )
+                                else
+                                  _MonthTitleBox(
+                                    child: Semantics(
+                                      header: true,
+                                      child: Text(
+                                        'Activity',
+                                        style: theme.textTheme.headlineSmall,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
                                 _ActivityCaptureStatus(
                                   permissionState: appState?.smsPermissionState,
                                   scanState: scanState,
@@ -220,17 +249,13 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                       );
                     },
                   ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _ActivitySegments(
-                      controller: _tabController,
-                      toSortCount: toSortCount,
-                      unrecognisedCount: unrecognisedCount,
-                    ),
-                  ),
                 ],
               ),
+            ),
+            _ActivityTabs(
+              controller: _tabController,
+              toSortCount: toSortCount,
+              unrecognisedCount: unrecognisedCount,
             ),
             Expanded(
               child: TabBarView(
@@ -240,7 +265,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                     transactionsAsync: transactionsAsync,
                     cycleRowsAsync: cycleRowsAsync,
                     cycle: cycle,
-                    cycleOffset: _cycleOffset,
                     categories: categories,
                     searchController: _searchController,
                     directionFilter: _directionFilter,
@@ -252,10 +276,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                         setState(() => _allAnimatedOnce = true);
                       }
                     },
-                    onPreviousCycle: () => setState(() => _cycleOffset--),
-                    onNextCycle: () => setState(() {
-                      if (_cycleOffset < 0) _cycleOffset++;
-                    }),
                     onSearchChanged: () => setState(() {}),
                     onDirectionChanged: (f) =>
                         setState(() => _directionFilter = f),
@@ -294,12 +314,74 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
   }
 }
 
-/// All · To sort · Unrecognised as one segmented control. Counts show only
-/// above 0 (VIS-3), in orange (CON-4). Each segment is as wide as its label,
-/// with the spare width shared out, and the control scrolls instead of
-/// clipping once the labels no longer fit.
-class _ActivitySegments extends StatelessWidget {
-  const _ActivitySegments({
+/// Keeps the title row the same height on every tab.
+class _MonthTitleBox extends StatelessWidget {
+  const _MonthTitleBox({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: 1,
+        heightFactor: 1,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// The month on show. Tap it to pick another.
+class _MonthTitle extends StatelessWidget {
+  const _MonthTitle({required this.title, required this.onTap});
+
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      header: true,
+      button: true,
+      label: title,
+      hint: 'Change month',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('activity_month_button'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: _MonthTitleBox(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.expand_more, color: theme.colorScheme.onSurface),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// All · To sort · Unrecognised. Counts show only above 0 (VIS-3), in orange
+/// (CON-4). The row scrolls once the labels no longer fit.
+class _ActivityTabs extends StatelessWidget {
+  const _ActivityTabs({
     required this.controller,
     required this.toSortCount,
     required this.unrecognisedCount,
@@ -309,9 +391,6 @@ class _ActivitySegments extends StatelessWidget {
   final int toSortCount;
   final int unrecognisedCount;
 
-  static const double _minLabelPadding = 12;
-  static const double _countGap = 8;
-  static const List<String> _labels = ['All', 'To sort', 'Unrecognised'];
   static const TextStyle _labelStyle = TextStyle(
     fontFamily: 'Montserrat',
     fontSize: 14,
@@ -324,97 +403,51 @@ class _ActivitySegments extends StatelessWidget {
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
-    final scaler = MediaQuery.textScalerOf(context);
-    final counts = [0, toSortCount, unrecognisedCount];
 
-    double measure(String text) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: _labelStyle),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width;
-    }
-
-    Widget segment(String label, int count) {
-      // 46 + the TabBar's 2 dp indicator weight = a 48 dp target (A11Y-2).
-      return Tab(
-        height: 46,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label, maxLines: 1),
-            if (count > 0) ...[
-              const SizedBox(width: _countGap),
-              Text(
-                '$count',
-                style: TextStyle(
-                  color: semantic.warning,
-                  fontWeight: FontWeight.w600,
-                ),
+    // 46 + the TabBar's 2 dp indicator weight = a 48 dp target (A11Y-2).
+    Widget tab(String label, [int count = 0]) => Tab(
+      height: 46,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, maxLines: 1),
+          if (count > 0) ...[
+            const SizedBox(width: 4),
+            Text(
+              '$count',
+              style: TextStyle(
+                color: semantic.warning,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          ],
-        ),
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        var contentWidth = 0.0;
-        for (var i = 0; i < _labels.length; i++) {
-          contentWidth += measure(_labels[i]);
-          if (counts[i] > 0) {
-            contentWidth += _countGap + measure('${counts[i]}');
-          }
-        }
-        final spare =
-            (constraints.maxWidth - contentWidth) / (2 * _labels.length);
-        final labelPadding = math.max(_minLabelPadding, spare).floorToDouble();
-
-        // Clipped so tabs scrolling at large text tuck under the pill's
-        // rounded ends instead of a hard edge.
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: brand.ink.withValues(alpha: 0.06)),
-            child: TabBar(
-              controller: controller,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              dividerColor: Colors.transparent,
-              splashBorderRadius: BorderRadius.circular(999),
-              indicatorSize: TabBarIndicatorSize.tab,
-              indicatorPadding: const EdgeInsets.all(4),
-              labelPadding: EdgeInsets.symmetric(horizontal: labelPadding),
-              onTap: (_) => HapticFeedback.selectionClick(),
-              indicator: BoxDecoration(
-                color: segmentPillColor(context),
-                borderRadius: BorderRadius.circular(999),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 6,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-              ),
-              labelColor: theme.colorScheme.onSurface,
-              unselectedLabelColor: semantic.mutedText,
-              labelStyle: _labelStyle,
-              unselectedLabelStyle: _labelStyle.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
-              tabs: [
-                for (var i = 0; i < _labels.length; i++)
-                  segment(_labels[i], counts[i]),
-              ],
             ),
-          ),
-        );
-      },
+          ],
+        ],
+      ),
+    );
+
+    return TabBar(
+      controller: controller,
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      // With the label's own 12 dp, the first tab starts on the 16 dp margin.
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+      dividerColor: brand.subtleTrack,
+      indicatorSize: TabBarIndicatorSize.label,
+      indicator: UnderlineTabIndicator(
+        borderSide: BorderSide(color: brand.primaryFill, width: 3),
+        borderRadius: BorderRadius.circular(2),
+      ),
+      onTap: (_) => HapticFeedback.selectionClick(),
+      labelColor: theme.colorScheme.onSurface,
+      unselectedLabelColor: semantic.mutedText,
+      labelStyle: _labelStyle,
+      unselectedLabelStyle: _labelStyle.copyWith(fontWeight: FontWeight.w500),
+      tabs: [
+        tab('All'),
+        tab('To sort', toSortCount),
+        tab('Unrecognised', unrecognisedCount),
+      ],
     );
   }
 }

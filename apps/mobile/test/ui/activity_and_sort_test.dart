@@ -229,10 +229,7 @@ void main() {
         find.byKey(const ValueKey('wally_undo_countdown_bar')),
         findsOneWidget,
       );
-      expect(
-        find.text('1 past send moved to Food & Market'),
-        findsOneWidget,
-      );
+      expect(find.text('1 past send moved to Food & Market'), findsOneWidget);
 
       expect(
         find.text('Nothing to sort. Wally will ask when a new send arrives'),
@@ -444,9 +441,16 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('nav_activity')));
       await tester.pumpAndSettle();
 
-      // Day header shows net across Today (+200.00 - 35.00 = +165.00).
-      expect(find.text('Today'), findsWidgets);
-      expect(find.text('+GH₵165.00'), findsOneWidget);
+      // One payment out is already its own total, so the day header adds none.
+      final today = find.byKey(const ValueKey('activity_day_21'));
+      expect(
+        find.descendant(of: today, matching: find.text('Today')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: today, matching: find.text('GH₵35.00')),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byKey(const ValueKey('activity_search_button')));
       await tester.pumpAndSettle();
@@ -686,7 +690,7 @@ void main() {
   );
 
   testWidgets(
-    'Activity paper header, cycle pill, and standalone Wally empty states',
+    'Activity paper header, month title, and standalone Wally empty states',
     (tester) async {
       final novTs = DateTime.utc(2026, 11, 15, 10).millisecondsSinceEpoch;
       await db.transactionDao.insertTransaction(
@@ -714,9 +718,9 @@ void main() {
         find.byKey(const ValueKey('activity_header_band')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('activity_cycle_card')), findsOneWidget);
-      expect(find.text('1 Dec - 31 Dec'), findsOneWidget);
-      expect(find.text('0 transactions'), findsOneWidget);
+      expect(find.text('December'), findsOneWidget);
+      // An empty month has no strip to pick from.
+      expect(find.byKey(const ValueKey('activity_month_strip')), findsNothing);
       expect(find.text('No transactions in this cycle'), findsOneWidget);
       expect(
         tester
@@ -728,10 +732,11 @@ void main() {
       );
 
       // Switch to previous cycle (November) -> sees November transaction.
-      await tester.tap(find.byKey(const ValueKey('activity_prev_cycle')));
+      await tester.tap(find.byKey(const ValueKey('activity_month_button')));
       await tester.pumpAndSettle();
-      expect(find.text('1 Nov - 30 Nov'), findsOneWidget);
-      expect(find.text('1 transaction'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('cycle_option_1')));
+      await tester.pumpAndSettle();
+      expect(find.text('November'), findsOneWidget);
       expect(find.byKey(const ValueKey('txn_row_t-nov-only')), findsOneWidget);
 
       // Empty To Sort shows standalone Wally celebrating.
@@ -842,9 +847,7 @@ void main() {
       (w) => w is Semantics && w.properties.hint == 'Suggested',
     );
     expect(tints, findsAtLeastNWidgets(2));
-    final heights = {
-      for (final e in tints.evaluate()) e.size!.height.round(),
-    };
+    final heights = {for (final e in tints.evaluate()) e.size!.height.round()};
     expect(heights, hasLength(1));
   });
 }
