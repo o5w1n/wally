@@ -35,7 +35,7 @@ const montserratCedi = localFont({
 
 const title = "Wally knows where your money went";
 const description =
-  "A spending tracker for MTN MoMo. Wally reads the MoMo messages on your Android phone and works out what's safe to spend today, with no internet access. Join the waitlist.";
+  "Offline MTN MoMo tracker for Android. Reads your alerts to work out what's safe to spend today. Join the waitlist.";
 
 export const metadata: Metadata = {
   title,
