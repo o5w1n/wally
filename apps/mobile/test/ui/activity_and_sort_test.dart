@@ -209,21 +209,18 @@ void main() {
       // The sheet opens on the root navigator, above the dock.
       expect(find.byType(WallyDock).hitTestable(), findsNothing);
 
+      expect(find.text('Would also move 1 past send'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('sort_always_switch')));
+      await tester.pumpAndSettle();
+      expect(find.text('Also moves 1 past send'), findsOneWidget);
+
       final sortCatFinder = find.byKey(
         const ValueKey('sort_category_food_market'),
       );
       await tester.ensureVisible(sortCatFinder);
       await tester.tap(sortCatFinder);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('Always use Food & Market for Kwame Boateng?'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Updates 1 past send'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('sort_always_use_button')));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
       expect(
         find.byKey(const ValueKey('wally_undo_countdown_bar')),

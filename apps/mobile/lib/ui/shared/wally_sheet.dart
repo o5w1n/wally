@@ -85,6 +85,7 @@ class WallySheetDismissButton extends StatelessWidget {
 Future<T?> showWallySheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  Color? backgroundColor,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final localizations = MaterialLocalizations.of(context);
@@ -103,6 +104,7 @@ Future<T?> showWallySheet<T>({
       ),
       modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
       sheetAnimationStyle: WallyMotion.sheetAnimationStyleOf(context),
+      backgroundColor: backgroundColor,
     ),
   );
 }
@@ -119,6 +121,7 @@ class _WallySheetRoute<T> extends ModalBottomSheetRoute<T> {
     required super.barrierOnTapHint,
     required super.modalBarrierColor,
     required super.sheetAnimationStyle,
+    super.backgroundColor,
   });
 
   @override

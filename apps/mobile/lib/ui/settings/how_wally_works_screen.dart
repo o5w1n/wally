@@ -40,7 +40,7 @@ class HowWallyWorksScreen extends ConsumerWidget {
       Icons.label_outline,
       'To sort',
       "MoMo doesn't say what a send was for, so Wally asks. Pick a category "
-          'once and choose "Always use" to sort that person from then on.',
+          'once with "Always" on to sort that person from then on.',
     ),
     (
       Icons.help_outline,
