@@ -235,7 +235,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('GH₵100'), findsOneWidget);
-      expect(find.text('/ day · 10d left'), findsOneWidget);
+      expect(find.text('On track'), findsOneWidget);
+      expect(find.text('10 days left'), findsOneWidget);
       expect(find.text('GH₵2,500.00'), findsOneWidget);
       expect(find.textContaining('as of today at 09:00'), findsOneWidget);
 
@@ -284,7 +285,8 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Over by GH₵30.75 · 10d left'), findsOneWidget);
+      expect(find.text('Over by GH₵30.75'), findsOneWidget);
+      expect(find.text('10 days left'), findsOneWidget);
       expect(find.text('1 to sort'), findsOneWidget);
 
       // Tapping "+" opens Quick-log without switching active tab.
@@ -573,7 +575,7 @@ void main() {
   );
 
   testWidgets(
-    'Today shows cycle dates in hero, Butter percent sub-line, hero To Sort pill, and MoMo balance row linking to Spending',
+    'Today shows how the budget is going, hero To Sort pill, and MoMo balance row linking to Spending',
     (tester) async {
       await db.budgetPlanDao.updatePlan(budgetPesewas: 200000);
       await db.transactionDao.insertTransaction(
@@ -608,15 +610,13 @@ void main() {
       await pumpApp(tester);
 
       expect(find.text('1 Dec - 31 Dec'), findsNothing);
-      expect(find.byKey(const ValueKey('today_hero_butter')), findsOneWidget);
-      expect(find.text('/ day · 10d left'), findsOneWidget);
+      // 84% of the budget gone with 22 of 31 days used: words, not a new colour.
+      expect(find.text('GH₵260 over an even pace'), findsOneWidget);
+      expect(find.text('10 days left'), findsOneWidget);
 
       final pill = find.byKey(const ValueKey('today_to_sort_badge'));
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('today_hero_butter')),
-          matching: pill,
-        ),
+        find.descendant(of: find.byType(TodayHeroFrame), matching: pill),
         findsOneWidget,
       );
       expect(find.text('1 to sort'), findsOneWidget);
@@ -814,7 +814,7 @@ void main() {
       expect(backdropFinder, findsOneWidget);
       expect(
         tester.widget<ColoredBox>(backdropFinder).color,
-        todayHeroFillColor(TodayHeroTone.green, Brightness.light),
+        todayHeroFillColor(Brightness.light),
       );
 
       await tester.drag(find.byType(ListView).first, const Offset(0, -450));
@@ -856,7 +856,7 @@ void main() {
     Finder tab(String name) =>
         find.descendant(of: find.byType(WallyDock), matching: find.text(name));
     double heroTextWidth() =>
-        tester.getSize(find.textContaining('Over by')).width;
+        tester.getSize(find.byKey(const ValueKey('today_safe_amount'))).width;
 
     expect(find.byKey(const ValueKey('today_wally')), findsOneWidget);
     final besideWally = heroTextWidth();
@@ -895,4 +895,84 @@ void main() {
     }
     expect(find.text('No unrecognised MoMo messages'), findsOneWidget);
   });
+
+  for (final (label, spent, shown, hidden) in [
+    ('on track', 100000, 'On track', 'On track'),
+    ('over pace', 168000, 'GH₵260 over an even pace', 'Over an even pace'),
+    ('over budget', 205485, 'Over by GH₵54.85', 'Over budget'),
+  ]) {
+    testWidgets('Today says $label in words and its top stays green', (
+      tester,
+    ) async {
+      final spokenStates = {
+        'on track': 'On track',
+        'over pace': '260 cedis over an even pace',
+        'over budget': 'Over budget by 54 cedis 85 pesewas',
+      };
+      final semantics = tester.ensureSemantics();
+      tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await db.budgetPlanDao.updatePlan(budgetPesewas: 200000);
+      await db.transactionDao.insertTransaction(
+        TransactionsCompanion.insert(
+          id: 'pace',
+          provider: 'MTN_MOMO',
+          dedupKey: 'MTN_MOMO|pace',
+          direction: Direction.outflow,
+          amountPesewas: spent,
+          occurredAt: fixedNow.millisecondsSinceEpoch - 1000,
+          categoryId: DefaultCategoryIds.foodMarket,
+          source: TxnSource.smsLive,
+          createdAt: 0,
+          updatedAt: 0,
+        ),
+      );
+      await pumpApp(tester);
+
+      final chip = find.byKey(const ValueKey('today_pace_chip'));
+      Finder inChip(String text) =>
+          find.descendant(of: chip, matching: find.text(text));
+      expect(inChip(shown), findsOneWidget);
+      expect(find.text('10 days left'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(spokenStates[label]!))),
+        findsWidgets,
+      );
+      expect(
+        tester
+            .widget<ColoredBox>(
+              find
+                  .descendant(
+                    of: find.byType(TodayHeroFrame),
+                    matching: find.byType(ColoredBox),
+                  )
+                  .first,
+            )
+            .color,
+        todayHeroFillColor(Brightness.light),
+      );
+      expect(
+        tester.getRect(chip).overlaps(tester.getRect(find.byType(WallyMascot))),
+        isFalse,
+      );
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(chip).right, lessThanOrEqualTo(360));
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('today_balance_blur_button')));
+      await tester.pumpAndSettle();
+      expect(inChip(hidden), findsOneWidget);
+      expect(
+        find.descendant(of: chip, matching: find.textContaining('GH₵')),
+        findsNothing,
+      );
+      semantics.dispose();
+    });
+  }
 }

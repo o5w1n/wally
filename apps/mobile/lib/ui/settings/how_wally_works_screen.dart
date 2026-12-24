@@ -30,11 +30,11 @@ class HowWallyWorksScreen extends ConsumerWidget {
           'left. Fees count as money out.',
     ),
     (
-      Icons.palette_outlined,
-      'The colours on Today',
-      'Green means you have more than a quarter of your budget left, or no '
-          'budget set. Yellow means a quarter or less is left. Pink means '
-          'you are over budget.',
+      Icons.trending_up,
+      'On track or over pace',
+      'An even pace is the same share of your budget every day. "On track" '
+          "means you've spent that much or less so far. Paying something big "
+          'early, like rent, puts you over pace until the days catch up.',
     ),
     (
       Icons.label_outline,

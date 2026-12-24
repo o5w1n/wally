@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
 import 'package:wally_mobile/ui/theme/category_colors.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
-import 'package:wally_mobile/ui/today/today_hero.dart';
 
 void main() {
   for (final (name, theme) in [
@@ -22,10 +21,6 @@ void main() {
       expect(
         CategoryColors.resolveFill(toSort.colorHex.value, theme.brightness),
         brand.accentFill,
-      );
-      expect(
-        todayHeroFillColor(TodayHeroTone.butter, theme.brightness),
-        brand.accent,
       );
     });
   }

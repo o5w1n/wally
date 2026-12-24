@@ -274,6 +274,7 @@ void main() {
         (tester) async {
           final handle = tester.ensureSemantics();
           await pumpScreen(tester, screen, themeMode: themeMode);
+          final contrast = _ContrastClearOfQuickLog();
           await _atEveryScrollStep(tester, screen, () async {
             await expectLater(
               tester,
@@ -283,8 +284,13 @@ void main() {
               tester,
               meetsGuideline(labeledTapTargetGuideline),
             );
-            await expectLater(tester, meetsGuideline(textContrastGuideline));
+            await expectLater(tester, meetsGuideline(contrast));
           });
+          expect(
+            contrast.neverClear,
+            isEmpty,
+            reason: 'text that cannot be scrolled out from under the +',
+          );
           handle.dispose();
         },
       );
@@ -414,11 +420,7 @@ void main() {
           brand.primaryFill,
           brand.raisedSurface,
         );
-        check(
-          'onAccentFill/accentFill',
-          brand.onAccentFill,
-          brand.accentFill,
-        );
+        check('onAccentFill/accentFill', brand.onAccentFill, brand.accentFill);
         check('accent/raisedSurface', brand.accent, brand.raisedSurface);
         expect(failures, isEmpty);
       });
@@ -718,6 +720,39 @@ Future<void> _atEveryScrollStep(
     await tester.pumpAndSettle();
   }
   fail('${screen.name} did not reach the end of its scroll view');
+}
+
+/// The text contrast guideline, minus text part-hidden by the floating + at the
+/// current scroll step: there it would measure the button's orange, not the
+/// text. Such text has to be checked in the clear at another step instead.
+class _ContrastClearOfQuickLog extends MinimumTextContrastGuideline {
+  final _covered = <String>{};
+  final _checked = <String>{};
+
+  Set<String> get neverClear => _covered.difference(_checked);
+
+  @override
+  bool shouldSkipNode(SemanticsData data) {
+    if (super.shouldSkipNode(data)) return true;
+    final text = data.label.isEmpty ? data.value : data.label;
+    final shown = find.text(text).hitTestable().evaluate();
+    if (shown.isEmpty) return false;
+    final button = find
+        .byKey(const ValueKey('nav_quick_log'))
+        .hitTestable()
+        .evaluate();
+    final isCovered =
+        button.isNotEmpty &&
+        shown.any((e) => _globalRect(e).overlaps(_globalRect(button.single)));
+    (isCovered ? _covered : _checked).add(text);
+    return isCovered;
+  }
+
+  static Rect _globalRect(Element element) {
+    // Through the transform, because the tab labels are drawn scaled down.
+    final box = element.renderObject! as RenderBox;
+    return MatrixUtils.transformRect(box.getTransformTo(null), box.paintBounds);
+  }
 }
 
 Finder? _mainScrollable(_Screen screen) {

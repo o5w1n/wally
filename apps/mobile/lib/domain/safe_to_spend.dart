@@ -9,6 +9,9 @@ enum SafeToSpendMode {
   budgeted,
 }
 
+/// How the budget is going, judged against the days left.
+enum BudgetPace { onTrack, overPace, overBudget }
+
 /// Safe-to-Spend state for Today screen (Contract 5.4, spec §7.4).
 @immutable
 class SafeToSpendSnapshot {
@@ -34,6 +37,24 @@ class SafeToSpendSnapshot {
 
   bool get isOverBudget =>
       mode == SafeToSpendMode.budgeted && overByPesewas > 0;
+
+  /// How far spending is past an even share of the budget for the days used so
+  /// far, today included. 0 when level, under, or over by less than a cedi.
+  int get overPacePesewas {
+    final budget = budgetPesewas;
+    if (budget == null) return 0;
+    final totalDays =
+        (cycle.range.endUtcMs - cycle.range.startUtcMs) ~/
+        Duration.millisecondsPerDay;
+    final daysUsed = totalDays - daysLeft + 1;
+    final over = budget - remainingPesewas - budget * daysUsed ~/ totalDays;
+    return over < 100 ? 0 : over;
+  }
+
+  BudgetPace get pace {
+    if (isOverBudget) return BudgetPace.overBudget;
+    return overPacePesewas > 0 ? BudgetPace.overPace : BudgetPace.onTrack;
+  }
 }
 
 /// Pure Safe-to-Spend calculator implementing Contract 5.4.

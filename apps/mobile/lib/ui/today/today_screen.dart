@@ -163,7 +163,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
       }
     }
 
-    final tone = todayHeroTone(safeSnapshot);
     void toggleBlur() {
       HapticFeedback.selectionClick();
       ref.read(databaseProvider).appStateDao.setHideTopAmount(!hideTop);
@@ -197,7 +196,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   TodayHeroFrame(
-                    tone: tone,
                     blur: hideTop,
                     annotateStatusBar: false,
                     onToggleBlur: toggleBlur,
@@ -213,13 +211,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 children: [
                   TodayHeroFrame(
                     key: _heroKey,
-                    tone: tone,
                     blur: hideTop,
                     annotateStatusBar: false,
                     onToggleBlur: toggleBlur,
                     child: TodayHeroCard(
                       safeAsync: safeAsync,
-                      tone: tone,
                       latestBalance: latestBalance,
                       blur: hideTop,
                       nowUtc: nowUtc,
@@ -358,7 +354,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                     builder: (context, underHero, _) => ColoredBox(
                       key: const ValueKey('today_status_bar_backdrop'),
                       color: underHero
-                          ? todayHeroFillColor(tone, theme.brightness)
+                          ? todayHeroFillColor(theme.brightness)
                           : brand.page,
                     ),
                   ),

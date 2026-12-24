@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
 import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
@@ -9,94 +10,118 @@ import 'package:wally_mobile/ui/today/today_celebration.dart';
 import 'package:wally_mobile/ui/today/today_hero.dart';
 import 'package:wally_parser/wally_parser.dart';
 
-const _totals = PeriodTotals(
-  fees: 0,
-  cashWithdrawnPeriod: 0,
-  categorizedSpend: 0,
-  cashDrawdownPeriod: 0,
-  totalOutflow: 0,
-  moneyIn: 0,
-  net: 0,
-  cashPoolRemaining: 0,
+/// A snapshot on [day], with [spent] of [budget] gone.
+SafeToSpendSnapshot _snap({
+  required int? budget,
+  required int spent,
+  required DateTime day,
+  int cycleStartDay = 1,
+}) => SafeToSpend.compute(
+  plan: BudgetPlanData(
+    id: 1,
+    budgetPesewas: budget,
+    cycleStartDay: cycleStartDay,
+  ),
+  nowUtc: day,
+  totals: PeriodTotals(
+    fees: 0,
+    cashWithdrawnPeriod: 0,
+    categorizedSpend: spent,
+    cashDrawdownPeriod: 0,
+    totalOutflow: spent,
+    moneyIn: 0,
+    net: -spent,
+    cashPoolRemaining: 0,
+  ),
 );
 
-SafeToSpendSnapshot _snap({required int? budget, required int remaining}) =>
-    SafeToSpendSnapshot(
-      mode: budget == null
-          ? SafeToSpendMode.summaryOnly
-          : SafeToSpendMode.budgeted,
-      cycle: AccraCycleRange(range: DateRangeUtc(0, 1), daysLeft: 10),
-      totals: _totals,
-      budgetPesewas: budget,
-      remainingPesewas: remaining,
-      daysLeft: 10,
-      safeTodayPesewas: remaining < 0 ? 0 : remaining ~/ 10,
-      overByPesewas: remaining < 0 ? -remaining : 0,
-    );
+double _contrast(Color a, Color b) {
+  final (la, lb) = (a.computeLuminance(), b.computeLuminance());
+  return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
+}
 
 void main() {
-  group('todayHeroTone', () {
-    test('green while loading or with no budget', () {
-      expect(todayHeroTone(null), TodayHeroTone.green);
+  group('budget pace', () {
+    final day23 = DateTime.utc(2026, 12, 23, 13);
+
+    test('compares money spent with the days used, today included', () {
+      // An even GH₵3,000 over 31 days is GH₵2,225.80 by the 23rd.
+      final snap = _snap(budget: 300000, spent: 235485, day: day23);
+      expect(snap.pace, BudgetPace.overPace);
+      expect(snap.overPacePesewas, 12905);
+    });
+
+    test('spending evenly is on track every day of the month', () {
+      for (var d = 1; d <= 31; d++) {
+        final snap = _snap(
+          budget: 310000,
+          spent: 10000 * d,
+          day: DateTime.utc(2026, 12, d, 20),
+        );
+        expect(snap.pace, BudgetPace.onTrack, reason: 'day $d');
+        expect(snap.overPacePesewas, 0, reason: 'day $d');
+      }
+    });
+
+    test('ignores less than a cedi over', () {
+      BudgetPace at(int spent) =>
+          _snap(budget: 310000, spent: spent, day: day23).pace;
+      expect(at(230099), BudgetPace.onTrack);
+      expect(at(230100), BudgetPace.overPace);
+    });
+
+    test('uses the payday cycle, not the calendar month', () {
+      // 15 Nov to 14 Dec is 30 days; 1 Dec is day 17.
+      SafeToSpendSnapshot at(int spent) => _snap(
+        budget: 300000,
+        spent: spent,
+        day: DateTime.utc(2026, 12, 1, 9),
+        cycleStartDay: 15,
+      );
+      expect(at(170000).pace, BudgetPace.onTrack);
+      expect(at(180000).overPacePesewas, 10000);
+    });
+
+    test('over budget by even one pesewa beats pace', () {
       expect(
-        todayHeroTone(_snap(budget: null, remaining: 0)),
-        TodayHeroTone.green,
+        _snap(budget: 200000, spent: 200000, day: day23).pace,
+        BudgetPace.overPace,
+      );
+      expect(
+        _snap(budget: 200000, spent: 200001, day: day23).pace,
+        BudgetPace.overBudget,
       );
     });
 
-    test('green above a quarter of the budget left', () {
+    test('spending the last pesewa on the last day is on track', () {
       expect(
-        todayHeroTone(_snap(budget: 200000, remaining: 50001)),
-        TodayHeroTone.green,
+        _snap(
+          budget: 200000,
+          spent: 200000,
+          day: DateTime.utc(2026, 12, 31, 22),
+        ).pace,
+        BudgetPace.onTrack,
       );
     });
 
-    test('butter from exactly a quarter down to zero', () {
+    test('no budget has no pace to be over', () {
       expect(
-        todayHeroTone(_snap(budget: 200000, remaining: 50000)),
-        TodayHeroTone.butter,
-      );
-      expect(
-        todayHeroTone(_snap(budget: 200000, remaining: 0)),
-        TodayHeroTone.butter,
+        _snap(budget: null, spent: 5000, day: day23).pace,
+        BudgetPace.onTrack,
       );
     });
 
-    test('blush once over budget, by even one pesewa', () {
-      expect(
-        todayHeroTone(_snap(budget: 200000, remaining: -1)),
-        TodayHeroTone.blush,
-      );
-    });
-  });
-
-  group('budgetPercentLeft', () {
-    test('uses exact integer arithmetic with half-up rounding', () {
-      expect(
-        budgetPercentLeft(remainingPesewas: 200000, budgetPesewas: 200000),
-        100,
-      );
-      expect(
-        budgetPercentLeft(remainingPesewas: 50000, budgetPesewas: 200000),
-        25,
-      );
-      expect(
-        budgetPercentLeft(remainingPesewas: 32000, budgetPesewas: 200000),
-        16,
-      );
-      expect(
-        budgetPercentLeft(remainingPesewas: 32500, budgetPesewas: 200000),
-        16,
-      );
-      expect(
-        budgetPercentLeft(remainingPesewas: 33000, budgetPesewas: 200000),
-        17,
-      );
-      expect(budgetPercentLeft(remainingPesewas: 0, budgetPesewas: 200000), 0);
-      expect(
-        budgetPercentLeft(remainingPesewas: -500, budgetPesewas: 200000),
-        0,
-      );
+    test('chip text meets 4.5:1 in both themes', () {
+      for (final pace in BudgetPace.values) {
+        for (final brightness in Brightness.values) {
+          final colors = heroPaceColors(pace, brightness);
+          expect(
+            _contrast(colors.ink, colors.fill),
+            greaterThanOrEqualTo(4.5),
+            reason: '$pace $brightness',
+          );
+        }
+      }
     });
   });
 
