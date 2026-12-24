@@ -309,9 +309,11 @@ String transactionSemanticsLabel(
   final hasName = name != null && name.isNotEmpty;
   final String lead;
   if (txn.direction == Direction.inflow) {
-    lead = hasName
-        ? 'Received from $name'
-        : 'Received: ${transactionTitle(item)}';
+    lead = !hasName
+        ? 'Received: ${transactionTitle(item)}'
+        : txn.type == TransactionType.cashIn
+        ? 'Cash deposit at $name'
+        : 'Received from $name';
   } else if (!hasName) {
     lead = 'Spent: ${transactionTitle(item)}';
   } else {

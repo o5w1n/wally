@@ -188,20 +188,33 @@ class TransactionDao extends DatabaseAccessor<WallyDatabase>
     return _computeCashPoolFromJoined(rows);
   }
 
+  /// Withdrawals less cash spent and cash deposited back. A deposit only uses
+  /// up cash on hand at that moment: depositing cash that never came from a
+  /// withdrawal must not cancel a later one.
   int _computeCashPoolFromJoined(List<TypedResult> rows) {
-    var withdrawn = 0;
-    var drawdown = 0;
-    for (final row in rows) {
-      final txn = row.readTable(transactions);
-      final cat = row.readTable(categories);
-      if (txn.direction == Direction.outflow && cat.kind == CategoryKind.cash) {
-        withdrawn += txn.amountPesewas;
+    final entries = [
+      for (final row in rows)
+        (txn: row.readTable(transactions), cat: row.readTable(categories)),
+    ]..sort((a, b) {
+        final byTime = a.txn.occurredAt.compareTo(b.txn.occurredAt);
+        return byTime != 0
+            ? byTime
+            : a.txn.createdAt.compareTo(b.txn.createdAt);
+      });
+
+    var pool = 0;
+    for (final (:txn, :cat) in entries) {
+      if (cat.kind == CategoryKind.cash) {
+        pool += switch (txn.direction) {
+          Direction.outflow => txn.amountPesewas,
+          Direction.inflow => -math.min(txn.amountPesewas, math.max(0, pool)),
+        };
       }
       if (txn.drawFromCashPool) {
-        drawdown += txn.amountPesewas;
+        pool -= txn.amountPesewas;
       }
     }
-    return math.max(0, withdrawn - drawdown);
+    return math.max(0, pool);
   }
 
   Future<List<Transaction>> listUneditedForCounterparty({

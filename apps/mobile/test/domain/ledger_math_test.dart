@@ -130,6 +130,37 @@ void main() {
   });
 
   group('LedgerTotals & Cash Pool', () {
+    test('a cash deposit lowers cash on hand and is not money in', () async {
+      Future<void> cash(String id, Direction direction, int amount, int day) =>
+          insertTxn(
+            id: id,
+            direction: direction,
+            amountPesewas: amount,
+            categoryId: DefaultCategoryIds.cash,
+            occurredAtUtcMs: DateTime.utc(
+              2026,
+              12,
+              day,
+            ).millisecondsSinceEpoch,
+          );
+      Future<PeriodTotals> december() => LedgerTotals(db).computePeriod(
+        AccraCycle.forInstant(DateTime.utc(2026, 12, 15), 1).range,
+      );
+
+      // Cash that never came from a withdrawal, so there is nothing to lower.
+      await cash('wages', Direction.inflow, 30000, 1);
+      expect((await december()).cashPoolRemaining, 0);
+
+      await cash('withdrawal', Direction.outflow, 50000, 2);
+      expect((await december()).cashPoolRemaining, 50000);
+
+      await cash('deposit', Direction.inflow, 20000, 3);
+      final totals = await december();
+      expect(totals.cashPoolRemaining, 30000);
+      expect(totals.moneyIn, 0);
+      expect(totals.cashWithdrawnPeriod, 50000);
+    });
+
     test('SEQ-4 cross-month cash pool prevents double counting', () async {
       await insertTxn(
         id: 'nov-cashout',

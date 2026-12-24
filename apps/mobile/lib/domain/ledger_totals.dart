@@ -108,7 +108,8 @@ class LedgerTotals {
           categorizedSpend += txn.amountPesewas;
         }
       } else if (txn.direction == Direction.inflow) {
-        if (!cat.excludeFromTotals) {
+        // Depositing cash moves money the user already had.
+        if (cat.kind != CategoryKind.cash && !cat.excludeFromTotals) {
           moneyIn += txn.amountPesewas;
         }
       }

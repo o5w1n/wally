@@ -531,6 +531,58 @@ void main() {
       expect(after.transactionId, txn.id);
     });
 
+    test('messages an older parser could not read are filed after the update', () async {
+      final oldPipeline = IngestionPipeline(
+        db: db,
+        registry: ParserRegistry([
+          _StubParser(version: 4, onParse: (_, _, _) => const Unrecognised()),
+        ]),
+        nowUtcMs: nowUtcMs,
+        nextId: nextId,
+      );
+      const expected = {
+        'bill_payment/002': DefaultCategoryIds.utilitiesBills,
+        'bank_transfer_out/002': DefaultCategoryIds.transfers,
+        'cash_in/001': DefaultCategoryIds.cash,
+      };
+      final bodies = [
+        for (final path in expected.keys)
+          File(
+            '../../packages/wally_parser/test/fixtures/momo/$path.txt',
+          ).readAsStringSync(),
+        'MoMo wallet limits have been updated. To view your wallet limits '
+            'please click here: https://mtn.example/limits',
+      ];
+      for (final body in bodies) {
+        await oldPipeline.ingest(
+          IncomingSms(
+            sender: 'MobileMoney',
+            body: body,
+            receivedAtUtcMs: 1790083065000,
+            source: TxnSource.smsBackfill,
+          ),
+        );
+      }
+
+      final upgraded = await IngestionPipeline(
+        db: db,
+        nowUtcMs: nowUtcMs,
+        nextId: nextId,
+      ).reparseUnrecognised();
+
+      expect(upgraded, 3);
+      final txns = await db.select(db.transactions).get();
+      expect(
+        txns.map((t) => t.categoryId),
+        unorderedEquals(expected.values),
+      );
+      final statuses = (await db.select(db.rawMessages).get()).map(
+        (raw) => raw.parseStatus,
+      );
+      expect(statuses, isNot(contains(ParseStatus.unrecognised)));
+      expect(statuses, contains(ParseStatus.notTransaction));
+    });
+
     test('6. unrecognised, notATransaction stub, and reparseUnrecognised upgrade', () async {
       final pipelineV1 = IngestionPipeline(
         db: db,

@@ -116,14 +116,14 @@ void main() {
       );
     });
 
-    test('rejects none of the 108 real MTN fixtures', () {
+    test('rejects none of the 111 real MTN fixtures', () {
       final fixtures = loadMomoFixtures();
-      expect(fixtures.length, 108);
+      expect(fixtures.length, 111);
 
       final transactionalFixtures = fixtures
           .where((fixture) => fixture.folderName != 'unrecognised')
           .toList();
-      expect(transactionalFixtures.length, 105);
+      expect(transactionalFixtures.length, 108);
 
       final coveredFolders = transactionalFixtures
           .map((fixture) => fixture.folderName)
@@ -132,6 +132,7 @@ void main() {
         'transfer_in',
         'transfer_out',
         'cash_out',
+        'cash_in',
         'bill_payment',
         'airtime_data',
         'bank_transfer_in',

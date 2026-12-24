@@ -9,6 +9,7 @@ enum TransactionType {
   transferIn(Direction.inflow),
   bankTransferIn(Direction.inflow),
   interest(Direction.inflow),
+  cashIn(Direction.inflow),
   transferOut(Direction.outflow),
   bankTransferOut(Direction.outflow),
   airtimeData(Direction.outflow),

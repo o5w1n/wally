@@ -70,7 +70,7 @@ abstract final class Categoriser {
     return switch (type) {
       TransactionType.airtimeData => 'airtime_data',
       TransactionType.billPayment => 'utilities_bills',
-      TransactionType.cashOut => 'cash',
+      TransactionType.cashOut || TransactionType.cashIn => 'cash',
       TransactionType.transferIn || TransactionType.interest => 'income',
       TransactionType.bankTransferIn ||
       TransactionType.bankTransferOut =>

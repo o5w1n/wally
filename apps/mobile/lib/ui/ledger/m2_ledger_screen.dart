@@ -382,6 +382,7 @@ class _TransactionRow extends StatelessWidget {
       TransactionType.airtimeData => 'Airtime & data',
       TransactionType.billPayment => 'Bill payment',
       TransactionType.cashOut => 'Cash out',
+      TransactionType.cashIn => 'Cash deposit',
       null => 'Transaction',
     };
   }
