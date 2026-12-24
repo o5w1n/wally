@@ -1,83 +1,129 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wally_parser/wally_parser.dart';
 
 import '../../domain/safe_to_spend.dart';
 import '../theme/wally_theme.dart';
 
-/// Full-bleed fill of the Today hero, read from the cycle budget.
-enum TodayHeroTone { green, butter, blush }
-
-/// Under budget (or no budget) is green, the last quarter of the budget is
-/// orange (butter), over budget is crimson (blush). Integer maths only: money stays in pesewas.
-TodayHeroTone todayHeroTone(SafeToSpendSnapshot? snapshot) {
-  final budget = snapshot?.budgetPesewas;
-  if (snapshot == null ||
-      snapshot.mode != SafeToSpendMode.budgeted ||
-      budget == null) {
-    return TodayHeroTone.green;
-  }
-  if (snapshot.remainingPesewas < 0) return TodayHeroTone.blush;
-  if (snapshot.remainingPesewas * 4 <= budget) return TodayHeroTone.butter;
-  return TodayHeroTone.green;
-}
-
-/// Whole percentage of [budgetPesewas] left (0..100), integer arithmetic only.
-int budgetPercentLeft({
-  required int remainingPesewas,
-  required int budgetPesewas,
-}) {
-  if (budgetPesewas <= 0 || remainingPesewas <= 0) return 0;
-  if (remainingPesewas >= budgetPesewas) return 100;
-  return ((remainingPesewas * 100) + (budgetPesewas ~/ 2)) ~/ budgetPesewas;
-}
-
-/// Fill and ink for each tone, AA on each other: deep fills with pale ink in
-/// light mode, bright fills with deep ink in dark mode.
-class _ToneInk {
-  const _ToneInk({required this.fill, required this.ink, required this.muted});
+/// Fill and ink of the Today hero, AA on each other: a deep fill with pale ink
+/// in light mode, a bright fill with deep ink in dark mode. It stays green
+/// however the budget is going; [HeroPaceChip] says that in words.
+class _HeroInk {
+  const _HeroInk({required this.fill, required this.ink, required this.muted});
 
   final Color fill;
   final Color ink;
   final Color muted;
 
-  static _ToneInk of(TodayHeroTone tone, Brightness brightness) =>
-      switch ((tone, brightness)) {
-        (TodayHeroTone.green, Brightness.light) => const _ToneInk(
-          fill: Color(0xFF0A5749),
-          ink: Color(0xFFF2FFFD),
-          muted: Color(0xFFC5E3DE),
-        ),
-        (TodayHeroTone.green, Brightness.dark) => const _ToneInk(
-          fill: Color(0xFF66E3CC),
-          ink: Color(0xFF04211C),
-          muted: Color(0xFF06362D),
-        ),
-        (TodayHeroTone.butter, Brightness.light) => const _ToneInk(
-          fill: Color(0xFF8C430F),
-          ink: Color(0xFFFFF7F2),
-          muted: Color(0xFFFFEBDE),
-        ),
-        (TodayHeroTone.butter, Brightness.dark) => const _ToneInk(
-          fill: Color(0xFFE39A66),
-          ink: Color(0xFF211004),
-          muted: Color(0xFF361A06),
-        ),
-        (TodayHeroTone.blush, Brightness.light) => const _ToneInk(
-          fill: Color(0xFF8C0F24),
-          ink: Color(0xFFFFF2F4),
-          muted: Color(0xFFFFDEE3),
-        ),
-        (TodayHeroTone.blush, Brightness.dark) => const _ToneInk(
-          fill: Color(0xFFE3667B),
-          ink: Color(0xFF210409),
-          muted: Color(0xFF36060E),
-        ),
-      };
+  static _HeroInk of(Brightness brightness) => switch (brightness) {
+    Brightness.light => const _HeroInk(
+      fill: Color(0xFF0A5749),
+      ink: Color(0xFFF2FFFD),
+      muted: Color(0xFFC5E3DE),
+    ),
+    Brightness.dark => const _HeroInk(
+      fill: Color(0xFF66E3CC),
+      ink: Color(0xFF04211C),
+      muted: Color(0xFF06362D),
+    ),
+  };
 }
 
-/// Fill colour behind the Today hero for [tone].
-Color todayHeroFillColor(TodayHeroTone tone, Brightness brightness) =>
-    _ToneInk.of(tone, brightness).fill;
+/// Fill colour behind the Today hero.
+Color todayHeroFillColor(Brightness brightness) => _HeroInk.of(brightness).fill;
+
+/// Fill and ink of [HeroPaceChip]. Fixed colours: inside the hero the theme's
+/// own status tokens are replaced by the hero's ink.
+({Color fill, Color ink}) heroPaceColors(
+  BudgetPace pace,
+  Brightness brightness,
+) {
+  final hero = _HeroInk.of(brightness);
+  final isDark = brightness == Brightness.dark;
+  const brand = WallyBrandPalette.light;
+  return switch (pace) {
+    BudgetPace.onTrack => (
+      fill: Color.alphaBlend(hero.ink.withValues(alpha: 0.12), hero.fill),
+      ink: hero.ink,
+    ),
+    BudgetPace.overPace =>
+      isDark
+          ? (fill: brand.charcoal, ink: brand.butter)
+          : (fill: brand.butter, ink: brand.ink),
+    BudgetPace.overBudget =>
+      isDark
+          ? (fill: brand.charcoal, ink: brand.blush)
+          : (fill: brand.blush, ink: WallySemanticColors.light.negative),
+  };
+}
+
+/// How the budget is going, in words: "On track", "GH₵129 over an even pace"
+/// or "Over by GH₵54.85".
+class HeroPaceChip extends StatelessWidget {
+  const HeroPaceChip({super.key, required this.snapshot, required this.blur});
+
+  final SafeToSpendSnapshot snapshot;
+  final bool blur;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pace = snapshot.pace;
+    final colors = heroPaceColors(pace, theme.brightness);
+    // Whole cedis: this one is a sense of pace, not a figure to reconcile.
+    final overPace = snapshot.overPacePesewas ~/ 100 * 100;
+    final (icon, text, spoken) = switch (pace) {
+      BudgetPace.onTrack => (Icons.check, 'On track', 'On track'),
+      BudgetPace.overPace when blur => (
+        Icons.trending_up,
+        'Over an even pace',
+        'Over an even pace',
+      ),
+      BudgetPace.overPace => (
+        Icons.trending_up,
+        '${Money.formatGhs(overPace, trimZeroDecimals: true)} over an even pace',
+        '${spokenCedis(overPace)} over an even pace',
+      ),
+      BudgetPace.overBudget when blur => (
+        Icons.error_outline,
+        'Over budget',
+        'Over budget',
+      ),
+      BudgetPace.overBudget => (
+        Icons.error_outline,
+        'Over by ${Money.formatGhs(snapshot.overByPesewas)}',
+        'Over budget by ${spokenCedis(snapshot.overByPesewas)}',
+      ),
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.fill,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: colors.ink),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                text,
+                semanticsLabel: spoken,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.ink,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Status-bar icons over the hero: light on the deep light-mode fills, dark on
 /// the bright dark-mode ones.
@@ -91,11 +137,10 @@ SystemUiOverlayStyle todayHeroStatusBarStyle(Brightness brightness) =>
 /// the eye for its own amount and the hero content.
 ///
 /// Re-themes its subtree so the hero's existing text, dividers and buttons
-/// pick up the tone's ink without each widget knowing about the fill.
+/// pick up its ink without each widget knowing about the fill.
 class TodayHeroFrame extends StatelessWidget {
   const TodayHeroFrame({
     super.key,
-    required this.tone,
     required this.blur,
     required this.onToggleBlur,
     required this.child,
@@ -103,14 +148,13 @@ class TodayHeroFrame extends StatelessWidget {
     this.annotateStatusBar = true,
   });
 
-  final TodayHeroTone tone;
   final bool blur;
   final VoidCallback onToggleBlur;
   final Widget child;
   final String? cycleDates;
   final bool annotateStatusBar;
 
-  ThemeData _themeFor(ThemeData base, _ToneInk ink) {
+  ThemeData _themeFor(ThemeData base, _HeroInk ink) {
     final semantic =
         base.extension<WallySemanticColors>() ?? WallySemanticColors.light;
     return base.copyWith(
@@ -142,12 +186,11 @@ class TodayHeroFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context);
-    final ink = _ToneInk.of(tone, base.brightness);
+    final ink = _HeroInk.of(base.brightness);
     final topInset = MediaQuery.paddingOf(context).top;
     final themed = Theme(
       data: _themeFor(base, ink),
       child: ColoredBox(
-        key: ValueKey('today_hero_${tone.name}'),
         color: ink.fill,
         child: Padding(
           padding: EdgeInsets.fromLTRB(16, topInset + 12, 8, 24),
