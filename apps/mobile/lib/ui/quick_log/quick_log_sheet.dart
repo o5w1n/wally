@@ -534,19 +534,9 @@ class _QuickLogSheetBodyState extends ConsumerState<_QuickLogSheetBody> {
                   autofocus: true,
                   textInputAction: TextInputAction.done,
                   style: theme.textTheme.bodyLarge,
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     labelText: 'Spent or received',
                     hintText: '35 waakye cash',
-                    filled: true,
-                    fillColor: brand.inset,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 16,
-                    ),
                   ),
                   onChanged: (value) {
                     ref

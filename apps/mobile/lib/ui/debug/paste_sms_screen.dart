@@ -115,10 +115,7 @@ class _PasteSmsScreenState extends ConsumerState<PasteSmsScreen> {
                     key: const ValueKey('paste_sms_sender_field'),
                     controller: _senderController,
                     enabled: !_submitting,
-                    decoration: const InputDecoration(
-                      labelText: 'Sender',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Sender'),
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -131,7 +128,6 @@ class _PasteSmsScreenState extends ConsumerState<PasteSmsScreen> {
                       labelText: 'SMS body',
                       hintText: 'Paste an MTN MoMo message...',
                       alignLabelWithHint: true,
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),

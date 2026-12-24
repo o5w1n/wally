@@ -157,12 +157,6 @@ class _BudgetEditorSheetBodyState
               decoration: InputDecoration(
                 labelText: 'Monthly budget (GH₵)',
                 floatingLabelBehavior: FloatingLabelBehavior.always,
-                labelStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: semantic.mutedText,
-                ),
-                floatingLabelStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: semantic.mutedText,
-                ),
                 prefixText: 'GH₵ ',
                 prefixStyle: prefixStyle?.copyWith(
                   color: semantic.mutedText,
@@ -173,8 +167,6 @@ class _BudgetEditorSheetBodyState
                   color: semantic.mutedText.withValues(alpha: 0.6),
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-                border: const UnderlineInputBorder(),
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
               ),
               onChanged: (_) => setState(() {}),
             ),
@@ -183,7 +175,7 @@ class _BudgetEditorSheetBodyState
               button: true,
               child: InkWell(
                 key: const ValueKey('budget_editor_cycle_day_field'),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(16),
                 onTap: _saving ? null : _pickCycleDay,
                 child: InputDecorator(
                   decoration: InputDecoration(
@@ -191,7 +183,6 @@ class _BudgetEditorSheetBodyState
                     helperText:
                         'Next reset: ${AccraCycle.formatNextReset(ref.watch(clockProvider)(), _cycleStartDay)}',
                     helperMaxLines: 3,
-                    border: const OutlineInputBorder(),
                     suffixIcon: Icon(
                       Icons.calendar_today_outlined,
                       size: 20,

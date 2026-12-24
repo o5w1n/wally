@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../../domain/sort_service.dart';
+import 'wally_input_border.dart';
 
 /// Brand tokens from one green hue (169°) and Fibonacci saturation/brightness
 /// steps: 89/34 deep in light mode, 55/89 bright in dark mode. Dark surfaces are
@@ -559,9 +560,34 @@ abstract final class WallyTheme {
           ),
         ),
       ),
-      inputDecorationTheme: const InputDecorationTheme(
-        helperStyle: TextStyle(fontSize: 14),
-        errorStyle: TextStyle(
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: brand.inset,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        border: WallyInputBorder(
+          borderSide: BorderSide(color: brand.subtleBorder),
+        ),
+        enabledBorder: WallyInputBorder(
+          borderSide: BorderSide(color: brand.subtleBorder),
+        ),
+        disabledBorder: WallyInputBorder(
+          borderSide: BorderSide(color: brand.subtleTrack),
+        ),
+        focusedBorder: WallyInputBorder(
+          borderSide: BorderSide(color: brand.primaryFill, width: 2),
+        ),
+        errorBorder: WallyInputBorder(
+          borderSide: BorderSide(color: semantic.negative),
+        ),
+        focusedErrorBorder: WallyInputBorder(
+          borderSide: BorderSide(color: semantic.negative, width: 2),
+        ),
+        hintStyle: TextStyle(color: brand.mutedInk),
+        helperStyle: const TextStyle(fontSize: 14),
+        errorStyle: const TextStyle(
           fontSize: 14,
           fontFeatures: [FontFeature.tabularFigures()],
         ),
@@ -647,9 +673,8 @@ class WallyMoneyText extends StatelessWidget {
     final painter = TextPainter(
       text: TextSpan(
         text: _format(pesewas, blurred: blurred, showSign: showSign),
-        style: DefaultTextStyle.of(
-          context,
-        ).style.merge(_tabular(context, style)),
+        style: DefaultTextStyle.of(context).style
+            .merge(_tabular(context, style)),
       ),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
