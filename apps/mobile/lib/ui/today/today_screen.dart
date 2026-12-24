@@ -227,7 +227,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       animateInitialAmount: !_heroAnimatedOnce,
                       onInitialAmountAnimated: () => _heroAnimatedOnce = true,
                       onSetBudget: () => showBudgetEditorSheet(context),
-                      onTapToSort: () => context.go('/activity?tab=to_sort'),
+                      onTapToSort: () =>
+                          context.go('/activity?tab=to_sort', extra: Object()),
                     ),
                   ),
                   if (showPermissionBanner) ...[
@@ -278,8 +279,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       blur: blur,
                       nowUtc: nowUtc,
                       onTapSpending: () => context.push('/spending'),
-                      onTapUnrecognised: () =>
-                          context.go('/activity?tab=unrecognised'),
+                      onTapUnrecognised: () => context.go(
+                        '/activity?tab=unrecognised',
+                        extra: Object(),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 24),
@@ -295,7 +298,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                         ),
                         TextButton(
                           key: const ValueKey('today_see_all_button'),
-                          onPressed: () => context.go('/activity?tab=all'),
+                          onPressed: () =>
+                              context.go('/activity?tab=all', extra: Object()),
                           style: TextButton.styleFrom(
                             foregroundColor: brand.primaryFill,
                             minimumSize: const Size(48, 48),

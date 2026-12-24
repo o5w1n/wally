@@ -129,39 +129,30 @@ abstract final class AccraCycle {
     );
   }
 
-  /// Formats [cycle] as `Dec 2026` (calendar month) or `15 Nov – 14 Dec 2026`.
-  static String formatCycleLabel(AccraCycleRange cycle, int cycleStartDay) {
-    final start = DateTime.fromMillisecondsSinceEpoch(
-      cycle.range.startUtcMs,
-      isUtc: true,
-    );
-    if (cycleStartDay == 1) {
-      return '${_months[start.month - 1]} ${start.year}';
-    }
-    final endInclusive = DateTime.fromMillisecondsSinceEpoch(
-      cycle.range.endUtcMs,
-      isUtc: true,
-    ).subtract(const Duration(days: 1));
-    return '${start.day} ${_months[start.month - 1]} – '
-        '${endInclusive.day} ${_months[endInclusive.month - 1]} '
-        '${endInclusive.year}';
-  }
-
-  /// Names [cycle] as a screen title: `December`, `December 2025` in another
-  /// year, or `15 Nov - 14 Dec` for a payday cycle.
+  /// Names [cycle] as a screen title: `December`, or `15 Nov - 14 Dec` for a
+  /// payday cycle. One that began in another year says the year it ended in,
+  /// unless it's the current one.
   static String formatTitle(
     AccraCycleRange cycle,
     int cycleStartDay, {
     required DateTime nowUtc,
   }) {
-    final start = DateTime.fromMillisecondsSinceEpoch(
-      cycle.range.startUtcMs,
-      isUtc: true,
-    );
+    final startUtcMs = cycle.range.startUtcMs;
+    final endUtcMs = cycle.range.endUtcMs;
+    final start = DateTime.fromMillisecondsSinceEpoch(startUtcMs, isUtc: true);
     final name = cycleStartDay == 1
         ? _fullMonths[start.month - 1]
         : formatShortDateRange(cycle);
-    return start.year == nowUtc.toUtc().year ? name : '$name ${start.year}';
+    final now = nowUtc.toUtc();
+    final isCurrent =
+        now.millisecondsSinceEpoch >= startUtcMs &&
+        now.millisecondsSinceEpoch < endUtcMs;
+    if (isCurrent || start.year == now.year) return name;
+    final lastDay = DateTime.fromMillisecondsSinceEpoch(
+      endUtcMs - Duration.millisecondsPerDay,
+      isUtc: true,
+    );
+    return '$name ${lastDay.year}';
   }
 
   /// Formats [cycle] as a compact date range (`1 Dec - 31 Dec`), short hyphen only.

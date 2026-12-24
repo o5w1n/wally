@@ -13,12 +13,13 @@ import '../../domain/month_strip.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../quick_log/quick_log_sheet.dart';
 import '../shared/loading_skeleton.dart';
+import '../shared/month_day_picker.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../theme/wally_theme.dart';
-import 'activity_month_header.dart';
+import 'activity_month_totals.dart';
 import 'activity_widgets.dart';
 import 'transaction_detail_sheet.dart';
 
@@ -265,10 +266,15 @@ class _ActivityAllTabState extends ConsumerState<ActivityAllTab>
 
     // Pinned, the list follows every pick. Otherwise it waits for a finger to
     // lift off the strip, because moving it takes the strip and buttons along.
-    ActivityMonthHeader? headerWhen({required bool pinned}) => cycleRows.isEmpty
+    MonthDayPicker? headerWhen({required bool pinned}) => cycleRows.isEmpty
         ? null
-        : ActivityMonthHeader(
-            totals: cycleTotals,
+        : MonthDayPicker(
+            keyPrefix: 'activity',
+            atRest: ActivityMonthTotals(
+              key: const ValueKey('activity_month_totals'),
+              totals: cycleTotals,
+              blur: widget.blur,
+            ),
             strip: strip,
             selectedDay: _selectedDay,
             nowUtc: nowUtc,

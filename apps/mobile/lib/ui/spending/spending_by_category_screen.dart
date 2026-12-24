@@ -5,27 +5,42 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../../data/db/default_categories.dart';
+import '../../data/db/wally_database.dart';
 import '../../domain/accra_cycle.dart';
-import '../../domain/category_spending.dart';
-import '../../domain/ledger_totals.dart';
+import '../../domain/month_strip.dart';
+import '../../domain/spending_breakdown.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
-import '../shared/cycle_switcher.dart';
+import '../shared/cycle_picker.dart';
+import '../shared/loading_skeleton.dart';
+import '../shared/month_day_picker.dart';
 import '../shared/transaction_row.dart';
-import '../shared/wally_card.dart';
-import '../shared/wally_page_header.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../shared/wally_motion_widgets.dart';
+import '../shared/wally_page_header.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
-import 'spending_daily_bars.dart';
-import 'spending_donut_chart.dart';
+import 'spending_ring.dart';
 
-/// Text scale at which multi-column summary and legend rows stack (A11Y-5).
+/// Text scale at which rows stack and the header scrolls away (A11Y-5).
 const double _stackedTextScale = 1.5;
 
-/// Read-only per-category spending breakdown for a cycle (spec §8.1 #6, CHR-2).
+/// Past this text scale, or on a narrower screen, the total no longer fits
+/// inside the ring.
+const double _centreTextScale = 1.15;
+const double _centreScreenWidth = 360;
+
+/// The slice that holds the smallest rows together.
+const String _otherId = 'other';
+const Color _otherColor = Color(0xFF5D8C84);
+
+String _percentLabel(int percent) => percent == 0 ? '<1%' : '$percent%';
+String _spokenPercent(int percent) =>
+    percent == 0 ? 'under 1 percent' : '$percent percent';
+
+/// Where one cycle's money went: day by day, then as a ring and a list that
+/// add up to the same total (spec §8.1 #6, CHR-2). Read-only.
 class SpendingByCategoryScreen extends ConsumerStatefulWidget {
   const SpendingByCategoryScreen({super.key});
 
@@ -35,300 +50,290 @@ class SpendingByCategoryScreen extends ConsumerStatefulWidget {
 }
 
 class _SpendingByCategoryScreenState
-    extends ConsumerState<SpendingByCategoryScreen>
-    with SingleTickerProviderStateMixin {
+    extends ConsumerState<SpendingByCategoryScreen> {
   int _cycleOffset = 0;
-  String? _selectedCategoryId;
-  int _animationCycleKey = 0;
-  late final AnimationController _budgetBarController;
-  bool _budgetBarStarted = false;
+  int? _selectedDay;
 
-  @override
-  void initState() {
-    super.initState();
-    _budgetBarController = AnimationController(
-      vsync: this,
-      duration: WallyMotion.count,
+  /// A [SpendPart.id], or [_otherId].
+  String? _selectedId;
+
+  Future<void> _pickCycle() async {
+    final offset = await showCyclePickerSheet(
+      context,
+      ref,
+      currentOffset: _cycleOffset,
     );
+    if (offset == null || !mounted) return;
+    setState(() {
+      _cycleOffset = offset;
+      _selectedDay = null;
+      _selectedId = null;
+    });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _budgetBarController.value = 1.0;
-      _budgetBarStarted = true;
-    } else if (!_budgetBarStarted) {
-      _budgetBarStarted = true;
-      _budgetBarController.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _budgetBarController.dispose();
-    super.dispose();
-  }
-
-  void _replayCycleAnimations() {
-    _animationCycleKey++;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _budgetBarController.value = 1.0;
-    } else {
-      _budgetBarController.forward(from: 0);
-    }
-  }
-
-  void _handleCategoryTap(CategorySpendItem item) {
+  /// First tap picks it out on the ring, the second opens its payments.
+  void _onTap(String id, {required bool opens}) {
     HapticFeedback.lightImpact();
-    if (_selectedCategoryId == item.category.id) {
+    if (_selectedId != id) {
+      setState(() => _selectedId = id);
+    } else if (opens) {
       context.go(
-        '/activity?tab=all&category=${Uri.encodeQueryComponent(item.category.id)}',
+        '/activity?tab=all&category=${Uri.encodeQueryComponent(id)}'
+        '&cycle=$_cycleOffset',
+        extra: Object(),
       );
-      return;
+    } else {
+      setState(() => _selectedId = null);
     }
-    setState(() => _selectedCategoryId = item.category.id);
   }
 
   @override
   Widget build(BuildContext context) {
-    final appState = ref.watch(appStateStreamProvider).asData?.value;
-    final blur = appState?.balanceBlur ?? false;
+    final blur =
+        ref.watch(appStateStreamProvider).asData?.value.balanceBlur ?? false;
     final plan = ref.watch(budgetPlanStreamProvider).asData?.value;
     final startDay = plan?.cycleStartDay ?? 1;
-    final budgetPesewas = plan?.budgetPesewas;
     final nowUtc = ref.watch(clockProvider)();
     final cycle = AccraCycle.forOffset(nowUtc, startDay, _cycleOffset);
-    final cycleLabel = AccraCycle.formatCycleLabel(cycle, startDay);
     final rowsAsync = ref.watch(
       cycleTransactionsByOffsetProvider(_cycleOffset),
     );
-    final rows = rowsAsync.asData?.value ?? const [];
-    final summary = CategorySpending.computeFromRows(rows);
-    final dailyPoints = CategorySpending.computeDailySpend14Days(
-      rows,
+    // Kept so the month list and its first month are ready to open.
+    ref.watch(transactionsStreamProvider);
+    final categories = {
+      for (final c
+          in ref.watch(activeCategoriesStreamProvider).asData?.value ??
+              const <Category>[])
+        c.id: c,
+    };
+    final rows = rowsAsync.asData?.value ?? const <TransactionWithCategory>[];
+    final breakdown = SpendingBreakdown.compute(rows);
+    final strip = MonthStripData.compute(
+      rows: rows,
       cycle: cycle,
       nowUtc: nowUtc,
+      budget: ref.watch(safeToSpendProvider).asData?.value,
     );
-    final cycleTotals = LedgerTotals.computeFromRows(
-      rows,
-      cashPoolRemaining: 0,
-    );
-
-    final effectiveSelectedId =
-        summary.items.any((item) => item.category.id == _selectedCategoryId)
-        ? _selectedCategoryId
-        : null;
-
-    final txnCount = summary.items.fold<int>(
-      0,
-      (sum, item) => sum + item.transactionCount,
-    );
-    final txnWord = txnCount == 1 ? 'transaction' : 'transactions';
-    final cycleSubtitle = startDay == 1
-        ? '${AccraCycle.formatShortDateRange(cycle)} · $txnCount $txnWord'
-        : '$txnCount $txnWord';
 
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
-    final semantic = WallyTheme.semanticOf(context);
-    final colors = theme.colorScheme;
-    final scrollHeaderWithContent =
-        MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: WallyTheme.semanticOf(context).mutedText,
+    );
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final largeText = textScale >= _stackedTextScale;
+    final totalAbove =
+        textScale > _centreTextScale ||
+        MediaQuery.sizeOf(context).width < _centreScreenWidth;
 
+    final slices = breakdown.slices;
+    final other = slices.where((s) => s.isOther).firstOrNull;
+    final known =
+        _selectedId == _otherId && other != null ||
+        breakdown.parts.any((p) => p.id == _selectedId);
+    final selectedId = known ? _selectedId : null;
+    final inOther =
+        other != null && other.parts.any((part) => part.id == selectedId);
+
+    String nameOf(SpendPart part) => switch (part.kind) {
+      SpendKind.category => part.category!.name,
+      SpendKind.fees => 'Fees',
+      SpendKind.cash => 'Cash withdrawn',
+    };
+    Color colorOf(SpendPart part) {
+      final category = part.category ?? categories[part.id];
+      return category == null
+          ? _otherColor
+          : CategoryColors.resolveSpendingFill(category, theme.brightness);
+    }
+
+    final title = AccraCycle.formatTitle(cycle, startDay, nowUtc: nowUtc);
     final header = WallyPageHeader(
       key: const ValueKey('spending_header_band'),
-      title: 'Spending',
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go('/');
-        }
-      },
-    );
-
-    final cyclePill = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        color: brand.raisedSurface,
-        shape: StadiumBorder(side: WallyTheme.cardOutline(context)),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: WallyCycleSwitcher(
-            label: cycleLabel,
-            subtitle: cycleSubtitle,
-            prevKey: const ValueKey('spending_prev_cycle'),
-            nextKey: const ValueKey('spending_next_cycle'),
-            onPrevious: () {
-              setState(() {
-                _cycleOffset--;
-                _selectedCategoryId = null;
-                _replayCycleAnimations();
-              });
-            },
-            onNext: _cycleOffset < 0
-                ? () {
-                    setState(() {
-                      _cycleOffset++;
-                      _selectedCategoryId = null;
-                      _replayCycleAnimations();
-                    });
-                  }
-                : null,
+      onBack: () => context.canPop() ? context.pop() : context.go('/'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MonthTitle(
+            key: const ValueKey('spending_month_button'),
+            title: title,
+            spokenTitle: 'Spending, $title',
+            onTap: _pickCycle,
           ),
-        ),
+          ExcludeSemantics(child: Text('Spending', style: muted)),
+        ],
       ),
     );
 
-    final hasItems = !rowsAsync.hasError && summary.items.isNotEmpty;
+    final summary = _Summary(
+      totalPesewas: breakdown.totalOutPesewas,
+      budgetPesewas: plan?.budgetPesewas,
+      isPast: _cycleOffset < 0,
+      blur: blur,
+      percentOnly: false,
+      compact: !totalAbove,
+    );
 
-    final bodyChildren = <Widget>[
-      if (scrollHeaderWithContent) header,
-      cyclePill,
-      const SizedBox(height: 12),
-      WallyCard(
-        key: const ValueKey('spending_summary_card'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: _SummaryHeaderBlock(
-            cycleOutflowPesewas: cycleTotals.totalOutflow,
-            budgetPesewas: budgetPesewas,
-            blurred: blur,
-            barAnimation: _budgetBarController,
-          ),
-        ),
+    final body = <Widget>[
+      if (largeText) header,
+      MonthDayPicker(
+        keyPrefix: 'spending',
+        strip: strip,
+        selectedDay: _selectedDay,
+        restingDay: strip.todayIndex >= 0 ? strip.todayIndex : null,
+        atRest: Text('Tap a day to see its amount', style: muted),
+        nowUtc: nowUtc,
+        blur: blur,
+        onPick: (day) => setState(() => _selectedDay = day),
       ),
-      const SizedBox(height: 12),
-      WallyCard(
-        key: const ValueKey('spending_chart_card'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (rowsAsync.hasError)
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Could not load spending for this cycle',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: colors.onSurface,
-                  ),
-                ),
-              )
-            else if (summary.items.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-                child: Column(
-                  children: [
-                    const WallyIfShown(
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: 12),
-                        child: WallyMascot(mood: WallyMood.content, size: 84),
-                      ),
-                    ),
-                    Text(
-                      'No spending by category in this cycle yet',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: semantic.mutedText,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
-                child: SpendingDonutChart(
-                  items: summary.items,
-                  totalPesewas: summary.totalCategorizedSpendPesewas,
-                  selectedCategoryId: effectiveSelectedId,
-                  blurred: blur,
-                  cardColor: brand.raisedSurface,
-                  animationCycleKey: _animationCycleKey,
-                  onSliceTap: _handleCategoryTap,
-                  onClearSelection: () {
-                    if (_selectedCategoryId != null) {
-                      setState(() => _selectedCategoryId = null);
-                    }
-                  },
+      const SizedBox(height: 16),
+      if (rowsAsync.hasError)
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Could not load spending for this cycle',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge,
+          ),
+        )
+      else if (!rowsAsync.hasValue)
+        const WallyListSkeleton(shrinkWrap: true)
+      else if (breakdown.parts.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const WallyIfShown(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: WallyMascot(mood: WallyMood.content, size: 84),
                 ),
               ),
-              for (final (index, item) in summary.items.indexed) ...[
-                if (index > 0) const WallyCardDivider(),
-                _CategoryLegendRow(
-                  item: item,
-                  isSelected: item.category.id == effectiveSelectedId,
-                  blur: blur,
-                  onTap: () => _handleCategoryTap(item),
-                ),
-                if (item.category.id == DefaultCategoryIds.notSortedYet)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: WallyTactilePress(
-                      child: FilledButton(
-                        key: const ValueKey('spending_sort_these'),
-                        onPressed: () => context.go('/activity?tab=to_sort'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: brand.accentFill,
-                          foregroundColor: brand.onAccentFill,
-                          shape: const StadiumBorder(),
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        child: const Text('Sort these'),
-                      ),
-                    ),
-                  ),
-              ],
-              const SizedBox(height: 8),
+              Text(
+                _cycleOffset < 0
+                    ? 'Nothing went out this month'
+                    : 'Nothing has gone out yet this month',
+                key: const ValueKey('spending_empty'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(color: muted?.color),
+              ),
             ],
-          ],
-        ),
-      ),
-      if (hasItems) ...[
-        const SizedBox(height: 12),
-        WallyCard(
-          key: const ValueKey('spending_daily_card'),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-            child: SpendingDailyBars(
-              points: dailyPoints,
-              blurred: blur,
-              animationCycleKey: _animationCycleKey,
+          ),
+        )
+      else ...[
+        if (totalAbove)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: summary,
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SpendingRing(
+            key: const ValueKey('spending_ring_chart'),
+            slices: [
+              for (final slice in slices)
+                RingSlice(
+                  id: slice.isOther ? _otherId : slice.parts.single.id,
+                  name: slice.isOther ? 'Other' : nameOf(slice.parts.single),
+                  color: slice.isOther
+                      ? _otherColor
+                      : colorOf(slice.parts.single),
+                  amountPesewas: slice.amountPesewas,
+                  percentLabel: _percentLabel(slice.percent),
+                  named: slice.isOther,
+                  thin: slice.isUnsorted,
+                ),
+            ],
+            selectedId: inOther ? _otherId : selectedId,
+            blurred: blur,
+            animationKey: _cycleOffset,
+            semanticsLabel: 'Spending ring, the list below reads it out',
+            centre: totalAbove
+                ? _Summary(
+                    totalPesewas: breakdown.totalOutPesewas,
+                    budgetPesewas: plan?.budgetPesewas,
+                    isPast: _cycleOffset < 0,
+                    blur: blur,
+                    percentOnly: true,
+                    compact: false,
+                  )
+                : summary,
+            onSelect: (id) => _onTap(
+              id,
+              opens: id != _otherId && id != DefaultCategoryIds.fees,
             ),
+            onClear: () {
+              if (_selectedId != null) setState(() => _selectedId = null);
+            },
           ),
         ),
+        const SizedBox(height: 8),
+        for (final part in breakdown.parts) ...[
+          _SpendRow(
+            part: part,
+            name: nameOf(part),
+            category: part.category ?? categories[part.id],
+            color: colorOf(part),
+            loggedCashPesewas: part.kind == SpendKind.cash
+                ? breakdown.loggedCashPesewas
+                : 0,
+            isSelected: part.id == selectedId,
+            isHighlighted:
+                part.id == selectedId ||
+                selectedId == _otherId && other!.parts.contains(part),
+            blur: blur,
+            onTap: () => _onTap(part.id, opens: part.kind != SpendKind.fees),
+          ),
+          if (part.isUnsorted)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: WallyTactilePress(
+                child: FilledButton(
+                  key: const ValueKey('spending_sort_these'),
+                  onPressed: () =>
+                      context.go('/activity?tab=to_sort', extra: Object()),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: brand.accentFill,
+                    foregroundColor: brand.onAccentFill,
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: const Text('Sort these'),
+                ),
+              ),
+            ),
+        ],
+        if (breakdown.earlierCashPesewas > 0)
+          _EarlierCashRow(pesewas: breakdown.earlierCashPesewas, blur: blur),
       ],
     ];
+
+    // A group of its own, so buttons half scrolled under the header are known
+    // to be at this area's edge.
+    final scroll = Semantics(
+      container: true,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: body,
+        ),
+      ),
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: wallyPageOverlayStyle(context),
       child: Scaffold(
         key: const ValueKey('spending_by_category_screen'),
         backgroundColor: brand.page,
-        body: scrollHeaderWithContent
-            ? SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: bodyChildren,
-                ),
-              )
+        body: largeText
+            // Scrolls below the status bar, not behind its clock.
+            ? SafeArea(bottom: false, child: scroll)
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   header,
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: 32),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: bodyChildren,
-                      ),
-                    ),
-                  ),
+                  Expanded(child: scroll),
                 ],
               ),
       ),
@@ -336,286 +341,304 @@ class _SpendingByCategoryScreenState
   }
 }
 
-class _SummaryHeaderBlock extends StatelessWidget {
-  const _SummaryHeaderBlock({
-    required this.cycleOutflowPesewas,
+/// The one total, and how it sits against the budget. In the middle of the
+/// ring, or above it with only the percentage inside once text is large.
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.totalPesewas,
     required this.budgetPesewas,
-    required this.blurred,
-    required this.barAnimation,
+    required this.isPast,
+    required this.blur,
+    required this.percentOnly,
+    required this.compact,
   });
 
-  final int cycleOutflowPesewas;
+  final int totalPesewas;
   final int? budgetPesewas;
-  final bool blurred;
-  final Animation<double> barAnimation;
+  final bool isPast;
+  final bool blur;
+  final bool percentOnly;
+
+  /// Sized for the middle of the ring.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
-    final colors = theme.colorScheme;
-    final budget = budgetPesewas;
+    final budget = budgetPesewas ?? 0;
+    final over = budget > 0 && totalPesewas > budget;
+    final small = compact
+        ? theme.textTheme.bodySmall
+        : theme.textTheme.bodyMedium;
+    final muted = small?.copyWith(
+      color: semantic.mutedText,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
 
-    Widget headlineRow;
-    Widget? progressBar;
-
-    if (budget == null) {
-      headlineRow = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Money out',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.mutedText,
+    final chip = budget <= 0 || blur
+        ? null
+        : DecoratedBox(
+            decoration: ShapeDecoration(
+              color: over ? semantic.negativeContainer : brand.inset,
+              shape: const StadiumBorder(),
             ),
-          ),
-          const SizedBox(height: 4),
-          WallyMoneyText(
-            cycleOutflowPesewas,
-            blurred: blurred,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: colors.onSurface,
-            ),
-          ),
-        ],
-      );
-    } else {
-      final remaining = budget - cycleOutflowPesewas;
-      final isOver = remaining < 0;
-      final remainingText = blurred
-          ? 'GH₵ ••••'
-          : Money.formatGhs(remaining.abs(), trimZeroDecimals: true);
-      final budgetText = blurred
-          ? 'GH₵ ••••'
-          : Money.formatGhs(budget, trimZeroDecimals: true);
-      final rightLabel = isOver
-          ? 'Over by $remainingText of $budgetText'
-          : '$remainingText left of $budgetText';
-      final barRatio = budget > 0
-          ? (cycleOutflowPesewas / budget).clamp(0.0, 1.0)
-          : 0.0;
-      final fillColor = isOver ? semantic.negative : brand.primaryFill;
-
-      headlineRow = Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 4,
-        children: [
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            children: [
-              WallyMoneyText(
-                cycleOutflowPesewas,
-                blurred: blurred,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: colors.onSurface,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Text(
+                // Rounded down, so it never says 100% with money left.
+                '${(totalPesewas < 0 ? 0 : totalPesewas) * 100 ~/ budget}%',
+                semanticsLabel:
+                    '${(totalPesewas < 0 ? 0 : totalPesewas) * 100 ~/ budget} '
+                    'percent of your budget',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: over
+                      ? semantic.onNegativeContainer
+                      : theme.colorScheme.onSurface,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              Text(
-                'money out',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: semantic.mutedText,
-                ),
-              ),
-            ],
-          ),
-          Text(
-            rightLabel,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: isOver ? semantic.negative : semantic.mutedText,
-              fontWeight: isOver ? FontWeight.w600 : FontWeight.w500,
-              fontFeatures: const [FontFeature.tabularFigures()],
             ),
-          ),
-        ],
-      );
-
-      progressBar = ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: AnimatedBuilder(
-            animation: barAnimation,
-            builder: (context, _) {
-              final animatedValue =
-                  barRatio * WallyMotion.easeOut.transform(barAnimation.value);
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: SizedBox(
-                  height: 10,
-                  child: LinearProgressIndicator(
-                    value: animatedValue,
-                    backgroundColor: brand.subtleTrack,
-                    valueColor: AlwaysStoppedAnimation<Color>(fillColor),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      );
-    }
+          );
+    if (percentOnly) return chip ?? const SizedBox.shrink();
 
     return MergeSemantics(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        key: const ValueKey('spending_total'),
+        mainAxisSize: MainAxisSize.min,
         children: [
-          headlineRow,
-          ?progressBar,
-          const SizedBox(height: 12),
-          Text(
-            'Counts cash when you withdraw it, plus fees. '
-            'The chart shows spending by category',
-            key: const ValueKey('spending_exclusions_note'),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.mutedText,
+          // Above the ring, the percentage is in its middle instead.
+          if (chip != null && compact) ...[chip, const SizedBox(height: 4)],
+          Text(isPast ? 'You spent' : "You've spent", style: muted),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: WallyMoneyText(
+              totalPesewas,
+              blurred: blur,
+              smallPesewas: true,
+              style:
+                  (compact
+                          ? theme.textTheme.headlineSmall
+                          : theme.textTheme.headlineMedium)
+                      ?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
+          if (budget > 0 && !blur)
+            Padding(
+              // The ring closes in at this height.
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                over
+                    ? 'Over by ${Money.formatGhs(totalPesewas - budget)}'
+                    : 'of ${Money.formatGhs(budget, trimZeroDecimals: true)}',
+                semanticsLabel: over
+                    ? 'Over budget by ${spokenCedis(totalPesewas - budget)}'
+                    : 'of ${spokenCedis(budget)}',
+                textAlign: TextAlign.center,
+                style: over
+                    ? muted?.copyWith(
+                        color: semantic.negative,
+                        fontWeight: FontWeight.w600,
+                      )
+                    : muted,
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _CategoryLegendRow extends StatelessWidget {
-  const _CategoryLegendRow({
-    required this.item,
+class _SpendRow extends StatelessWidget {
+  const _SpendRow({
+    required this.part,
+    required this.name,
+    required this.category,
+    required this.color,
+    required this.loggedCashPesewas,
     required this.isSelected,
+    required this.isHighlighted,
     required this.blur,
     required this.onTap,
   });
 
-  final CategorySpendItem item;
+  final SpendPart part;
+  final String name;
+  final Category? category;
+  final Color color;
+
+  /// Taken off the cash withdrawn because it's counted where it was spent.
+  final int loggedCashPesewas;
   final bool isSelected;
+  final bool isHighlighted;
   final bool blur;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final semantic = WallyTheme.semanticOf(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final cat = item.category;
-    final sliceColor = CategoryColors.resolveSpendingFill(
-      cat,
-      theme.brightness,
-    );
-    final stacked =
-        MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
-    final txnWord = item.transactionCount == 1 ? 'transaction' : 'transactions';
-    // The count stays in the TalkBack label; on screen the line is kept
-    // short so it never wraps beside the amount.
-    final subtitle = isSelected
-        ? '${item.percent}% · Tap to open'
-        : '${item.percent}%';
-
-    final amount = WallyMoneyText(
-      item.amountPesewas,
-      blurred: blur,
-      style: theme.textTheme.bodyLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: colors.onSurface,
-      ),
-    );
-    final name = Text(
-      cat.name,
-      maxLines: stacked ? null : 2,
-      overflow: stacked ? null : TextOverflow.ellipsis,
-      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
-    );
-    final meta = Text(
-      subtitle,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        color: isSelected ? colors.onSurface : semantic.mutedText,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-    );
-
-    final semanticsLabel = [
-      cat.name,
-      blur ? 'amount hidden' : spokenCedis(item.amountPesewas),
-      '${item.percent} percent',
-      '${item.transactionCount} $txnWord',
-    ].join(', ');
+    final opens = part.kind != SpendKind.fees;
+    final count = part.transactionCount;
+    final logged = loggedCashPesewas > 0;
+    final note = [
+      '${_percentLabel(part.percent)}'
+          '${isSelected && opens ? ' · Tap to open' : ''}',
+      if (logged)
+        blur
+            ? 'less what you logged'
+            : 'less ${Money.formatGhs(loggedCashPesewas)} logged',
+    ].join('\n');
 
     return Semantics(
       container: true,
       button: true,
-      selected: isSelected,
+      selected: isHighlighted,
       excludeSemantics: true,
-      label: semanticsLabel,
-      hint: isSelected
+      label: [
+        name,
+        blur ? 'amount hidden' : spokenCedis(part.amountPesewas),
+        _spokenPercent(part.percent),
+        if (logged)
+          blur
+              ? 'less what you logged'
+              : 'less ${spokenCedis(loggedCashPesewas)} you logged',
+        '$count ${count == 1 ? 'transaction' : 'transactions'}',
+      ].join(', '),
+      hint: !isSelected
+          ? 'Shows it on the ring'
+          : opens
           ? 'Tap again to open transactions in Activity'
-          : 'Tap to highlight on chart',
+          : 'Tap again to clear',
       onTap: onTap,
       child: Material(
-        color: isSelected
-            ? sliceColor.withValues(alpha: isDark ? 0.18 : 0.10)
+        color: isHighlighted
+            ? color.withValues(
+                alpha: Theme.of(context).brightness == Brightness.dark
+                    ? 0.18
+                    : 0.10,
+              )
             : Colors.transparent,
         child: InkWell(
-          key: ValueKey('spending_cat_${cat.slug}'),
+          key: ValueKey('spending_row_${part.id}'),
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
-            child: Row(
-              children: [
-                // The selected row's edge carries the slice colour, so the
-                // link to the chart doesn't rest on the tint alone.
-                Container(
-                  key: isSelected
-                      ? ValueKey('spending_cat_accent_${cat.slug}')
-                      : null,
-                  width: 4,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: isSelected ? sliceColor : Colors.transparent,
-                    borderRadius: const BorderRadius.horizontal(
-                      right: Radius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                CategoryDisc(category: cat, fill: sliceColor),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
-                    child: stacked
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              name,
-                              const SizedBox(height: 2),
-                              amount,
-                              const SizedBox(height: 2),
-                              meta,
-                            ],
-                          )
-                        : Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    name,
-                                    const SizedBox(height: 2),
-                                    meta,
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              amount,
-                            ],
-                          ),
-                  ),
-                ),
-              ],
-            ),
+          child: _RowLayout(
+            // The edge carries the slice's colour, so the link to the ring
+            // doesn't rest on the tint alone.
+            edge: isHighlighted ? color : Colors.transparent,
+            disc: category == null
+                ? const SizedBox.square(dimension: 40)
+                : CategoryDisc(category: category!, fill: color),
+            name: name,
+            note: note,
+            pesewas: part.amountPesewas,
+            blur: blur,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Cash spent this cycle but withdrawn, and counted, in an earlier one. It
+/// comes off so the rows still add up to the total.
+class _EarlierCashRow extends StatelessWidget {
+  const _EarlierCashRow({required this.pesewas, required this.blur});
+
+  final int pesewas;
+  final bool blur;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = WallyTheme.brandOf(context);
+    return MergeSemantics(
+      key: const ValueKey('spending_earlier_cash'),
+      child: _RowLayout(
+        edge: Colors.transparent,
+        disc: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(color: brand.inset, shape: BoxShape.circle),
+          child: Icon(Icons.history, size: 20, color: brand.ink),
+        ),
+        name: 'Paid with earlier cash',
+        note: 'Counted when you withdrew it',
+        pesewas: -pesewas,
+        blur: blur,
+      ),
+    );
+  }
+}
+
+class _RowLayout extends StatelessWidget {
+  const _RowLayout({
+    required this.edge,
+    required this.disc,
+    required this.name,
+    required this.note,
+    required this.pesewas,
+    required this.blur,
+  });
+
+  final Color edge;
+  final Widget disc;
+  final String name;
+  final String note;
+  final int pesewas;
+  final bool blur;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final stacked =
+        MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
+    final amount = WallyMoneyText(
+      pesewas,
+      blurred: blur,
+      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+    );
+    final words = [
+      Text(
+        name,
+        style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+      ),
+      if (stacked) amount,
+      Text(
+        note,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: WallyTheme.semanticOf(context).mutedText,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    ];
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 40,
+            decoration: BoxDecoration(
+              color: edge,
+              borderRadius: const BorderRadius.horizontal(
+                right: Radius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          disc,
+          const SizedBox(width: 16),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: words,
+              ),
+            ),
+          ),
+          if (!stacked) ...[const SizedBox(width: 12), amount],
+          const SizedBox(width: 16),
+        ],
       ),
     );
   }
