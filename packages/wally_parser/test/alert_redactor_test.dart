@@ -9,7 +9,7 @@ void main() {
   final redactor = AlertRedactor();
 
   group('AlertRedactor fixture invariants', () {
-    test('vocabulary matches all words extracted from Parsed fixtures', () {
+    test('vocabulary matches all words extracted from read fixtures', () {
       final wordPattern = RegExp(r'\p{L}+', unicode: true);
       final extracted = <String>{
         'airtime',
@@ -37,15 +37,19 @@ void main() {
           for (final match in wordPattern.allMatches(cleaned)) {
             extracted.add(match.group(0)!.toLowerCase());
           }
+        } else if (fixture.expected is Reversal) {
+          for (final match in wordPattern.allMatches(fixture.body)) {
+            extracted.add(match.group(0)!.toLowerCase());
+          }
         }
       }
 
       expect(redactor.vocabulary, equals(extracted));
       expect(redactor.vocabulary, equals(kMomoVocabulary));
-      expect(redactor.vocabulary.length, 73);
+      expect(redactor.vocabulary.length, 80);
     });
 
-    test('preserves GHS amounts and timestamps and masks long numbers across all 111 fixtures', () {
+    test('preserves GHS amounts and timestamps and masks long numbers across all 112 fixtures', () {
       final amountPattern = RegExp(r'GHS [\d,]+\.\d{2}');
       final timestampPattern = RegExp(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}');
       final longNumberPattern = RegExp(r'(?<![\d.,])\d{6,}(?![\d.,])');

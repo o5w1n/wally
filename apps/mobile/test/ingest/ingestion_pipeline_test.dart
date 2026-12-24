@@ -531,6 +531,85 @@ void main() {
       expect(after.transactionId, txn.id);
     });
 
+    group('a reversal', () {
+      const payment =
+          'Payment for GHS1.00 to MTN BUNDLE .Current Balance: GHS 11.34. '
+          'Transaction Id: 90000000005. Fee charged: GHS0.00,Tax Charged 0.';
+      final reversal = File(
+        '../../packages/wally_parser/test/fixtures/momo/reversal/001.txt',
+      ).readAsStringSync();
+
+      IngestionPipeline pipeline([ParserRegistry? registry]) =>
+          IngestionPipeline(
+            db: db,
+            registry: registry,
+            nowUtcMs: nowUtcMs,
+            nextId: nextId,
+          );
+      IncomingSms sms(String body, int at) => IncomingSms(
+        sender: 'MobileMoney',
+        body: body,
+        receivedAtUtcMs: at,
+        source: TxnSource.smsBackfill,
+      );
+      Future<List<Transaction>> active() => (db.select(
+        db.transactions,
+      )..where((t) => t.deletedAt.isNull())).get();
+
+      test('removes the payment it names', () async {
+        await pipeline().ingest(sms(payment, 1000));
+        expect(await active(), hasLength(1));
+        expect(
+          await pipeline().ingest(sms(reversal, 2000)),
+          IngestOutcome.notATransaction,
+        );
+        expect(await active(), isEmpty);
+      });
+
+      test('with no payment on record adds nothing', () async {
+        expect(
+          await pipeline().ingest(sms(reversal, 2000)),
+          IngestOutcome.notATransaction,
+        );
+        expect(await db.select(db.transactions).get(), isEmpty);
+      });
+
+      test('leaves other amounts and edited payments, and stays visible', () async {
+        await pipeline().ingest(
+          sms(payment.replaceFirst('GHS1.00', 'GHS2.00'), 1000),
+        );
+        expect(
+          await pipeline().ingest(sms(reversal, 2000)),
+          IngestOutcome.unrecognised,
+        );
+        await db.delete(db.rawMessages).go();
+        await db.update(db.transactions).write(
+          const TransactionsCompanion(
+            amountPesewas: Value(100),
+            userEdited: Value(true),
+          ),
+        );
+        expect(
+          await pipeline().ingest(sms(reversal, 2000)),
+          IngestOutcome.unrecognised,
+        );
+        expect(await active(), hasLength(1));
+      });
+
+      test('is applied after its payment when both are read again', () async {
+        final old = pipeline(
+          ParserRegistry([
+            _StubParser(version: 4, onParse: (_, _, _) => const Unrecognised()),
+          ]),
+        );
+        await old.ingest(sms(payment, 1000));
+        await old.ingest(sms(reversal, 2000));
+        await pipeline().reparseUnrecognised();
+        expect(await db.select(db.transactions).get(), hasLength(1));
+        expect(await active(), isEmpty);
+      });
+    });
+
     test('messages an older parser could not read are filed after the update', () async {
       final oldPipeline = IngestionPipeline(
         db: db,

@@ -129,6 +129,23 @@ class IngestionPipeline {
           );
           return IngestOutcome.notATransaction;
 
+        case Reversal():
+          final applied = await _applyReversal(result, parser);
+          await db.rawMessageDao.updateParseOutcome(
+            rawId,
+            status: applied
+                ? ParseStatus.notTransaction
+                : ParseStatus.unrecognised,
+            parserVersion: parser.version,
+          );
+          WallyLogger.info(
+            'ingest',
+            'outcome=reversal applied=$applied parserVersion=${parser.version}',
+          );
+          return applied
+              ? IngestOutcome.notATransaction
+              : IngestOutcome.unrecognised;
+
         case Parsed(:final txn):
           final outcome = await _upsertParsedTransaction(
             rawId: rawId,
@@ -158,7 +175,8 @@ class IngestionPipeline {
       final rows = [
         ...await db.rawMessageDao.listByStatus(ParseStatus.unrecognised),
         ...await db.rawMessageDao.listByStatus(ParseStatus.dismissed),
-      ];
+        // Oldest first, so a payment is stored before its reversal is read.
+      ]..sort((a, b) => a.receivedAt.compareTo(b.receivedAt));
       var upgraded = 0;
 
       for (final raw in rows) {
@@ -188,6 +206,14 @@ class IngestionPipeline {
             );
             upgraded += 1;
 
+          case Reversal():
+            final applied = await _applyReversal(result, parser);
+            await db.rawMessageDao.updateParseOutcome(
+              raw.id,
+              status: applied ? ParseStatus.notTransaction : raw.parseStatus,
+              parserVersion: parser.version,
+            );
+
           case NotATransaction():
             await db.rawMessageDao.updateParseOutcome(
               raw.id,
@@ -207,6 +233,33 @@ class IngestionPipeline {
       WallyLogger.info('ingest', 'reparse upgraded=$upgraded');
       return upgraded;
     });
+  }
+
+  /// Removes the payment [reversal] undid, if Wally has it. With no such
+  /// payment there is nothing to undo, because it was never counted.
+  ///
+  /// Returns `false` when the payment can't be removed safely: the user edited
+  /// it, or it isn't a payment of that amount. The message then stays where
+  /// the user can see it.
+  Future<bool> _applyReversal(Reversal reversal, MessageParser parser) async {
+    final original = await db.transactionDao.findByDedupKey(
+      DedupKey.forProviderTxnId(
+        provider: _providerCode(parser.provider),
+        providerTxnId: reversal.providerTxnId,
+      ),
+    );
+    if (original == null || original.deletedAt != null) return true;
+    if (original.userEdited ||
+        original.direction != Direction.outflow ||
+        original.amountPesewas != reversal.amountPesewas) {
+      return false;
+    }
+    final now = _nowUtcMs();
+    await db.transactionDao.updateParsedFields(
+      original.id,
+      TransactionsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+    return true;
   }
 
   /// Before a message could be recorded from Unrecognised, dismissing it and

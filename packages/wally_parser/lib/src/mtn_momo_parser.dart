@@ -99,6 +99,25 @@ class MtnMomoParser implements MessageParser {
     caseSensitive: false,
   );
 
+  /// A payment MTN undid (fixture reversal/001). The id is taken to be the
+  /// original payment's: the tester got no separate alert for the payment.
+  static final RegExp _reversalPattern = RegExp(
+    r'^Y.ello Valued Customer, the transfer of '
+    r'GHS\s*(?<amt>[\d,]+(?:\.\d{1,2})?) to .+? has been reversed '
+    r'on \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} '
+    r'with transaction ID: (?<id>\d+)\. '
+    r'Your new balance is GHS\s*[\d,]+(?:\.\d{1,2})?\. '
+    r'Transaction fee is GHS\s*[\d,]+(?:\.\d{1,2})?\.?$',
+    caseSensitive: false,
+  );
+
+  /// A second notice about a reversal. It states no amount, so there is
+  /// nothing to record.
+  static final RegExp _reversalNoticePattern = RegExp(
+    r'^Your .+ was reversed\. TRANSACTION FEE IS 0\.?$',
+    caseSensitive: false,
+  );
+
   /// A service notice that links to an MTN page about the user's wallet.
   static final RegExp _noticePattern = RegExp(
     r'\byour wallet\b.*\bplease click here: https?://mtn\.',
@@ -125,7 +144,7 @@ class MtnMomoParser implements MessageParser {
   Provider get provider => Provider.mtnMomo;
 
   @override
-  int get version => 5;
+  int get version => 6;
 
   @override
   bool accepts(String sender) => sender.toLowerCase() == 'mobilemoney';
@@ -171,7 +190,20 @@ class MtnMomoParser implements MessageParser {
       return _parseCashOut(cashOutMatch, receivedAt);
     }
 
-    if (_noticePattern.hasMatch(normalized) &&
+    final reversalMatch = _reversalPattern.firstMatch(bodyForMatch);
+    if (reversalMatch != null) {
+      final amountPesewas = Money.tryParsePesewas(
+        reversalMatch.namedGroup('amt')!,
+      );
+      if (amountPesewas == null) return const Unrecognised();
+      return Reversal(
+        providerTxnId: reversalMatch.namedGroup('id')!,
+        amountPesewas: amountPesewas,
+      );
+    }
+
+    if ((_noticePattern.hasMatch(normalized) ||
+            _reversalNoticePattern.hasMatch(bodyForMatch)) &&
         !_moneyOrIdPattern.hasMatch(normalized)) {
       return const NotATransaction('notice');
     }

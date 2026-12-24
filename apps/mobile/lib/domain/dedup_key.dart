@@ -12,10 +12,16 @@ abstract final class DedupKey {
     final normalizedProvider = _normalizeProvider(provider);
     final txnId = txn.providerTxnId?.trim();
     if (txnId != null && txnId.isNotEmpty) {
-      return '$normalizedProvider|$txnId';
+      return forProviderTxnId(provider: provider, providerTxnId: txnId);
     }
     return '$normalizedProvider|body:$bodyHash';
   }
+
+  /// The key of the transaction the provider knows as [providerTxnId].
+  static String forProviderTxnId({
+    required String provider,
+    required String providerTxnId,
+  }) => '${_normalizeProvider(provider)}|$providerTxnId';
 
   /// Returns the deduplication key for a manually entered or quick-logged
   /// transaction identified by [uuidV7].
