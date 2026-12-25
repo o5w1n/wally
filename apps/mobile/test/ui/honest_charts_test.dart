@@ -9,6 +9,7 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/domain/spending_breakdown.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_mobile/ui/shell/wally_dock.dart';
 import 'package:wally_mobile/ui/shared/transaction_row.dart';
 import 'package:wally_mobile/ui/spending/spending_ring.dart';
 import 'package:wally_mobile/ui/theme/category_colors.dart';
@@ -71,7 +72,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Spending').first);
+      await tester.tap(k('nav_spending'));
       await tester.pumpAndSettle();
       expect(k('spending_by_category_screen'), findsOneWidget);
     }
@@ -117,6 +118,17 @@ void main() {
           ..path(color: grey),
       );
 
+      // Only once To sort is tapped, and then clear of the dock.
+      expect(k('spending_sort_these'), findsNothing);
+      final toSort = k('spending_row_${DefaultCategoryIds.notSortedYet}');
+      await tester.ensureVisible(toSort);
+      await tester.pumpAndSettle();
+      await tester.tap(toSort);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(k('spending_sort_these')).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.byType(WallyDock)).dy),
+      );
       await tester.tap(k('spending_sort_these'));
       await tester.pumpAndSettle();
       expect(k('txn_row_a'), findsOneWidget);

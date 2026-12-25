@@ -76,14 +76,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      k('today_momo_balance_row'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(k('today_momo_balance_row'));
-    await tester.pumpAndSettle();
-    await tester.tap(k('today_momo_balance_row'));
+    await tester.tap(k('nav_spending'));
     await tester.pumpAndSettle();
   }
 
@@ -122,14 +115,6 @@ void main() {
     await tester.tap(k('spending_pace_summary'));
     await tester.pumpAndSettle();
     expect(usual.hitTestable(), findsOneWidget);
-
-    // Coming back through the link on Today starts at the top again.
-    await tester.tap(k('nav_today'));
-    await tester.pumpAndSettle();
-    await tester.tap(k('today_momo_balance_row'));
-    await tester.pumpAndSettle();
-    expect(k('spending_pace_summary').hitTestable(), findsOneWidget);
-    expect(usual.hitTestable(), findsNothing);
   });
 
   testWidgets('the first day of a cycle says when it starts', (tester) async {

@@ -113,7 +113,7 @@ final _screens = <_Screen>[
     await t.pumpAndSettle();
   }, onboarding: _Onboarding.permissionGranted),
   _Screen('Today', (_) async {}),
-  _Screen('Spending by category', (t) => _tapKey(t, 'today_momo_balance_row')),
+  _Screen('Spending by category', (t) => _tapKey(t, 'nav_spending')),
   _Screen('Activity', (t) => _tapKey(t, 'nav_activity')),
   _Screen('Activity / To Sort', (t) => _tapKey(t, 'today_to_sort_badge')),
   _Screen(

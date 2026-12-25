@@ -129,44 +129,42 @@ void main() {
   }
 
   for (final scale in [1.0, 1.15, 1.3, 1.5, 2.0]) {
-    testWidgets('amounts stay whole on Today, Activity and Spending at $scale', (
-      tester,
-    ) async {
-      await pumpApp(tester, scale);
-      expect(brokenAmounts(tester), isEmpty, reason: 'Today');
+    testWidgets(
+      'amounts stay whole on Today, Activity and Spending at $scale',
+      (tester) async {
+        await pumpApp(tester, scale);
+        expect(brokenAmounts(tester), isEmpty, reason: 'Today');
 
-      await tester.tap(find.byKey(const ValueKey('nav_activity')));
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('activity_month_header')),
-        findsOneWidget,
-      );
-      expect(brokenAmounts(tester), isEmpty, reason: 'Activity');
+        await tester.tap(find.byKey(const ValueKey('nav_activity')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('activity_month_header')),
+          findsOneWidget,
+        );
+        expect(brokenAmounts(tester), isEmpty, reason: 'Activity');
 
-      await tester.tap(find.byKey(const ValueKey('nav_today')));
-      await tester.pumpAndSettle();
-      final spending = find.byKey(const ValueKey('today_momo_balance_row'));
-      await tester.scrollUntilVisible(
-        spending,
-        200,
-        scrollable: find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .hitTestable()
-            .first,
-      );
-      await tester.pumpAndSettle();
-      expect(brokenAmounts(tester), isEmpty, reason: 'Today, scrolled');
-      await tester.tap(spending);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('spending_total')),
-        findsOneWidget,
-      );
-      expect(brokenAmounts(tester), isEmpty, reason: 'Spending');
-      expect(tester.takeException(), isNull);
-    });
+        await tester.tap(find.byKey(const ValueKey('nav_today')));
+        await tester.pumpAndSettle();
+        final recent = find.byKey(const ValueKey('today_recent_card'));
+        await tester.scrollUntilVisible(
+          recent,
+          200,
+          scrollable: find
+              .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              )
+              .hitTestable()
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(brokenAmounts(tester), isEmpty, reason: 'Today, scrolled');
+        await tester.tap(find.byKey(const ValueKey('nav_spending')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('spending_total')), findsOneWidget);
+        expect(brokenAmounts(tester), isEmpty, reason: 'Spending');
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets('a name keeps its row when the text is one step up from large', (

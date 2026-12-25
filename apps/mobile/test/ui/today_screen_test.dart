@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_mobile/app.dart';
-import 'package:wally_mobile/ui/shell/wally_dock.dart';
 import 'package:wally_mobile/ui/shared/wally_mascot.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
 import 'package:wally_mobile/data/db/tables.dart';
@@ -200,18 +199,10 @@ void main() {
         findsNothing,
       );
       expect(find.byKey(const ValueKey('today_cycle_strip')), findsNothing);
-      expect(
-        find.byKey(const ValueKey('today_momo_balance_row')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('today_cash_pool_row')), findsNothing);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('today_momo_balance_row')),
-          matching: find.text('Spending'),
-        ),
-        findsOneWidget,
-      );
+      // The hero has the balance, so there is nothing left for the card.
+      expect(find.byKey(const ValueKey('today_summary_card')), findsNothing);
+      // Spending is a tab, so Today has no link of its own.
+      expect(find.text('Spending'), findsNothing);
       expect(find.byKey(const ValueKey('today_to_sort_badge')), findsNothing);
       expect(
         find.byKey(const ValueKey('today_unrecognised_badge')),
@@ -236,10 +227,7 @@ void main() {
         find.byKey(const ValueKey('today_safe_to_spend_card')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const ValueKey('today_momo_balance_row')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('today_summary_card')), findsOneWidget);
       expect(find.text('GH₵100'), findsOneWidget);
       expect(find.text('On track'), findsOneWidget);
       expect(find.text('10 days left'), findsOneWidget);
@@ -581,7 +569,7 @@ void main() {
   );
 
   testWidgets(
-    'Today shows how the budget is going, hero To Sort pill, and MoMo balance row linking to Spending',
+    'Today shows how the budget is going, hero To Sort pill, and the MoMo balance',
     (tester) async {
       await db.budgetPlanDao.updatePlan(budgetPesewas: 200000);
       await db.transactionDao.insertTransaction(
@@ -642,19 +630,9 @@ void main() {
         findsOneWidget,
       );
 
-      final balanceRow = find.byKey(const ValueKey('today_momo_balance_row'));
-      expect(balanceRow, findsOneWidget);
+      final card = find.byKey(const ValueKey('today_summary_card'));
       expect(
-        find.descendant(of: balanceRow, matching: find.text('GH₵1,640.00')),
-        findsOneWidget,
-      );
-
-      await tester.ensureVisible(balanceRow);
-      await tester.pumpAndSettle();
-      await tester.tap(balanceRow);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('spending_by_category_screen')),
+        find.descendant(of: card, matching: find.text('GH₵1,640.00')),
         findsOneWidget,
       );
     },
@@ -862,7 +840,7 @@ void main() {
     );
     await pumpApp(tester);
     Finder tab(String name) =>
-        find.descendant(of: find.byType(WallyDock), matching: find.text(name));
+        find.byKey(ValueKey('nav_${name.toLowerCase()}'));
     double heroTextWidth() =>
         tester.getSize(find.byKey(const ValueKey('today_safe_amount'))).width;
 

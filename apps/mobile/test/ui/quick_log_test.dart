@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -387,10 +386,8 @@ void main() {
     );
     await pumpApp(tester);
 
-    for (final tab in ['Activity', 'Spending', 'Settings']) {
-      await tester.tap(
-        find.descendant(of: find.byType(WallyDock), matching: find.text(tab)),
-      );
+    for (final tab in ['activity', 'spending', 'settings']) {
+      await tester.tap(find.byKey(ValueKey('nav_$tab')));
       await tester.pumpAndSettle();
       expect(
         tester.widget<WallyDock>(find.byType(WallyDock)).currentIndex,
@@ -404,12 +401,7 @@ void main() {
     }
 
     // A sheet over Activity closes first; the tab stays.
-    await tester.tap(
-      find.descendant(
-        of: find.byType(WallyDock),
-        matching: find.text('Activity'),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('nav_activity')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nav_quick_log')));
     await tester.pumpAndSettle();
@@ -489,38 +481,33 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  for (final width in [320.0, 360.0]) {
-    testWidgets('Dock labels stay whole at ${width.toInt()}dp and 2x text', (
-      tester,
-    ) async {
-      tester.view.physicalSize = Size(width, 640);
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await pumpApp(tester);
+  testWidgets('The dock draws icons alone, and still says their names', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpApp(tester);
 
-      for (final label in ['Today', 'Activity', 'Spending', 'Settings']) {
-        final text = find.descendant(
-          of: find.byType(WallyDock),
-          matching: find.text(label),
-        );
-        final paragraph = tester.renderObject<RenderParagraph>(text);
-        expect(paragraph.didExceedMaxLines, isFalse);
-        // getRect includes the fit-to-width scale; never under 14sp drawn.
-        final scale = tester.getRect(text).width / paragraph.size.width;
-        expect(
-          paragraph.textScaler.scale(14) * scale,
-          greaterThanOrEqualTo(14),
-          reason: label,
-        );
-      }
-      expect(tester.takeException(), isNull);
+    for (final name in ['Today', 'Activity', 'Spending', 'Settings']) {
+      final item = find.byKey(ValueKey('nav_${name.toLowerCase()}'));
+      expect(
+        find.descendant(of: item, matching: find.text(name)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: item, matching: find.bySemanticsLabel(name)),
+        findsOneWidget,
+      );
+    }
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-    });
-  }
+    await tester.longPress(find.byKey(const ValueKey('nav_spending')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Spending'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    handle.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets(
     'Quick-log uses frameless parse strip and category picker without nested Card',

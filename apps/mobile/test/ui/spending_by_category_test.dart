@@ -211,7 +211,7 @@ void main() {
     bool disableAnimations = false,
   }) async {
     await pumpApp(tester, disableAnimations: disableAnimations);
-    await tester.tap(k('today_momo_balance_row'));
+    await tester.tap(k('nav_spending'));
     await tester.pumpAndSettle();
     expect(k('spending_by_category_screen'), findsOneWidget);
   }
@@ -302,7 +302,7 @@ void main() {
       expect(k('txn_row_$hidden'), findsNothing);
       await tester.tap(k('nav_today'));
       await tester.pumpAndSettle();
-      await tester.tap(k('today_momo_balance_row'));
+      await tester.tap(k('nav_spending'));
       await tester.pumpAndSettle();
     }
   });
@@ -342,9 +342,9 @@ void main() {
     expect(k('txn_row_dec'), findsNothing);
     await tester.tap(k('nav_today'));
     await tester.pumpAndSettle();
-    await tester.tap(k('today_momo_balance_row'));
+    await tester.tap(k('nav_spending'));
     await tester.pumpAndSettle();
-    await tapRow(tester, food);
+    // Still picked out from before, so one tap opens it.
     await tapRow(tester, food);
     expect(k('txn_row_dec'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -394,9 +394,7 @@ void main() {
     expect(k('spending_by_category_screen'), findsOneWidget);
   });
 
-  testWidgets('its tab keeps the month, and the link from Today starts over', (
-    tester,
-  ) async {
+  testWidgets('its tab keeps the month picked', (tester) async {
     await pay('dec', DateTime.utc(2026, 12, 20, 9), 1000, food);
     await pay('nov', DateTime.utc(2026, 11, 20, 9), 2000, food);
     await openSpending(tester);
@@ -411,12 +409,6 @@ void main() {
     await tester.tap(k('nav_spending'));
     await tester.pumpAndSettle();
     expect(total('20.00'), findsOneWidget);
-
-    await tester.tap(k('nav_today'));
-    await tester.pumpAndSettle();
-    await tester.tap(k('today_momo_balance_row'));
-    await tester.pumpAndSettle();
-    expect(total('10.00'), findsOneWidget);
   });
 
   test(

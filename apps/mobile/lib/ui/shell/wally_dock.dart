@@ -34,10 +34,6 @@ class WallyDock extends StatelessWidget {
   /// top of the + can be tapped and lists clear it.
   static const double _rise = 24;
 
-  /// Narrower than the +, because the labels beside it sit below its widest
-  /// part and need the room: "Spending" is whole even on a 320dp phone.
-  static const double _middleGap = 34;
-
   /// Bottom padding for a scroll view inside the shell, so its last row
   /// clears the dock. `extendBody` adds the dock's height to the inset.
   static EdgeInsets scrollPadding(BuildContext context) =>
@@ -75,57 +71,42 @@ class WallyDock extends StatelessWidget {
               ),
               Positioned.fill(
                 top: _rise,
+                // Five equal slots, with the + over the empty middle one.
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          _DockItem(
-                            key: const ValueKey('nav_today'),
-                            label: 'Today',
-                            icon: Icons.home_outlined,
-                            selectedIcon: Icons.home,
-                            selected: currentIndex == 0,
-                            flex: 7,
-                            onTap: () => onSelect(0),
-                          ),
-                          _DockItem(
-                            key: const ValueKey('nav_activity'),
-                            label: 'Activity',
-                            icon: Icons.receipt_long_outlined,
-                            selectedIcon: Icons.receipt_long,
-                            selected: currentIndex == 1,
-                            flex: 8,
-                            badgeCount: toSortCount,
-                            onTap: () => onSelect(1),
-                          ),
-                        ],
-                      ),
+                    _DockItem(
+                      key: const ValueKey('nav_today'),
+                      label: 'Today',
+                      icon: Icons.home_outlined,
+                      selectedIcon: Icons.home,
+                      selected: currentIndex == 0,
+                      onTap: () => onSelect(0),
                     ),
-                    const SizedBox(width: _middleGap),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          _DockItem(
-                            key: const ValueKey('nav_spending'),
-                            label: 'Spending',
-                            icon: Icons.donut_large_outlined,
-                            selectedIcon: Icons.donut_large,
-                            selected: currentIndex == 2,
-                            flex: 8,
-                            onTap: () => onSelect(2),
-                          ),
-                          _DockItem(
-                            key: const ValueKey('nav_settings'),
-                            label: 'Settings',
-                            icon: Icons.settings_outlined,
-                            selectedIcon: Icons.settings,
-                            selected: currentIndex == 3,
-                            flex: 7,
-                            onTap: () => onSelect(3),
-                          ),
-                        ],
-                      ),
+                    _DockItem(
+                      key: const ValueKey('nav_activity'),
+                      label: 'Activity',
+                      icon: Icons.receipt_long_outlined,
+                      selectedIcon: Icons.receipt_long,
+                      selected: currentIndex == 1,
+                      badgeCount: toSortCount,
+                      onTap: () => onSelect(1),
+                    ),
+                    const Spacer(),
+                    _DockItem(
+                      key: const ValueKey('nav_spending'),
+                      label: 'Spending',
+                      icon: Icons.donut_large_outlined,
+                      selectedIcon: Icons.donut_large,
+                      selected: currentIndex == 2,
+                      onTap: () => onSelect(2),
+                    ),
+                    _DockItem(
+                      key: const ValueKey('nav_settings'),
+                      label: 'Settings',
+                      icon: Icons.settings_outlined,
+                      selectedIcon: Icons.settings,
+                      selected: currentIndex == 3,
+                      onTap: () => onSelect(3),
                     ),
                   ],
                 ),
@@ -213,9 +194,9 @@ class _DockItem extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.badgeCount = 0,
-    required this.flex,
   });
 
+  /// Not drawn: TalkBack reads it, and a long press shows it.
   final String label;
   final IconData icon;
   final IconData selectedIcon;
@@ -223,27 +204,22 @@ class _DockItem extends StatelessWidget {
   final VoidCallback onTap;
   final int badgeCount;
 
-  /// The tabs beside the + take more room than the outer ones: it keeps the
-  /// badge clear of the +, and "Spending" is the longest label.
-  final int flex;
-
   @override
   Widget build(BuildContext context) {
     final brand = WallyTheme.brandOf(context);
-    // Dock text grows as far as the phone is wide enough for, up to 1.3x, so
-    // all four labels stay whole and one size; TalkBack reads them in full.
-    final textScaler = MediaQuery.textScalerOf(context).clamp(
-      maxScaleFactor: (MediaQuery.sizeOf(context).width / 320).clamp(1.0, 1.3),
-    );
     final color = selected ? brand.primaryFill : brand.mutedInk;
 
-    Widget glyph = Icon(selected ? selectedIcon : icon, size: 24, color: color);
+    Widget glyph = Icon(selected ? selectedIcon : icon, size: 26, color: color);
     if (badgeCount > 0) {
       // CON-4: To sort counts are orange, never error red.
       glyph = Badge(
         backgroundColor: brand.accentFill,
         textColor: brand.onAccentFill,
-        label: Text('$badgeCount', textScaler: textScaler),
+        label: Text(
+          '$badgeCount',
+          textScaler: MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: 1.3),
+        ),
         child: glyph,
       );
     }
@@ -253,7 +229,6 @@ class _DockItem extends StatelessWidget {
         : label;
 
     return Expanded(
-      flex: flex,
       child: Semantics(
         button: true,
         selected: selected,
@@ -261,40 +236,30 @@ class _DockItem extends StatelessWidget {
         // The tap action must sit on the node TalkBack reads (A11Y-7).
         onTap: onTap,
         excludeSemantics: true,
-        child: InkResponse(
-          onTap: onTap,
-          radius: 36,
-          child: SizedBox.expand(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                glyph,
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    textScaler: textScaler,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        child: Tooltip(
+          message: label,
+          preferBelow: false,
+          child: InkResponse(
+            onTap: onTap,
+            radius: 36,
+            child: SizedBox.expand(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  glyph,
+                  const SizedBox(height: 4),
+                  AnimatedContainer(
+                    duration: WallyMotion.quick,
+                    curve: WallyMotion.easeOut,
+                    width: selected ? 20 : 0,
+                    height: 3,
+                    decoration: ShapeDecoration(
+                      shape: const StadiumBorder(),
                       color: color,
                     ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                AnimatedContainer(
-                  duration: WallyMotion.quick,
-                  curve: WallyMotion.easeOut,
-                  width: selected ? 20 : 0,
-                  height: 3,
-                  decoration: ShapeDecoration(
-                    shape: const StadiumBorder(),
-                    color: color,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

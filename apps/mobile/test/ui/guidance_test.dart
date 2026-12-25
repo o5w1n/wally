@@ -10,7 +10,6 @@ import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/domain/wally_guide.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
-import 'package:wally_mobile/ui/shell/wally_dock.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../support/fake_sms_bridge.dart';
@@ -79,8 +78,7 @@ void main() {
   }
 
   Finder k(String key) => find.byKey(ValueKey(key));
-  Finder tab(String name) =>
-      find.descendant(of: find.byType(WallyDock), matching: find.text(name));
+  Finder tab(String name) => find.byKey(ValueKey('nav_${name.toLowerCase()}'));
   Future<void> tap(WidgetTester tester, Finder f) async {
     await tester.tap(f);
     await tester.pumpAndSettle();
