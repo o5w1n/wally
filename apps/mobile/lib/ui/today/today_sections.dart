@@ -64,11 +64,11 @@ class TodayCaptureBanner extends StatelessWidget {
   }
 }
 
-/// Today's one summary card: MoMo balance and cash on hand side by side, the
-/// Spending link, and the Unrecognised count as a quiet row when above 0.
+/// Today's one summary card: MoMo balance, cash on hand, and the Unrecognised
+/// count as a quiet row when above 0. Nothing at all when it has none of them.
 ///
 /// In summary-only mode the hero already shows the balance, so the card
-/// carries cash and the links only.
+/// leaves it out.
 class TodaySummaryCard extends StatelessWidget {
   const TodaySummaryCard({
     super.key,
@@ -78,7 +78,6 @@ class TodaySummaryCard extends StatelessWidget {
     required this.unrecognisedCount,
     required this.blur,
     required this.nowUtc,
-    required this.onTapSpending,
     required this.onTapUnrecognised,
   });
 
@@ -90,13 +89,11 @@ class TodaySummaryCard extends StatelessWidget {
   final int unrecognisedCount;
   final bool blur;
   final DateTime nowUtc;
-  final VoidCallback onTapSpending;
   final VoidCallback onTapUnrecognised;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
     final balance = summaryOnly ? null : latestBalance?.balanceAfterPesewas;
     final figure = theme.textTheme.titleLarge;
@@ -162,102 +159,65 @@ class TodaySummaryCard extends StatelessWidget {
             ],
           );
 
-    final spendingLink = Row(
-      children: [
-        Icon(Icons.pie_chart_outline_rounded, size: 20, color: brand.accent),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'Spending',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: brand.primaryFill,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        Icon(Icons.chevron_right, size: 20, color: brand.primaryFill),
-      ],
-    );
+    if (figuresRow == null && unrecognisedCount <= 0) {
+      return const SizedBox.shrink();
+    }
 
-    return WallyCard(
-      key: const ValueKey('today_summary_card'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MergeSemantics(
-            child: Semantics(
-              hint: 'View spending by category',
-              button: true,
-              child: InkWell(
-                key: const ValueKey('today_momo_balance_row'),
-                onTap: onTapSpending,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (figuresRow != null) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: figuresRow,
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 24),
-                        child: spendingLink,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (unrecognisedCount > 0) ...[
-            const WallyCardDivider(indent: 16),
-            MergeSemantics(
-              child: Semantics(
-                button: true,
-                child: InkWell(
-                  key: const ValueKey('today_unrecognised_badge'),
-                  onTap: onTapUnrecognised,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 52),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.help_outline,
-                            size: 20,
-                            color: semantic.warning,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '$unrecognisedCount Unrecognised',
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontWeight: FontWeight.w500,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: WallyCard(
+        key: const ValueKey('today_summary_card'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (figuresRow != null)
+              Padding(padding: const EdgeInsets.all(16), child: figuresRow),
+            if (unrecognisedCount > 0) ...[
+              if (figuresRow != null) const WallyCardDivider(indent: 16),
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    key: const ValueKey('today_unrecognised_badge'),
+                    onTap: onTapUnrecognised,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.help_outline,
+                              size: 20,
+                              color: semantic.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '$unrecognisedCount Unrecognised',
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          Icon(
-                            Icons.chevron_right,
-                            size: 20,
-                            color: semantic.mutedText,
-                          ),
-                        ],
+                            Icon(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: semantic.mutedText,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

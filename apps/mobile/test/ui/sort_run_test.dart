@@ -10,6 +10,8 @@ import 'package:wally_mobile/domain/sort_service.dart';
 import 'package:wally_mobile/domain/wally_guide.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_mobile/ui/activity/sort_payment_card.dart';
+import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_parser/wally_parser.dart';
 
 import '../support/fake_sms_bridge.dart';
@@ -253,6 +255,35 @@ void main() {
     expect(tile.label, 'Transport & Fuel');
     expect(tile.hint, 'Suggested');
     handle.dispose();
+  });
+
+  testWidgets('cards take turns in white, butter and blush', (tester) async {
+    for (var i = 0; i < 4; i++) {
+      await addSend('s$i', name: 'PERSON $i', minutesAgo: i + 1);
+    }
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_s0');
+    Color? front() {
+      final card = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(SortPaymentCard),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      return (card.decoration! as BoxDecoration).color;
+    }
+
+    const brand = WallyBrandPalette.light;
+    final turns = [brand.raisedSurface, brand.butter, brand.blush];
+    for (var i = 0; i < 4; i++) {
+      expect(front(), turns[i % 3], reason: 'card $i');
+      if (i < 3) await tapKey(tester, 'sort_category_shopping');
+    }
+    // Undo brings the last card back in the colour it had.
+    await tapKey(tester, 'sort_run_undo');
+    expect(front(), brand.blush);
   });
 
   testWidgets('a new category never lands on the send after', (tester) async {

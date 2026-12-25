@@ -6,6 +6,15 @@ import '../../core/display_name.dart';
 import '../../data/db/wally_database.dart';
 import '../theme/wally_theme.dart';
 
+/// The colour of the card at [position] in a run: white, butter, blush, then
+/// white again, so each card shows its colour behind before it comes forward.
+Color _cardColor(WallyBrandPalette brand, int position) =>
+    switch (position % 3) {
+      0 => brand.raisedSurface,
+      1 => brand.butter,
+      _ => brand.blush,
+    };
+
 /// The payment being sorted: who, what they typed in MoMo, how much and when
 /// (VIS-4).
 class SortPaymentCard extends StatelessWidget {
@@ -14,6 +23,7 @@ class SortPaymentCard extends StatelessWidget {
     required this.txn,
     required this.nowUtc,
     required this.blur,
+    this.position = 0,
     this.flying = false,
   });
 
@@ -21,12 +31,25 @@ class SortPaymentCard extends StatelessWidget {
   final DateTime nowUtc;
   final bool blur;
 
+  /// Its place in the run, from 0, which sets its colour.
+  final int position;
+
   /// The copy on its way to a category. It casts a shadow, to stand out from
   /// the page, and isn't the summary.
   final bool flying;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Butter and blush are pale in dark mode too, so they need dark text.
+    final pale = position % 3 != 0 && theme.brightness == Brightness.dark;
+    return Theme(
+      data: pale ? WallyTheme.light() : theme,
+      child: Builder(builder: _card),
+    );
+  }
+
+  Widget _card(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = WallyTheme.semanticOf(context);
     final name = txn.counterpartyName?.trim() ?? '';
@@ -46,7 +69,7 @@ class SortPaymentCard extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: WallyTheme.brandOf(context).raisedSurface,
+        color: _cardColor(WallyTheme.brandOf(context), position),
         borderRadius: BorderRadius.circular(24),
         boxShadow: flying
             ? const [
@@ -115,9 +138,17 @@ class SortPaymentCard extends StatelessWidget {
 
 /// [child] lying slightly askew on the cards still to come.
 class SortCardPile extends StatelessWidget {
-  const SortCardPile({super.key, required this.behind, required this.child});
+  const SortCardPile({
+    super.key,
+    required this.behind,
+    required this.position,
+    required this.child,
+  });
 
   final int behind;
+
+  /// Of the card in front, from 0.
+  final int position;
   final Widget child;
 
   @override
@@ -143,8 +174,10 @@ class SortCardPile extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          if (behind > 1) card(brand.blush, angle: -0.045, lift: 8),
-          if (behind > 0) card(brand.butter, angle: 0.035, lift: 6),
+          if (behind > 1)
+            card(_cardColor(brand, position + 2), angle: -0.045, lift: 8),
+          if (behind > 0)
+            card(_cardColor(brand, position + 1), angle: 0.035, lift: 6),
           SizedBox(
             width: double.infinity,
             child: Transform.rotate(angle: -0.012, child: child),

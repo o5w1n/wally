@@ -45,11 +45,7 @@ String _spokenPercent(int percent) =>
 /// add up to the same total (spec §8.1 #6, CHR-2), and for the current cycle
 /// how that compares with the usual (§7.6). Read-only.
 class SpendingByCategoryScreen extends ConsumerStatefulWidget {
-  const SpendingByCategoryScreen({super.key, this.request});
-
-  /// A new object each time a link opens this tab, which then starts over at
-  /// the current month.
-  final Object? request;
+  const SpendingByCategoryScreen({super.key});
 
   @override
   ConsumerState<SpendingByCategoryScreen> createState() =>
@@ -64,14 +60,8 @@ class _SpendingByCategoryScreenState
   /// A [SpendPart.id], or [_otherId].
   String? _selectedId;
 
-  final _scroll = ScrollController();
   final _paceKey = GlobalKey();
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
+  final _sortTheseKey = GlobalKey();
 
   void _showPace() {
     final section = _paceKey.currentContext;
@@ -85,14 +75,25 @@ class _SpendingByCategoryScreenState
     );
   }
 
-  @override
-  void didUpdateWidget(covariant SpendingByCategoryScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (identical(oldWidget.request, widget.request)) return;
-    _cycleOffset = 0;
-    _selectedDay = null;
-    _selectedId = null;
-    if (_scroll.hasClients) _scroll.jumpTo(0);
+  /// To sort is the last row, so its button would open under the dock.
+  void _showSortThese() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final button = _sortTheseKey.currentContext?.findRenderObject();
+      if (!mounted || button is! RenderBox) return;
+      final size = button.size;
+      button.showOnScreen(
+        rect: Rect.fromLTRB(
+          0,
+          0,
+          size.width,
+          size.height + MediaQuery.paddingOf(context).bottom,
+        ),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : WallyMotion.standard,
+        curve: WallyMotion.easeOut,
+      );
+    });
   }
 
   Future<void> _pickCycle() async {
@@ -346,10 +347,14 @@ class _SpendingByCategoryScreenState
                 part.id == selectedId ||
                 selectedId == _otherId && other!.parts.contains(part),
             blur: blur,
-            onTap: () => _onTap(part.id, opens: part.kind != SpendKind.fees),
+            onTap: () {
+              _onTap(part.id, opens: part.kind != SpendKind.fees);
+              if (part.isUnsorted) _showSortThese();
+            },
           ),
-          if (part.isUnsorted)
+          if (part.isUnsorted && part.id == selectedId)
             Padding(
+              key: _sortTheseKey,
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: WallyTactilePress(
                 child: FilledButton(
@@ -390,7 +395,6 @@ class _SpendingByCategoryScreenState
     final scroll = Semantics(
       container: true,
       child: SingleChildScrollView(
-        controller: _scroll,
         padding: WallyDock.scrollPadding(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

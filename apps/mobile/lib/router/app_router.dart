@@ -184,8 +184,7 @@ GoRouter createWallyRouter({
             routes: [
               GoRoute(
                 path: '/spending',
-                builder: (context, state) =>
-                    SpendingByCategoryScreen(request: state.extra),
+                builder: (context, state) => const SpendingByCategoryScreen(),
               ),
             ],
           ),

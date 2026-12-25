@@ -638,7 +638,7 @@ void main() {
 
       await pumpApp(tester);
 
-      await tester.tap(find.byKey(const ValueKey('today_momo_balance_row')));
+      await tester.tap(find.byKey(const ValueKey('nav_spending')));
       await tester.pumpAndSettle();
 
       expect(

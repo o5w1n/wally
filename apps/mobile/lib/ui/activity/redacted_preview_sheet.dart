@@ -108,7 +108,7 @@ class _RedactedPreviewSheetBodyState
     try {
       final sortService = ref.read(sortServiceProvider);
       final messenger = ScaffoldMessenger.maybeOf(context);
-      final token = await sortService.dismissUnrecognised(widget.raw.id);
+      final token = await sortService.dismissUnrecognised([widget.raw.id]);
       if (!mounted) return;
       Navigator.of(context).pop();
       showWallyUndoSnackBarWithMessenger(

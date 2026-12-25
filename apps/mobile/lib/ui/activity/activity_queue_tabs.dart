@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -218,7 +219,7 @@ class _ToSortEmptyStateState extends State<_ToSortEmptyState> {
 }
 
 /// Unrecognised SMS review queue tab in Activity.
-class ActivityUnrecognisedTab extends StatefulWidget {
+class ActivityUnrecognisedTab extends ConsumerStatefulWidget {
   const ActivityUnrecognisedTab({
     super.key,
     required this.unrecognised,
@@ -239,14 +240,50 @@ class ActivityUnrecognisedTab extends StatefulWidget {
   final VoidCallback onFirstLoadAnimated;
 
   @override
-  State<ActivityUnrecognisedTab> createState() =>
+  ConsumerState<ActivityUnrecognisedTab> createState() =>
       _ActivityUnrecognisedTabState();
 }
 
-class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
+class _ActivityUnrecognisedTabState
+    extends ConsumerState<ActivityUnrecognisedTab>
     with SingleTickerProviderStateMixin {
   late final AnimationController _entranceController;
   bool _entranceStarted = false;
+
+  /// The messages picked to dismiss together. Null when not picking.
+  Set<String>? _picked;
+  bool _busy = false;
+
+  void _toggle(String id) {
+    HapticFeedback.selectionClick();
+    final picked = {...?_picked};
+    if (!picked.remove(id)) picked.add(id);
+    setState(() => _picked = picked);
+  }
+
+  Future<void> _dismiss(Set<String> ids) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    HapticFeedback.lightImpact();
+    final sortService = ref.read(sortServiceProvider);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final token = await sortService.dismissUnrecognised(ids);
+      final count = token.rawIds.length;
+      if (count > 0) {
+        showWallyUndoSnackBarWithMessenger(
+          messenger,
+          message: count == 1
+              ? 'Unrecognised message dismissed'
+              : '$count messages dismissed',
+          onUndo: () => sortService.undo(token),
+        );
+      }
+      if (mounted) setState(() => _picked = null);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void initState() {
@@ -269,6 +306,7 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
   @override
   void didUpdateWidget(covariant ActivityUnrecognisedTab oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.unrecognised.isEmpty) _picked = null;
     _maybeStartEntrance();
   }
 
@@ -334,32 +372,127 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
       );
     }
 
-    return ListView(
-      padding: WallyDock.scrollPadding(context),
-      children: [
-        const SizedBox(height: 4),
-        WallyHint(
-          guide: WallyGuide.unrecognised,
-          title: "Wally couldn't read these yet",
-          body:
-              "They aren't in your totals. Tap one to record it yourself, or "
-              'to share a copy with your details hidden.',
-          fallback: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Text(
-              "Wally couldn't read these yet",
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: WallyTheme.semanticOf(context).mutedText),
+    final ids = {for (final raw in widget.unrecognised) raw.id};
+    final picked = _picked?.intersection(ids);
+    final picking = picked != null;
+
+    return PopScope(
+      canPop: !picking,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _picked = null);
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (picking || ids.length > 1) _pickBar(ids, picked),
+          Expanded(
+            child: ListView(
+              padding: picking
+                  ? const EdgeInsets.only(bottom: 16)
+                  : WallyDock.scrollPadding(context),
+              children: [
+                if (!picking) ...[
+                  const SizedBox(height: 4),
+                  WallyHint(
+                    guide: WallyGuide.unrecognised,
+                    title: "Wally couldn't read these yet",
+                    body:
+                        "They aren't in your totals. Tap one to record it "
+                        'yourself, or to share a copy with your details '
+                        'hidden.',
+                    fallback: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Text(
+                        "Wally couldn't read these yet",
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: semantic.mutedText,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                for (var i = 0; i < widget.unrecognised.length; i++)
+                  _unrecognisedRow(context, i, picked),
+              ],
             ),
           ),
-        ),
-        for (var i = 0; i < widget.unrecognised.length; i++)
-          _unrecognisedRow(context, i),
-      ],
+          if (picking) _dismissButton(picked),
+        ],
+      ),
     );
   }
 
-  Widget _unrecognisedRow(BuildContext context, int itemIndex) {
+  /// Select, or Cancel and Select all while picking.
+  Widget _pickBar(Set<String> ids, Set<String>? picked) {
+    final style = TextButton.styleFrom(
+      foregroundColor: WallyTheme.brandOf(context).primaryFill,
+      minimumSize: const Size(48, 48),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Wrap(
+        alignment: picked == null
+            ? WrapAlignment.end
+            : WrapAlignment.spaceBetween,
+        children: [
+          if (picked == null)
+            TextButton(
+              key: const ValueKey('unrecognised_select'),
+              onPressed: () => setState(() => _picked = {}),
+              style: style,
+              child: const Text('Select'),
+            )
+          else ...[
+            TextButton(
+              key: const ValueKey('unrecognised_select_cancel'),
+              onPressed: () => setState(() => _picked = null),
+              style: style,
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              key: const ValueKey('unrecognised_select_all'),
+              onPressed: () => setState(
+                () => _picked = picked.length == ids.length ? {} : ids,
+              ),
+              style: style,
+              child: Text(
+                picked.length == ids.length ? 'Select none' : 'Select all',
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _dismissButton(Set<String> picked) {
+    final brand = WallyTheme.brandOf(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        MediaQuery.paddingOf(context).bottom + 8,
+      ),
+      child: FilledButton(
+        key: const ValueKey('unrecognised_dismiss_picked'),
+        onPressed: picked.isEmpty || _busy ? null : () => _dismiss(picked),
+        style: FilledButton.styleFrom(
+          backgroundColor: brand.primaryFill,
+          foregroundColor: brand.onPrimaryFill,
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(48),
+        ),
+        child: Text(picked.isEmpty ? 'Dismiss' : 'Dismiss ${picked.length}'),
+      ),
+    );
+  }
+
+  Widget _unrecognisedRow(
+    BuildContext context,
+    int itemIndex,
+    Set<String>? picked,
+  ) {
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
     final semantic = WallyTheme.semanticOf(context);
@@ -374,17 +507,25 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
     final message = widget.blur
         ? 'Message hidden'
         : raw.body.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final picking = picked != null;
+    final isPicked = picked?.contains(raw.id) ?? false;
+    void onTap() =>
+        picking ? _toggle(raw.id) : showRedactedPreviewSheet(context, raw: raw);
+    final onLongPress = picking ? null : () => _toggle(raw.id);
     return WallyStaggeredEntrance(
       controller: _entranceController,
       index: itemIndex,
       child: Semantics(
         button: true,
         label: 'Unrecognised message, $when. $message',
-        onTap: () => showRedactedPreviewSheet(context, raw: raw),
+        checked: picking ? isPicked : null,
+        onTap: onTap,
+        onLongPress: onLongPress,
         excludeSemantics: true,
         child: InkWell(
           key: ValueKey('unrecognised_row_${raw.id}'),
-          onTap: () => showRedactedPreviewSheet(context, raw: raw),
+          onTap: onTap,
+          onLongPress: onLongPress,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 64),
             child: Padding(
@@ -395,14 +536,23 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: brand.ink.withValues(alpha: 0.06),
+                      color: isPicked
+                          ? brand.primaryFill
+                          : brand.ink.withValues(alpha: 0.06),
                       shape: BoxShape.circle,
+                      border: picking && !isPicked
+                          ? Border.all(color: brand.subtleBorder, width: 2)
+                          : null,
                     ),
-                    child: Icon(
-                      Icons.sms_outlined,
-                      size: 20,
-                      color: semantic.mutedText,
-                    ),
+                    child: picking && !isPicked
+                        ? null
+                        : Icon(
+                            isPicked ? Icons.check : Icons.sms_outlined,
+                            size: 20,
+                            color: isPicked
+                                ? brand.onPrimaryFill
+                                : semantic.mutedText,
+                          ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -428,8 +578,10 @@ class _ActivityUnrecognisedTabState extends State<ActivityUnrecognisedTab>
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.chevron_right, color: semantic.mutedText),
+                  if (!picking) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.chevron_right, color: semantic.mutedText),
+                  ],
                 ],
               ),
             ),

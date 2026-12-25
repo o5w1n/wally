@@ -268,8 +268,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                         ),
                       ),
                     ),
-                  if (safeSnapshot != null || unrecognisedCount > 0) ...[
-                    const SizedBox(height: 16),
+                  if (safeSnapshot != null || unrecognisedCount > 0)
                     TodaySummaryCard(
                       summaryOnly:
                           safeSnapshot?.mode == SafeToSpendMode.summaryOnly,
@@ -278,14 +277,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       unrecognisedCount: unrecognisedCount,
                       blur: blur,
                       nowUtc: nowUtc,
-                      onTapSpending: () =>
-                          context.go('/spending', extra: Object()),
                       onTapUnrecognised: () => context.go(
                         '/activity?tab=unrecognised',
                         extra: Object(),
                       ),
                     ),
-                  ],
                   const SizedBox(height: 24),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
