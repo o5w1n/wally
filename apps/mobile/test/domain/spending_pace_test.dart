@@ -52,7 +52,7 @@ void main() {
       );
 
   test(
-    'adds each day up to today, fees included and transfers left out',
+    'adds each day up to yesterday, fees included and transfers left out',
     () async {
       await pay(DateTime.utc(2026, 12, 1, 9), 1000, fee: 50);
       await pay(DateTime.utc(2026, 12, 3, 9), 2000);
@@ -61,14 +61,29 @@ void main() {
         9000,
         category: DefaultCategoryIds.transfers,
       );
+      await pay(DateTime.utc(2026, 12, 4, 7), 7000);
       final pace = await paceAt(DateTime.utc(2026, 12, 4, 8));
-      expect(pace.soFar, [1050, 1050, 3050, 3050]);
-      expect(pace.dayNumber, 4);
+      expect(pace.soFar, [1050, 1050, 3050]);
+      expect(pace.soFarPesewas, 3050);
     },
   );
 
+  test('has nothing to compare on the first day of a cycle', () async {
+    await pay(DateTime.utc(2026, 11, 1), 5000);
+    await pay(DateTime.utc(2026, 12, 1, 9), 2000);
+    final pace = await paceAt(DateTime.utc(2026, 12, 1, 23, 59));
+    expect(pace.hasUsual, isTrue);
+    expect(pace.hasStarted, isFalse);
+    expect(pace.soFar, isEmpty);
+    expect(pace.verdict, PaceVerdict.usual);
+
+    final next = await paceAt(DateTime.utc(2026, 12, 2));
+    expect(next.soFar, [2000]);
+    expect(next.usualPesewas, 5000);
+  });
+
   test('has no usual until a whole past cycle is covered', () async {
-    expect((await paceAt(DateTime.utc(2026, 12, 4))).soFar, [0, 0, 0, 0]);
+    expect((await paceAt(DateTime.utc(2026, 12, 4))).soFar, [0, 0, 0]);
 
     await pay(DateTime.utc(2026, 11, 2), 5000);
     var pace = await paceAt(DateTime.utc(2026, 12, 4));
@@ -78,7 +93,7 @@ void main() {
     await pay(DateTime.utc(2026, 11, 1, 23, 59), 1000);
     pace = await paceAt(DateTime.utc(2026, 12, 4));
     expect(pace.pastCycles, 1);
-    expect(pace.usualByTodayPesewas, 6000);
+    expect(pace.usualPesewas, 6000);
   });
 
   test('averages the cycles it has, at most three, rounding down', () async {
@@ -90,9 +105,9 @@ void main() {
 
     await pay(DateTime.utc(2026, 9, 1), 3000);
     await pay(DateTime.utc(2026, 8, 1), 900000);
-    pace = await paceAt(DateTime.utc(2026, 12, 2));
+    pace = await paceAt(DateTime.utc(2026, 12, 3));
     expect(pace.pastCycles, 3);
-    expect(pace.usualByTodayPesewas, (3000 + 1000 + 2001) ~/ 3);
+    expect(pace.usualPesewas, (3000 + 1000 + 2001) ~/ 3);
   });
 
   test(
@@ -121,8 +136,8 @@ void main() {
     await pay(DateTime.utc(2026, 12, 14, 23), 300);
     await pay(DateTime.utc(2026, 12, 15), 400);
     final pace = await paceAt(DateTime.utc(2026, 12, 16), startDay: 15);
-    expect(pace.soFar, [400, 400]);
-    expect(pace.usualByTodayPesewas, 700);
+    expect(pace.soFar, [400]);
+    expect(pace.usualPesewas, 700);
     expect(pace.usual.last, 1000);
   });
 

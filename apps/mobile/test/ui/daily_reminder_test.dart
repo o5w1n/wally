@@ -141,7 +141,10 @@ void main() {
     await bridge.setDailyReminder(1230);
     expect(await bridge.consumeTarget(), ReminderTarget.quickLog);
 
-    expect(calls[0].arguments, {'title': '2 sends to sort', 'target': 'to_sort'});
+    expect(calls[0].arguments, {
+      'title': '2 sends to sort',
+      'target': 'to_sort',
+    });
     expect(calls[1].arguments, {'title': null, 'target': null});
     expect(calls[2].arguments, {'minuteOfDay': 1230});
   });
@@ -270,11 +273,30 @@ void main() {
     expect(key('app_lock_screen'), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
 
-    ProviderScope.containerOf(
-      tester.element(key('app_lock_screen')),
-    ).read(appLockUnlockedProvider.notifier).unlock();
+    ProviderScope.containerOf(tester.element(key('app_lock_screen')))
+        .read(appLockUnlockedProvider.notifier)
+        .unlock();
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  testWidgets('every tap on the reminder reaches To sort', (tester) async {
+    await addSend('a');
+    await pumpApp(tester);
+    TabController tabs() =>
+        tester.widget<TabBar>(find.byType(TabBar)).controller!;
+    for (var tap = 0; tap < 2; tap++) {
+      reminders.tappedTarget = ReminderTarget.toSort;
+      await reopen(tester);
+      expect(tabs().index, 1);
+      await tester.tap(
+        find.descendant(of: find.byType(TabBar), matching: find.text('All')),
+      );
+      await tester.pumpAndSettle();
+      expect(tabs().index, 0);
+      await tester.tap(key('nav_today'));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('Settings fits at double text size with the reminder on', (

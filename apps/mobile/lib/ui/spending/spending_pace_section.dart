@@ -7,6 +7,81 @@ import '../../core/accra_time.dart';
 import '../../domain/spending_pace.dart';
 import '../theme/wally_theme.dart';
 
+/// How this cycle compares with the usual, in a sentence. Null when there's
+/// nothing to compare yet. [blur] leaves the amount out.
+({String text, String spoken})? spendingPaceSummary(
+  SpendingPace pace, {
+  required int startUtcMs,
+  required bool blur,
+}) {
+  if (!pace.hasUsual || !pace.hasStarted) return null;
+  final day = _dayMonth(startUtcMs, pace.soFar.length - 1);
+  // The day and month never part at the end of a line.
+  final by = 'by ${day.replaceAll(' ', '\u00A0')}';
+  final direction = switch (pace.verdict) {
+    PaceVerdict.usual => null,
+    PaceVerdict.more => 'more',
+    PaceVerdict.less => 'less',
+  };
+  if (direction == null || blur) {
+    final text = direction == null
+        ? 'About your usual $by'
+        : 'Spent $direction than usual $by';
+    return (text: text, spoken: text.replaceAll('\u00A0', ' '));
+  }
+  // Whole cedis: the exact figures are under the chart.
+  final gap = pace.differencePesewas.abs() ~/ 100 * 100;
+  return (
+    text:
+        '${Money.formatGhs(gap, trimZeroDecimals: true)} '
+        '$direction than usual $by',
+    spoken: '${spokenCedis(gap)} $direction than usual by $day',
+  );
+}
+
+String _dayMonth(int startUtcMs, int index) =>
+    AccraTime.formatShortDate(startUtcMs + index * Duration.millisecondsPerDay)
+        .split(' ')
+        .take(2)
+        .join(' ');
+
+/// The sentence under the ring, which takes people down to the chart.
+class SpendingPaceLine extends StatelessWidget {
+  const SpendingPaceLine({
+    super.key,
+    required this.summary,
+    required this.onTap,
+  });
+
+  final ({String text, String spoken}) summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: TextButton.icon(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: theme.colorScheme.onSurface,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          textStyle: theme.textTheme.titleSmall?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        iconAlignment: IconAlignment.end,
+        icon: const Icon(Icons.expand_more, size: 20),
+        label: Text(
+          summary.text,
+          semanticsLabel: '${summary.spoken}. Go to the chart',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}
+
 /// This cycle's spending so far against the usual (spec §7.6). The figures
 /// under the lines say everything the lines do (CHR-2).
 class SpendingPaceSection extends StatelessWidget {
@@ -25,41 +100,6 @@ class SpendingPaceSection extends StatelessWidget {
 
   static const double _chartHeight = 120;
 
-  ({String text, String spoken}) get _summary {
-    final day = 'by day ${pace.dayNumber}';
-    if (!pace.hasUsual) {
-      const text = 'Your usual pace appears after one full cycle';
-      return (text: text, spoken: text);
-    }
-    final direction = switch (pace.verdict) {
-      PaceVerdict.usual => null,
-      PaceVerdict.more => 'more',
-      PaceVerdict.less => 'less',
-    };
-    if (direction == null) {
-      return (text: 'About your usual', spoken: 'About your usual');
-    }
-    if (blur) {
-      final text = 'Spent $direction than usual $day';
-      return (text: text, spoken: text);
-    }
-    // Whole cedis: the exact figures are under the chart.
-    final gap = pace.differencePesewas.abs() ~/ 100 * 100;
-    return (
-      text:
-          '${Money.formatGhs(gap, trimZeroDecimals: true)} '
-          '$direction than usual $day',
-      spoken: '${spokenCedis(gap)} $direction than usual $day',
-    );
-  }
-
-  String _dayMonth(int index) {
-    final parts = AccraTime.formatShortDate(
-      startUtcMs + index * Duration.millisecondsPerDay,
-    ).split(' ');
-    return '${parts[0]} ${parts[1]}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -68,74 +108,83 @@ class SpendingPaceSection extends StatelessWidget {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: semantic.mutedText,
     );
-    final summary = _summary;
+    final waitingFor = !pace.hasUsual
+        ? 'Your usual appears after one full cycle'
+        : !pace.hasStarted
+        ? 'Starts tomorrow, once the first day is over'
+        : null;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, child: Text('Your pace', style: muted)),
-          const SizedBox(height: 4),
-          Text(
-            summary.text,
-            key: const ValueKey('spending_pace_summary'),
-            semanticsLabel: summary.spoken,
-            style: pace.hasUsual
-                ? theme.textTheme.titleMedium?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  )
-                : muted,
-          ),
-          const SizedBox(height: 12),
-          ExcludeSemantics(
-            child: Column(
-              children: [
-                CustomPaint(
-                  key: const ValueKey('spending_pace_chart'),
-                  size: const Size(double.infinity, _chartHeight),
-                  painter: _PacePainter(
-                    pace: pace,
-                    dayCount: dayCount,
-                    soFarColor: brand.primaryFill,
-                    usualColor: semantic.mutedText,
-                    pageColor: brand.page,
-                    baselineColor: brand.ink.withValues(alpha: 0.16),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    for (final day in [0, dayCount - 1])
-                      Text(_dayMonth(day), style: muted),
-                  ],
-                ),
-              ],
+          Semantics(
+            header: true,
+            child: Text(
+              'Compared with usual',
+              style: theme.textTheme.titleMedium,
             ),
           ),
-          const SizedBox(height: 12),
-          _PaceFigure(
-            key: const ValueKey('spending_pace_so_far'),
-            color: brand.primaryFill,
-            dashed: false,
-            name: 'This cycle',
-            pesewas: pace.soFarPesewas,
-            blur: blur,
-          ),
-          if (pace.hasUsual) ...[
-            const SizedBox(height: 8),
+          if (waitingFor != null) ...[
+            const SizedBox(height: 4),
+            Text(waitingFor, style: muted),
+          ],
+          if (pace.hasStarted) ...[
+            const SizedBox(height: 12),
+            ExcludeSemantics(
+              child: Column(
+                children: [
+                  CustomPaint(
+                    key: const ValueKey('spending_pace_chart'),
+                    size: const Size(double.infinity, _chartHeight),
+                    painter: _PacePainter(
+                      pace: pace,
+                      dayCount: dayCount,
+                      soFarColor: brand.primaryFill,
+                      usualColor: semantic.mutedText,
+                      pageColor: brand.page,
+                      baselineColor: brand.ink.withValues(alpha: 0.16),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      for (final day in [0, dayCount - 1])
+                        Text(_dayMonth(startUtcMs, day), style: muted),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             _PaceFigure(
-              key: const ValueKey('spending_pace_usual'),
-              color: semantic.mutedText,
-              dashed: true,
-              name: 'Usual by day ${pace.dayNumber}',
-              note: pace.pastCycles == 1
-                  ? 'From your last cycle'
-                  : 'Average of your last ${pace.pastCycles} cycles',
-              pesewas: pace.usualByTodayPesewas,
+              key: const ValueKey('spending_pace_so_far'),
+              color: brand.primaryFill,
+              dashed: false,
+              name:
+                  'This cycle to '
+                  '${_dayMonth(startUtcMs, pace.soFar.length - 1)}',
+              note: 'Not counting today',
+              pesewas: pace.soFarPesewas,
               blur: blur,
             ),
+            if (pace.hasUsual) ...[
+              const SizedBox(height: 8),
+              _PaceFigure(
+                key: const ValueKey('spending_pace_usual'),
+                color: semantic.mutedText,
+                dashed: true,
+                name:
+                    'Usual to ${_dayMonth(startUtcMs, pace.soFar.length - 1)}',
+                note: pace.pastCycles == 1
+                    ? 'From your last cycle'
+                    : 'Average of your last ${pace.pastCycles} cycles',
+                pesewas: pace.usualPesewas,
+                blur: blur,
+              ),
+            ],
           ],
         ],
       ),
@@ -297,10 +346,10 @@ class _PacePainter extends CustomPainter {
 
     if (pace.hasUsual) _drawDashed(canvas, line(pace.usual), usualColor);
     canvas.drawPath(line(pace.soFar), _stroke(soFarColor, _soFarWidth));
-    final today = point(pace.soFar, pace.soFar.length - 1);
+    final latest = point(pace.soFar, pace.soFar.length - 1);
     canvas
-      ..drawCircle(today, _dotRadius + 2, Paint()..color = pageColor)
-      ..drawCircle(today, _dotRadius, Paint()..color = soFarColor);
+      ..drawCircle(latest, _dotRadius + 2, Paint()..color = pageColor)
+      ..drawCircle(latest, _dotRadius, Paint()..color = soFarColor);
   }
 
   @override

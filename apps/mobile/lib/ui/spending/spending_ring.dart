@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../shared/transaction_row.dart' show discGlyphColor;
 import '../theme/wally_theme.dart';
 
 /// One slice of [SpendingRing], ready to draw.
@@ -12,29 +13,58 @@ class RingSlice {
     required this.id,
     required this.name,
     required this.color,
+    required this.icon,
     required this.amountPesewas,
     required this.percentLabel,
     this.named = false,
-    this.thin = false,
   });
 
   final String id;
   final String name;
   final Color color;
+
+  /// Drawn inside the slice, so colour isn't the only thing that tells it apart.
+  final IconData icon;
   final int amountPesewas;
   final String percentLabel;
 
   /// Prints the name beside the percentage: for a slice the list below
   /// doesn't show in its colour.
   final bool named;
-
-  /// Drawn at half the thickness, so colour isn't the only difference.
-  final bool thin;
 }
 
-/// Where the money went, as a ring of rounded slices with their percentages
-/// outside and [centre] in the middle. A picked slice lifts and says its name
-/// and amount (CHR-2).
+/// How far round the ring each of [amounts] goes, in radians: its share, but
+/// never less than [least], so the smallest still has room for its icon. What
+/// that takes comes off the others in proportion.
+@visibleForTesting
+List<double> ringSweeps(List<int> amounts, double least) {
+  final sweeps = List.filled(amounts.length, least);
+  var open = [for (var i = 0; i < amounts.length; i++) i];
+  var room = 2 * math.pi;
+  while (open.isNotEmpty) {
+    final sum = open.fold<int>(0, (total, i) => total + amounts[i]);
+    // Exact pesewas until this last step.
+    double share(int i) => room * (amounts[i] / sum);
+    final wide = [
+      for (final i in open)
+        if (share(i) >= least) i,
+    ];
+    if (wide.length == open.length) {
+      for (final i in open) {
+        sweeps[i] = share(i);
+      }
+      break;
+    }
+    room -= least * (open.length - wide.length);
+    open = wide;
+  }
+  return sweeps;
+}
+
+/// Where the money went, as a ring of capsules, each holding its category's
+/// icon, with percentages outside and [centre] in the middle. The smallest are
+/// drawn as a full circle, larger than their share, so the figures lead. A
+/// picked slice lifts and says its name and amount (CHR-2).
 class SpendingRing extends StatefulWidget {
   const SpendingRing({
     super.key,
@@ -121,7 +151,7 @@ class _SpendingRingState extends State<SpendingRing>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final outer = (constraints.maxWidth / 2 - 48).clamp(72.0, 114.0);
+        final outer = (constraints.maxWidth / 2 - 44).clamp(72.0, 120.0);
         final size = Size(constraints.maxWidth, (outer + margin) * 2);
         final geometry = _RingGeometry(
           slices: widget.slices,
@@ -185,11 +215,10 @@ class _RingGeometry {
     required this.centre,
     required this.outer,
   }) {
-    final total = slices.fold<int>(0, (sum, s) => sum + s.amountPesewas);
     var angle = -math.pi / 2;
-    for (final slice in slices) {
-      // Exact pesewas until this last step.
-      final sweep = 2 * math.pi * (slice.amountPesewas / total);
+    for (final sweep in ringSweeps([
+      for (final slice in slices) slice.amountPesewas,
+    ], (_thickness + _gap) / middle)) {
       angles.add((start: angle, sweep: sweep));
       angle += sweep;
     }
@@ -200,9 +229,8 @@ class _RingGeometry {
   final double outer;
   final List<({double start, double sweep})> angles = [];
 
-  static const double _thickness = 26;
-  static const double _halfGap = 1.5;
-  static const double _corner = 5;
+  static const double _thickness = 30;
+  static const double _gap = 4;
 
   double get inner => outer - _thickness;
   double get middle => (outer + inner) / 2;
@@ -221,56 +249,35 @@ class _RingGeometry {
     return slices.last;
   }
 
-  /// A slice with rounded corners and even gaps either side of it.
+  /// Turn from the edge of a slice's share to the middle of its round end.
+  double get _endTurn => (_thickness + _gap) / 2 / middle;
+
+  /// The middle of the round end a slice starts with, where its icon sits.
+  Offset iconAt(int index) => at(middle, angles[index].start + _endTurn);
+
+  /// A capsule bent round the ring, or a circle when there's no more room.
   Path pathOf(int index) {
-    final (:start, :sweep) = angles[index];
-    final inset = slices[index].thin ? _thickness / 4 : 0.0;
-    final rOut = outer - inset;
-    final rIn = inner + inset;
-    final outerRect = Rect.fromCircle(center: centre, radius: rOut);
-    final innerRect = Rect.fromCircle(center: centre, radius: rIn);
+    final outerRect = Rect.fromCircle(center: centre, radius: outer);
+    final innerRect = Rect.fromCircle(center: centre, radius: inner);
     if (slices.length == 1) {
       return Path()
         ..fillType = PathFillType.evenOdd
         ..addOval(outerRect)
         ..addOval(innerRect);
     }
-
-    var corner = _corner;
-    double turn(double radius) => math.asin((corner + _halfGap) / radius);
-    while (corner >= 0.5 && 2 * turn(rIn + corner) >= sweep) {
-      corner -= 0.5;
+    final start = angles[index].start + _endTurn;
+    final sweep = angles[index].sweep - 2 * _endTurn;
+    if (sweep < 0.001) {
+      return Path()..addOval(
+        Rect.fromCircle(center: iconAt(index), radius: _thickness / 2),
+      );
     }
-    final end = start + sweep;
-    if (corner < 0.5) {
-      // Too narrow for corners: a sliver, never nothing.
-      final half = math.max(0.75, sweep * middle / 2 - _halfGap) / middle;
-      final mid = start + sweep / 2;
-      return Path()
-        ..arcTo(outerRect, mid - half, half * 2, true)
-        ..arcTo(innerRect, mid + half, -half * 2, false)
-        ..close();
-    }
-
-    final radius = Radius.circular(corner);
-    final outerTurn = turn(rOut - corner);
-    final innerTurn = turn(rIn + corner);
-    Offset side(double edge, double along, double inward) =>
-        at(along, edge) +
-        Offset(-math.sin(edge), math.cos(edge)) * (_halfGap * inward);
-    final alongOut = (rOut - corner) * math.cos(outerTurn);
-    final alongIn = (rIn + corner) * math.cos(innerTurn);
-    final first = side(start, alongOut, 1);
-
+    const end = Radius.circular(_thickness / 2);
     return Path()
-      ..moveTo(first.dx, first.dy)
-      ..arcToPoint(at(rOut, start + outerTurn), radius: radius)
-      ..arcTo(outerRect, start + outerTurn, sweep - 2 * outerTurn, false)
-      ..arcToPoint(side(end, alongOut, -1), radius: radius)
-      ..lineTo(side(end, alongIn, -1).dx, side(end, alongIn, -1).dy)
-      ..arcToPoint(at(rIn, end - innerTurn), radius: radius)
-      ..arcTo(innerRect, end - innerTurn, -(sweep - 2 * innerTurn), false)
-      ..arcToPoint(side(start, alongIn, 1), radius: radius)
+      ..arcTo(outerRect, start, sweep, true)
+      ..arcToPoint(at(inner, start + sweep), radius: end)
+      ..arcTo(innerRect, start + sweep, -sweep, false)
+      ..arcToPoint(at(outer, start), radius: end)
       ..close();
   }
 }
@@ -301,6 +308,7 @@ class _RingPainter extends CustomPainter {
   final TextScaler scaler;
 
   static const double _liftDp = 6;
+  static const double _iconSize = 18;
 
   TextPainter _text(String text, {Color? color, double shrink = 1}) =>
       TextPainter(
@@ -353,40 +361,43 @@ class _RingPainter extends CustomPainter {
     bool dimmed = false,
     bool lifted = false,
   }) {
-    final color = geometry.slices[index].color;
+    final slice = geometry.slices[index];
     final (:start, :sweep) = geometry.angles[index];
     final mid = start + sweep / 2;
-    final path = lifted && geometry.slices.length > 1
-        ? geometry
-              .pathOf(index)
-              .shift(Offset(math.cos(mid), math.sin(mid)) * (_liftDp * lift))
-        : geometry.pathOf(index);
+    final shift = lifted && geometry.slices.length > 1
+        ? Offset(math.cos(mid), math.sin(mid)) * (_liftDp * lift)
+        : Offset.zero;
+    final path = geometry.pathOf(index).shift(shift);
     if (lifted) canvas.drawShadow(path, const Color(0xFF06362D), 4, false);
+    final fade = dimmed ? lift.clamp(0.0, 1.0) : 0.0;
+    final faded = Color.lerp(slice.color, pageColor, 0.45)!;
     canvas.drawPath(
       path,
-      Paint()
-        ..color = dimmed
-            ? Color.lerp(color, pageColor, 0.45 * lift.clamp(0.0, 1.0))!
-            : color,
+      Paint()..color = Color.lerp(slice.color, faded, fade)!,
     );
-    // Faint diagonal stripes, the texture of the ring.
-    canvas
-      ..save()
-      ..clipPath(path);
-    final bounds = path.getBounds();
-    final stripe = Paint()
-      ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.12)
-      ..strokeWidth = 3.5;
-    final step = 7 * math.sqrt2;
-    final from = ((bounds.left - bounds.bottom) / step).floor() * step;
-    for (var c = from; c < bounds.right - bounds.top; c += step) {
-      canvas.drawLine(
-        Offset(c + bounds.top, bounds.top),
-        Offset(c + bounds.bottom, bounds.bottom),
-        stripe,
-      );
-    }
-    canvas.restore();
+    final icon = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(slice.icon.codePoint),
+        style: TextStyle(
+          fontFamily: slice.icon.fontFamily,
+          package: slice.icon.fontPackage,
+          fontSize: _iconSize,
+          height: 1,
+          color: Color.lerp(
+            discGlyphColor(slice.color),
+            discGlyphColor(faded),
+            fade,
+          ),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    icon
+      ..paint(
+        canvas,
+        geometry.iconAt(index) + shift - icon.size.center(Offset.zero),
+      )
+      ..dispose();
   }
 
   /// The picked slice's name and figures, on a dark tag beside it and clear
@@ -419,13 +430,10 @@ class _RingPainter extends CustomPainter {
       width,
       height,
     );
-    canvas
-      ..drawCircle(point, 6, Paint()..color = pageColor)
-      ..drawCircle(point, 4, Paint()..color = slice.color)
-      ..drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(8)),
-        Paint()..color = tagFill,
-      );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(8)),
+      Paint()..color = tagFill,
+    );
     text
       ..paint(canvas, rect.topLeft + const Offset(12, 6))
       ..dispose();

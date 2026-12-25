@@ -278,7 +278,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       unrecognisedCount: unrecognisedCount,
                       blur: blur,
                       nowUtc: nowUtc,
-                      onTapSpending: () => context.push('/spending'),
+                      onTapSpending: () =>
+                          context.go('/spending', extra: Object()),
                       onTapUnrecognised: () => context.go(
                         '/activity?tab=unrecognised',
                         extra: Object(),

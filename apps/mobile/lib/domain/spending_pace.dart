@@ -9,8 +9,9 @@ import 'month_strip.dart';
 
 enum PaceVerdict { more, less, usual }
 
-/// This cycle's running money out against the average of up to three past
-/// cycles on the same day (spec §7.6), in exact integer pesewas.
+/// This cycle's running money out up to yesterday, against the average of up to
+/// three past cycles by the same day (spec §7.6), in exact integer pesewas.
+/// Today is left out: part of a day isn't a fair match for whole ones.
 @immutable
 class SpendingPace {
   const SpendingPace({
@@ -21,7 +22,8 @@ class SpendingPace {
 
   static const int maxPastCycles = 3;
 
-  /// Running money out for each day up to today, today last.
+  /// Running money out for each day up to yesterday, yesterday last. Empty on
+  /// the first day of a cycle.
   final List<int> soFar;
 
   /// Average running money out for every day of this cycle. Empty until the
@@ -33,18 +35,18 @@ class SpendingPace {
 
   bool get hasUsual => pastCycles > 0;
 
-  /// Today's place in the cycle, counting from 1.
-  int get dayNumber => soFar.length;
+  /// Whether this cycle has a whole day to compare yet.
+  bool get hasStarted => soFar.isNotEmpty;
 
-  int get soFarPesewas => soFar.last;
-  int get usualByTodayPesewas => hasUsual ? usual[dayNumber - 1] : 0;
-  int get differencePesewas => soFarPesewas - usualByTodayPesewas;
+  int get soFarPesewas => hasStarted ? soFar.last : 0;
+  int get usualPesewas => hasUsual && hasStarted ? usual[soFar.length - 1] : 0;
+  int get differencePesewas => soFarPesewas - usualPesewas;
 
   /// Within a twentieth of the usual, or less than a cedi, is no difference
   /// worth naming.
   PaceVerdict get verdict {
     final gap = differencePesewas.abs();
-    if (gap < 100 || gap * 20 <= usualByTodayPesewas) return PaceVerdict.usual;
+    if (gap < 100 || gap * 20 <= usualPesewas) return PaceVerdict.usual;
     return differencePesewas > 0 ? PaceVerdict.more : PaceVerdict.less;
   }
 
@@ -92,7 +94,7 @@ class SpendingPace {
     }
 
     return SpendingPace(
-      soFar: List.unmodifiable(current.take(today + 1)),
+      soFar: List.unmodifiable(current.take(today)),
       usual: List.unmodifiable([
         if (past.isNotEmpty)
           for (var day = 0; day < current.length; day++)
