@@ -9,6 +9,7 @@ import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/category_icon_picker.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_card.dart';
 import '../shared/wally_motion_widgets.dart';
@@ -17,17 +18,9 @@ import '../shared/wally_sheet.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 
-/// Manage categories: add custom categories, edit, or hide (CUS-4, §7.1).
+/// Manage categories: add custom categories, edit, or delete (CUS-4, §7.1).
 class CategoriesScreen extends ConsumerWidget {
   const CategoriesScreen({super.key});
-
-  bool _isProtectedSystemCategory(Category cat) {
-    return cat.id == DefaultCategoryIds.cash ||
-        cat.id == DefaultCategoryIds.transfers ||
-        cat.id == DefaultCategoryIds.fees ||
-        cat.id == DefaultCategoryIds.income ||
-        cat.id == DefaultCategoryIds.notSortedYet;
-  }
 
   Future<void> _openCategoryEditor(
     BuildContext context, {
@@ -38,7 +31,8 @@ class CategoriesScreen extends ConsumerWidget {
       builder: (_) => _CategoryEditorSheet(
         existing: existing,
         isSystemProtected:
-            existing != null && _isProtectedSystemCategory(existing),
+            existing != null &&
+            DefaultCategoryIds.protected.contains(existing.id),
       ),
     );
   }
@@ -185,22 +179,6 @@ class _CategoryEditorSheet extends ConsumerStatefulWidget {
 }
 
 class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
-  /// Icon name to the label TalkBack reads (A11Y-2).
-  static const Map<String, String> _iconChoices = {
-    'shopping_basket': 'Basket',
-    'directions_car': 'Car',
-    'bolt': 'Lightning bolt',
-    'restaurant': 'Plate and cutlery',
-    'shopping_bag': 'Shopping bag',
-    'local_cafe': 'Cup',
-    'school': 'School',
-    'pets': 'Paw',
-    'flight': 'Plane',
-    'fitness_center': 'Dumbbell',
-    'savings': 'Piggy bank',
-    'category': 'Shapes',
-  };
-
   late final TextEditingController _nameController;
   late String _icon;
   late String _colorHex;
@@ -279,12 +257,15 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
     if (_saving || existing == null || widget.isSystemProtected) return;
     setState(() => _saving = true);
     try {
-      final now = ref.read(clockProvider)().millisecondsSinceEpoch;
-      await ref
-          .read(databaseProvider)
-          .categoryDao
-          .softDeleteCategory(existing.id, now);
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final service = ref.read(sortServiceProvider);
+      final token = await service.deleteCategory(existing.id);
       if (mounted) Navigator.of(context).pop();
+      showWallyUndoSnackBarWithMessenger(
+        messenger,
+        message: '${existing.name} deleted',
+        onUndo: () => service.undo(token),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -332,27 +313,10 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final MapEntry(key: iconName, value: label)
-                    in _iconChoices.entries)
-                  ChoiceChip(
-                    key: ValueKey('category_icon_$iconName'),
-                    tooltip: label,
-                    label: Icon(
-                      categoryIconData(iconName),
-                      size: 20,
-                      semanticLabel: '$label icon',
-                    ),
-                    selected: _icon == iconName,
-                    onSelected: (_) {
-                      HapticFeedback.selectionClick();
-                      setState(() => _icon = iconName);
-                    },
-                  ),
-              ],
+            CategoryIconPicker(
+              keyPrefix: 'category_icon_',
+              selected: _icon,
+              onSelected: (icon) => setState(() => _icon = icon),
             ),
             const SizedBox(height: 16),
             Text(
@@ -460,7 +424,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                   minimumSize: const Size.fromHeight(48),
                 ),
                 icon: const Icon(Icons.delete_outline),
-                label: const Text('Hide category'),
+                label: const Text('Delete category'),
               ),
             ],
           ],

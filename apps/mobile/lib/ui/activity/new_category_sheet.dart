@@ -8,6 +8,7 @@ import '../../data/db/default_categories.dart';
 import '../../data/db/tables.dart';
 import '../../data/db/wally_database.dart';
 import '../../providers/app_providers.dart';
+import '../shared/category_icon_picker.dart';
 import '../shared/transaction_row.dart';
 import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_sheet.dart';
@@ -38,6 +39,7 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
 
   late final TextEditingController _nameController;
   late String _colorHex;
+  String _icon = defaultCustomCategoryIcon;
   bool _saving = false;
 
   @override
@@ -100,7 +102,7 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
         id: id,
         name: name,
         slug: _slugify(name),
-        icon: defaultCustomCategoryIcon,
+        icon: _icon,
         colorHex: _colorHex,
         kind: CategoryKind.spend,
         excludeFromTotals: const Value(false),
@@ -112,7 +114,7 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
         id: id,
         name: name,
         slug: companion.slug.value,
-        icon: defaultCustomCategoryIcon,
+        icon: _icon,
         colorHex: _colorHex,
         kind: CategoryKind.spend,
         excludeFromTotals: false,
@@ -142,7 +144,7 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
       id: '_preview',
       name: trimmed.isEmpty ? 'New category' : trimmed,
       slug: '_preview',
-      icon: defaultCustomCategoryIcon,
+      icon: _icon,
       colorHex: _colorHex,
       kind: CategoryKind.spend,
       excludeFromTotals: false,
@@ -219,6 +221,19 @@ class _NewCategorySheetState extends ConsumerState<_NewCategorySheet> {
                       ),
                   ],
                   const SizedBox(height: 12),
+                  Text(
+                    'Icon',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: semantic.mutedText,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  CategoryIconPicker(
+                    keyPrefix: 'new_category_icon_',
+                    selected: _icon,
+                    onSelected: (icon) => setState(() => _icon = icon),
+                  ),
+                  const SizedBox(height: 16),
                   Text(
                     'Colour',
                     style: theme.textTheme.labelLarge?.copyWith(

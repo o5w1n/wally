@@ -25,6 +25,15 @@ abstract final class DefaultCategoryIds {
   static const String fees = 'cat_fees';
   static const String income = 'cat_income';
   static const String notSortedYet = 'cat_not_sorted_yet';
+
+  /// The special categories Wally's sums depend on, so they can't be deleted.
+  static const Set<String> protected = {
+    cash,
+    transfers,
+    fees,
+    income,
+    notSortedYet,
+  };
 }
 
 /// Default category seed definitions matching V1 spec §7.1.

@@ -77,6 +77,21 @@ class RecordMessageUndoToken extends UndoToken {
   });
 }
 
+/// Reverses deleting a category.
+class DeleteCategoryUndoToken extends UndoToken {
+  final String categoryId;
+  final int deletedAt;
+
+  /// The "Always" rules that went with it.
+  final List<String> ruleIds;
+
+  const DeleteCategoryUndoToken({
+    required this.categoryId,
+    required this.deletedAt,
+    required this.ruleIds,
+  });
+}
+
 /// Outcome of executing [SortService.undo].
 enum UndoResult {
   applied,
@@ -300,6 +315,31 @@ class SortService {
     });
   }
 
+  /// Takes a category off every list, with the "Always" rules that file into
+  /// it, or new payments would keep landing somewhere the user can't pick.
+  /// Payments already in it stay there.
+  Future<DeleteCategoryUndoToken> deleteCategory(String categoryId) {
+    if (DefaultCategoryIds.protected.contains(categoryId)) {
+      throw StateError('Category $categoryId cannot be deleted.');
+    }
+    return db.transaction(() async {
+      final now = _nowUtcMs();
+      final ruleIds = [
+        for (final rule in await db.categoryDao.listActiveRules())
+          if (rule.categoryId == categoryId) rule.id,
+      ];
+      for (final id in ruleIds) {
+        await db.categoryDao.softDeleteRule(id, now);
+      }
+      await db.categoryDao.softDeleteCategory(categoryId, now);
+      return DeleteCategoryUndoToken(
+        categoryId: categoryId,
+        deletedAt: now,
+        ruleIds: ruleIds,
+      );
+    });
+  }
+
   /// Reverts [token] atomically if every touched row still matches its expected state.
   /// Returns [UndoResult.stale] with zero writes if any row changed since [token] was issued.
   Future<UndoResult> undo(UndoToken token) {
@@ -313,6 +353,8 @@ class SortService {
           return _undoDismissRaw(token);
         case RecordMessageUndoToken():
           return _undoRecordMessage(token);
+        case DeleteCategoryUndoToken():
+          return _undoDeleteCategory(token);
       }
     });
   }
@@ -385,6 +427,22 @@ class SortService {
 
     for (final id in token.rawIds) {
       await db.rawMessageDao.updateStatus(id, ParseStatus.unrecognised);
+    }
+    return UndoResult.applied;
+  }
+
+  Future<UndoResult> _undoDeleteCategory(DeleteCategoryUndoToken token) async {
+    final category = await (db.select(
+      db.categories,
+    )..where((c) => c.id.equals(token.categoryId))).getSingleOrNull();
+    if (category?.deletedAt != token.deletedAt) return UndoResult.stale;
+
+    await db.categoryDao.updateCategory(
+      token.categoryId,
+      const CategoriesCompanion(deletedAt: Value(null)),
+    );
+    for (final id in token.ruleIds) {
+      await db.categoryDao.restoreRule(id);
     }
     return UndoResult.applied;
   }

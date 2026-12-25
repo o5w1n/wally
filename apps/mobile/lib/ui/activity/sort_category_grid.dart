@@ -13,10 +13,14 @@ class SortCategoryGrid extends StatelessWidget {
     required this.categories,
     required this.suggestedIds,
     required this.onTap,
+    this.deleting = false,
   });
 
   final List<Category> categories;
   final List<String> suggestedIds;
+
+  /// A tap deletes instead of sorting. The ones Wally needs are dimmed.
+  final bool deleting;
 
   /// The second argument is the tapped tile.
   final void Function(Category category, BuildContext tile) onTap;
@@ -81,9 +85,14 @@ class SortCategoryGrid extends StatelessWidget {
                 child: _SortTile(
                   key: ValueKey('sort_category_${category.slug}'),
                   category: category,
-                  suggested: suggestedIds.contains(category.id),
+                  suggested: !deleting && suggestedIds.contains(category.id),
                   horizontal: columns == 1,
-                  onTap: (tile) => onTap(category, tile),
+                  deleting: deleting,
+                  onTap:
+                      deleting &&
+                          DefaultCategoryIds.protected.contains(category.id)
+                      ? null
+                      : (tile) => onTap(category, tile),
                 ),
               ),
           ],
@@ -127,13 +136,17 @@ class _SortTile extends StatelessWidget {
     required this.category,
     required this.suggested,
     required this.horizontal,
+    required this.deleting,
     required this.onTap,
   });
 
   final Category category;
   final bool suggested;
   final bool horizontal;
-  final ValueChanged<BuildContext> onTap;
+  final bool deleting;
+
+  /// Null when it can't be tapped.
+  final ValueChanged<BuildContext>? onTap;
 
   static TextStyle? labelStyle(ThemeData theme) => theme.textTheme.bodyMedium
       ?.copyWith(fontWeight: FontWeight.w500, height: 1.25);
@@ -141,15 +154,30 @@ class _SortTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = labelStyle(Theme.of(context));
-    void tap() => onTap(context);
+    final onTap = this.onTap;
+    final tap = onTap == null ? null : () => onTap(context);
     final label = Text(
       horizontal ? category.name : SortCategoryGrid.shortName(category),
       textAlign: horizontal ? null : TextAlign.center,
       style: style,
     );
+    Widget disc(double size) {
+      final disc = CategoryDisc(category: category, size: size);
+      if (!deleting) return disc;
+      if (tap == null) return Opacity(opacity: 0.38, child: disc);
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          disc,
+          const PositionedDirectional(top: -4, end: -4, child: _DeleteBadge()),
+        ],
+      );
+    }
+
     return Semantics(
       button: true,
-      label: category.name,
+      enabled: tap != null,
+      label: deleting ? 'Delete ${category.name}' : category.name,
       hint: suggested ? 'Suggested' : null,
       onTap: tap,
       excludeSemantics: true,
@@ -166,7 +194,7 @@ class _SortTile extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
-                      CategoryDisc(category: category, size: 44),
+                      disc(44),
                       const SizedBox(width: 16),
                       Expanded(child: label),
                     ],
@@ -176,13 +204,34 @@ class _SortTile extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
                     children: [
-                      CategoryDisc(category: category, size: 52),
+                      disc(52),
                       const SizedBox(height: 4),
                       label,
                     ],
                   ),
                 ),
         ),
+      ),
+    );
+  }
+}
+
+/// The bin on a category that a tap would delete.
+class _DeleteBadge extends StatelessWidget {
+  const _DeleteBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = WallyTheme.brandOf(context).raisedSurface;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: WallyTheme.semanticOf(context).negative,
+        shape: BoxShape.circle,
+        border: Border.all(color: surface, width: 2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Icon(Icons.close, size: 14, color: surface),
       ),
     );
   }
