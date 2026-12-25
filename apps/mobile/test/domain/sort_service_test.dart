@@ -162,13 +162,46 @@ void main() {
           parserVersion: 1,
         ),
       );
-      final dismissToken = await sortService.dismissUnrecognised('raw-1');
+      final dismissToken = await sortService.dismissUnrecognised(['raw-1']);
       expect((await db.rawMessageDao.findById('raw-1'))!.parseStatus,
           ParseStatus.dismissed);
 
       expect(await sortService.undo(dismissToken), UndoResult.applied);
       expect((await db.rawMessageDao.findById('raw-1'))!.parseStatus,
           ParseStatus.unrecognised);
+    });
+
+    test('dismisses many messages together, and leaves one read meanwhile', () async {
+      Future<ParseStatus> statusOf(String id) async =>
+          (await db.rawMessageDao.findById(id))!.parseStatus;
+      for (final (id, status) in [
+        ('a', ParseStatus.unrecognised),
+        ('b', ParseStatus.unrecognised),
+        ('read', ParseStatus.parsed),
+      ]) {
+        await db.rawMessageDao.insertRaw(
+          RawMessagesCompanion.insert(
+            id: id,
+            sender: 'MobileMoney',
+            body: 'Unknown alert $id',
+            bodyHash: id,
+            receivedAt: 1790000000000,
+            parseStatus: status,
+            parserVersion: 1,
+          ),
+        );
+      }
+
+      final token = await sortService.dismissUnrecognised(['a', 'b', 'read']);
+      expect(token.rawIds, ['a', 'b']);
+      expect(await statusOf('a'), ParseStatus.dismissed);
+      expect(await statusOf('b'), ParseStatus.dismissed);
+      expect(await statusOf('read'), ParseStatus.parsed);
+
+      expect(await sortService.undo(token), UndoResult.applied);
+      expect(await statusOf('a'), ParseStatus.unrecognised);
+      expect(await statusOf('b'), ParseStatus.unrecognised);
+      expect(await statusOf('read'), ParseStatus.parsed);
     });
   });
 

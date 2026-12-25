@@ -58,13 +58,10 @@ class SoftDeleteUndoToken extends UndoToken {
 }
 
 class DismissRawUndoToken extends UndoToken {
-  final String rawId;
-  final ParseStatus priorStatus;
+  /// The messages that were dismissed.
+  final List<String> rawIds;
 
-  const DismissRawUndoToken({
-    required this.rawId,
-    required this.priorStatus,
-  });
+  const DismissRawUndoToken(this.rawIds);
 }
 
 /// Reverses recording an unread message by hand.
@@ -288,17 +285,18 @@ class SortService {
     });
   }
 
-  Future<DismissRawUndoToken> dismissUnrecognised(String rawId) {
+  /// Takes [rawIds] off the Unrecognised list. One that was recorded or read
+  /// in the meantime is left alone.
+  Future<DismissRawUndoToken> dismissUnrecognised(Iterable<String> rawIds) {
     return db.transaction(() async {
-      final raw = await db.rawMessageDao.findById(rawId);
-      if (raw == null) {
-        throw StateError('Raw message $rawId not found.');
+      final dismissed = <String>[];
+      for (final id in rawIds) {
+        final raw = await db.rawMessageDao.findById(id);
+        if (raw?.parseStatus != ParseStatus.unrecognised) continue;
+        await db.rawMessageDao.updateStatus(id, ParseStatus.dismissed);
+        dismissed.add(id);
       }
-      await db.rawMessageDao.updateStatus(raw.id, ParseStatus.dismissed);
-      return DismissRawUndoToken(
-        rawId: raw.id,
-        priorStatus: raw.parseStatus,
-      );
+      return DismissRawUndoToken(dismissed);
     });
   }
 
@@ -378,12 +376,16 @@ class SortService {
   }
 
   Future<UndoResult> _undoDismissRaw(DismissRawUndoToken token) async {
-    final current = await db.rawMessageDao.findById(token.rawId);
-    if (current == null || current.parseStatus != ParseStatus.dismissed) {
-      return UndoResult.stale;
+    for (final id in token.rawIds) {
+      final current = await db.rawMessageDao.findById(id);
+      if (current?.parseStatus != ParseStatus.dismissed) {
+        return UndoResult.stale;
+      }
     }
 
-    await db.rawMessageDao.updateStatus(token.rawId, token.priorStatus);
+    for (final id in token.rawIds) {
+      await db.rawMessageDao.updateStatus(id, ParseStatus.unrecognised);
+    }
     return UndoResult.applied;
   }
 
