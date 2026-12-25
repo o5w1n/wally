@@ -16,6 +16,8 @@ import 'package:wally_mobile/ui/shared/wally_mascot.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../support/fake_reminder_bridge.dart';
+
 class _FakeSmsBridge implements SmsBridge {
   bool biometricAvailable = true;
   bool nextBiometricOutcome = true;
@@ -141,6 +143,7 @@ class _FakeSmsBridge implements SmsBridge {
 void main() {
   late WallyDatabase db;
   late _FakeSmsBridge bridge;
+  late FakeReminderBridge reminders;
   late Directory tempDir;
   final fixedNow = DateTime.utc(2026, 12, 12, 18, 0);
 
@@ -150,6 +153,7 @@ void main() {
     await db.appStateDao.setOnboardingDone(true);
     await db.appStateDao.setSmsPermissionState(SmsPermissionState.granted);
     bridge = _FakeSmsBridge();
+    reminders = FakeReminderBridge();
     tempDir = await Directory.systemTemp.createTemp('wally_m5_ui_test_');
   });
 
@@ -179,6 +183,7 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           smsBridgeProvider.overrideWithValue(bridge),
+          reminderBridgeProvider.overrideWithValue(reminders),
           clockProvider.overrideWithValue(() => fixedNow),
           ledgerExportServiceProvider.overrideWithValue(
             LedgerExportService(
@@ -290,6 +295,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(bridge.clearQueueCalls, 1);
+      expect(reminders.scheduled, [null]);
       expect(exportsDir.existsSync(), isFalse);
       expect(await db.select(db.transactions).get(), isEmpty);
       expect((await db.appStateDao.getState()).onboardingDone, isFalse);

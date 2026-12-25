@@ -8,7 +8,9 @@ import '../ingest/capture_coordinator.dart';
 import '../ingest/inbox_scanner.dart';
 import '../ingest/ingestion_pipeline.dart';
 import '../ingest/method_channel_sms_bridge.dart';
+import '../ingest/reminder_bridge.dart';
 import '../ingest/sms_bridge.dart';
+import '../domain/daily_reminder.dart';
 import '../domain/wally_guide.dart';
 
 /// Immutable progress state for onboarding first-scan and catch-up scans.
@@ -192,6 +194,42 @@ final databaseProvider = Provider<WallyDatabase>((ref) {
 final smsBridgeProvider = Provider<SmsBridge>((ref) {
   return const MethodChannelSmsBridge();
 });
+
+/// Android side of the daily reminder (overridable with a fake in tests).
+final reminderBridgeProvider = Provider<ReminderBridge>((ref) {
+  return const MethodChannelReminderBridge();
+});
+
+/// Whether Android would show the daily reminder (`null` before first check).
+class DailyReminderAllowedNotifier extends Notifier<bool?> {
+  @override
+  bool? build() => null;
+
+  Future<void> refresh() async {
+    final allowed = await ref.read(reminderBridgeProvider).isAllowed();
+    if (ref.mounted) state = allowed;
+  }
+}
+
+final dailyReminderAllowedProvider =
+    NotifierProvider<DailyReminderAllowedNotifier, bool?>(
+      DailyReminderAllowedNotifier.new,
+    );
+
+/// Where a tapped daily reminder leads, held until the shell opens it.
+class PendingReminderTargetNotifier extends Notifier<ReminderTarget?> {
+  @override
+  ReminderTarget? build() => null;
+
+  void open(ReminderTarget target) => state = target;
+
+  void clear() => state = null;
+}
+
+final pendingReminderTargetProvider =
+    NotifierProvider<PendingReminderTargetNotifier, ReminderTarget?>(
+      PendingReminderTargetNotifier.new,
+    );
 
 /// Transactional SMS parser + deduplication pipeline.
 final ingestionPipelineProvider = Provider<IngestionPipeline>((ref) {

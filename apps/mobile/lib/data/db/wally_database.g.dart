@@ -3347,6 +3347,31 @@ class $AppStateTable extends AppState
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _dailyReminderEnabledMeta =
+      const VerificationMeta('dailyReminderEnabled');
+  @override
+  late final GeneratedColumn<bool> dailyReminderEnabled = GeneratedColumn<bool>(
+    'daily_reminder_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("daily_reminder_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dailyReminderMinuteMeta =
+      const VerificationMeta('dailyReminderMinute');
+  @override
+  late final GeneratedColumn<int> dailyReminderMinute = GeneratedColumn<int>(
+    'daily_reminder_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1200),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3361,6 +3386,8 @@ class $AppStateTable extends AppState
     showWally,
     hideTopAmount,
     guidesSeen,
+    dailyReminderEnabled,
+    dailyReminderMinute,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3458,6 +3485,24 @@ class $AppStateTable extends AppState
         guidesSeen.isAcceptableOrUnknown(data['guides_seen']!, _guidesSeenMeta),
       );
     }
+    if (data.containsKey('daily_reminder_enabled')) {
+      context.handle(
+        _dailyReminderEnabledMeta,
+        dailyReminderEnabled.isAcceptableOrUnknown(
+          data['daily_reminder_enabled']!,
+          _dailyReminderEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('daily_reminder_minute')) {
+      context.handle(
+        _dailyReminderMinuteMeta,
+        dailyReminderMinute.isAcceptableOrUnknown(
+          data['daily_reminder_minute']!,
+          _dailyReminderMinuteMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3517,6 +3562,14 @@ class $AppStateTable extends AppState
         DriftSqlType.string,
         data['${effectivePrefix}guides_seen'],
       )!,
+      dailyReminderEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}daily_reminder_enabled'],
+      )!,
+      dailyReminderMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}daily_reminder_minute'],
+      )!,
     );
   }
 
@@ -3550,6 +3603,10 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
 
   /// Comma-separated `WallyGuide` names the user has dismissed.
   final String guidesSeen;
+  final bool dailyReminderEnabled;
+
+  /// Minutes after midnight in Accra. 1200 is 20:00.
+  final int dailyReminderMinute;
   const AppStateData({
     required this.id,
     required this.onboardingDone,
@@ -3563,6 +3620,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     required this.showWally,
     required this.hideTopAmount,
     required this.guidesSeen,
+    required this.dailyReminderEnabled,
+    required this.dailyReminderMinute,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3587,6 +3646,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     map['show_wally'] = Variable<bool>(showWally);
     map['hide_top_amount'] = Variable<bool>(hideTopAmount);
     map['guides_seen'] = Variable<String>(guidesSeen);
+    map['daily_reminder_enabled'] = Variable<bool>(dailyReminderEnabled);
+    map['daily_reminder_minute'] = Variable<int>(dailyReminderMinute);
     return map;
   }
 
@@ -3606,6 +3667,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       showWally: Value(showWally),
       hideTopAmount: Value(hideTopAmount),
       guidesSeen: Value(guidesSeen),
+      dailyReminderEnabled: Value(dailyReminderEnabled),
+      dailyReminderMinute: Value(dailyReminderMinute),
     );
   }
 
@@ -3633,6 +3696,12 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       showWally: serializer.fromJson<bool>(json['showWally']),
       hideTopAmount: serializer.fromJson<bool>(json['hideTopAmount']),
       guidesSeen: serializer.fromJson<String>(json['guidesSeen']),
+      dailyReminderEnabled: serializer.fromJson<bool>(
+        json['dailyReminderEnabled'],
+      ),
+      dailyReminderMinute: serializer.fromJson<int>(
+        json['dailyReminderMinute'],
+      ),
     );
   }
   @override
@@ -3655,6 +3724,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       'showWally': serializer.toJson<bool>(showWally),
       'hideTopAmount': serializer.toJson<bool>(hideTopAmount),
       'guidesSeen': serializer.toJson<String>(guidesSeen),
+      'dailyReminderEnabled': serializer.toJson<bool>(dailyReminderEnabled),
+      'dailyReminderMinute': serializer.toJson<int>(dailyReminderMinute),
     };
   }
 
@@ -3671,6 +3742,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     bool? showWally,
     bool? hideTopAmount,
     String? guidesSeen,
+    bool? dailyReminderEnabled,
+    int? dailyReminderMinute,
   }) => AppStateData(
     id: id ?? this.id,
     onboardingDone: onboardingDone ?? this.onboardingDone,
@@ -3687,6 +3760,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     showWally: showWally ?? this.showWally,
     hideTopAmount: hideTopAmount ?? this.hideTopAmount,
     guidesSeen: guidesSeen ?? this.guidesSeen,
+    dailyReminderEnabled: dailyReminderEnabled ?? this.dailyReminderEnabled,
+    dailyReminderMinute: dailyReminderMinute ?? this.dailyReminderMinute,
   );
   AppStateData copyWithCompanion(AppStateCompanion data) {
     return AppStateData(
@@ -3720,6 +3795,12 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
       guidesSeen: data.guidesSeen.present
           ? data.guidesSeen.value
           : this.guidesSeen,
+      dailyReminderEnabled: data.dailyReminderEnabled.present
+          ? data.dailyReminderEnabled.value
+          : this.dailyReminderEnabled,
+      dailyReminderMinute: data.dailyReminderMinute.present
+          ? data.dailyReminderMinute.value
+          : this.dailyReminderMinute,
     );
   }
 
@@ -3737,7 +3818,9 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           ..write('notificationSortUsed: $notificationSortUsed, ')
           ..write('showWally: $showWally, ')
           ..write('hideTopAmount: $hideTopAmount, ')
-          ..write('guidesSeen: $guidesSeen')
+          ..write('guidesSeen: $guidesSeen, ')
+          ..write('dailyReminderEnabled: $dailyReminderEnabled, ')
+          ..write('dailyReminderMinute: $dailyReminderMinute')
           ..write(')'))
         .toString();
   }
@@ -3756,6 +3839,8 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
     showWally,
     hideTopAmount,
     guidesSeen,
+    dailyReminderEnabled,
+    dailyReminderMinute,
   );
   @override
   bool operator ==(Object other) =>
@@ -3773,7 +3858,9 @@ class AppStateData extends DataClass implements Insertable<AppStateData> {
           other.notificationSortUsed == this.notificationSortUsed &&
           other.showWally == this.showWally &&
           other.hideTopAmount == this.hideTopAmount &&
-          other.guidesSeen == this.guidesSeen);
+          other.guidesSeen == this.guidesSeen &&
+          other.dailyReminderEnabled == this.dailyReminderEnabled &&
+          other.dailyReminderMinute == this.dailyReminderMinute);
 }
 
 class AppStateCompanion extends UpdateCompanion<AppStateData> {
@@ -3789,6 +3876,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
   final Value<bool> showWally;
   final Value<bool> hideTopAmount;
   final Value<String> guidesSeen;
+  final Value<bool> dailyReminderEnabled;
+  final Value<int> dailyReminderMinute;
   const AppStateCompanion({
     this.id = const Value.absent(),
     this.onboardingDone = const Value.absent(),
@@ -3802,6 +3891,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.showWally = const Value.absent(),
     this.hideTopAmount = const Value.absent(),
     this.guidesSeen = const Value.absent(),
+    this.dailyReminderEnabled = const Value.absent(),
+    this.dailyReminderMinute = const Value.absent(),
   });
   AppStateCompanion.insert({
     this.id = const Value.absent(),
@@ -3816,6 +3907,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     this.showWally = const Value.absent(),
     this.hideTopAmount = const Value.absent(),
     this.guidesSeen = const Value.absent(),
+    this.dailyReminderEnabled = const Value.absent(),
+    this.dailyReminderMinute = const Value.absent(),
   });
   static Insertable<AppStateData> custom({
     Expression<int>? id,
@@ -3830,6 +3923,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Expression<bool>? showWally,
     Expression<bool>? hideTopAmount,
     Expression<String>? guidesSeen,
+    Expression<bool>? dailyReminderEnabled,
+    Expression<int>? dailyReminderMinute,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3847,6 +3942,10 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
       if (showWally != null) 'show_wally': showWally,
       if (hideTopAmount != null) 'hide_top_amount': hideTopAmount,
       if (guidesSeen != null) 'guides_seen': guidesSeen,
+      if (dailyReminderEnabled != null)
+        'daily_reminder_enabled': dailyReminderEnabled,
+      if (dailyReminderMinute != null)
+        'daily_reminder_minute': dailyReminderMinute,
     });
   }
 
@@ -3863,6 +3962,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     Value<bool>? showWally,
     Value<bool>? hideTopAmount,
     Value<String>? guidesSeen,
+    Value<bool>? dailyReminderEnabled,
+    Value<int>? dailyReminderMinute,
   }) {
     return AppStateCompanion(
       id: id ?? this.id,
@@ -3878,6 +3979,8 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
       showWally: showWally ?? this.showWally,
       hideTopAmount: hideTopAmount ?? this.hideTopAmount,
       guidesSeen: guidesSeen ?? this.guidesSeen,
+      dailyReminderEnabled: dailyReminderEnabled ?? this.dailyReminderEnabled,
+      dailyReminderMinute: dailyReminderMinute ?? this.dailyReminderMinute,
     );
   }
 
@@ -3928,6 +4031,14 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
     if (guidesSeen.present) {
       map['guides_seen'] = Variable<String>(guidesSeen.value);
     }
+    if (dailyReminderEnabled.present) {
+      map['daily_reminder_enabled'] = Variable<bool>(
+        dailyReminderEnabled.value,
+      );
+    }
+    if (dailyReminderMinute.present) {
+      map['daily_reminder_minute'] = Variable<int>(dailyReminderMinute.value);
+    }
     return map;
   }
 
@@ -3945,7 +4056,9 @@ class AppStateCompanion extends UpdateCompanion<AppStateData> {
           ..write('notificationSortUsed: $notificationSortUsed, ')
           ..write('showWally: $showWally, ')
           ..write('hideTopAmount: $hideTopAmount, ')
-          ..write('guidesSeen: $guidesSeen')
+          ..write('guidesSeen: $guidesSeen, ')
+          ..write('dailyReminderEnabled: $dailyReminderEnabled, ')
+          ..write('dailyReminderMinute: $dailyReminderMinute')
           ..write(')'))
         .toString();
   }
@@ -5572,6 +5685,8 @@ typedef $$AppStateTableCreateCompanionBuilder = AppStateCompanion Function({
   Value<bool> showWally,
   Value<bool> hideTopAmount,
   Value<String> guidesSeen,
+  Value<bool> dailyReminderEnabled,
+  Value<int> dailyReminderMinute,
 });
 typedef $$AppStateTableUpdateCompanionBuilder = AppStateCompanion Function({
   Value<int> id,
@@ -5586,6 +5701,8 @@ typedef $$AppStateTableUpdateCompanionBuilder = AppStateCompanion Function({
   Value<bool> showWally,
   Value<bool> hideTopAmount,
   Value<String> guidesSeen,
+  Value<bool> dailyReminderEnabled,
+  Value<int> dailyReminderMinute,
 });
 
 class $$AppStateTableFilterComposer
@@ -5655,6 +5772,16 @@ class $$AppStateTableFilterComposer
 
   ColumnFilters<String> get guidesSeen => $composableBuilder(
     column: $table.guidesSeen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dailyReminderEnabled => $composableBuilder(
+    column: $table.dailyReminderEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dailyReminderMinute => $composableBuilder(
+    column: $table.dailyReminderMinute,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5727,6 +5854,16 @@ class $$AppStateTableOrderingComposer
     column: $table.guidesSeen,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get dailyReminderEnabled => $composableBuilder(
+    column: $table.dailyReminderEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dailyReminderMinute => $composableBuilder(
+    column: $table.dailyReminderMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppStateTableAnnotationComposer
@@ -5792,6 +5929,16 @@ class $$AppStateTableAnnotationComposer
     column: $table.guidesSeen,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get dailyReminderEnabled => $composableBuilder(
+    column: $table.dailyReminderEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dailyReminderMinute => $composableBuilder(
+    column: $table.dailyReminderMinute,
+    builder: (column) => column,
+  );
 }
 
 class $$AppStateTableTableManager
@@ -5838,6 +5985,8 @@ class $$AppStateTableTableManager
                 Value<bool> showWally = const Value.absent(),
                 Value<bool> hideTopAmount = const Value.absent(),
                 Value<String> guidesSeen = const Value.absent(),
+                Value<bool> dailyReminderEnabled = const Value.absent(),
+                Value<int> dailyReminderMinute = const Value.absent(),
               }) => AppStateCompanion(
                 id: id,
                 onboardingDone: onboardingDone,
@@ -5851,6 +6000,8 @@ class $$AppStateTableTableManager
                 showWally: showWally,
                 hideTopAmount: hideTopAmount,
                 guidesSeen: guidesSeen,
+                dailyReminderEnabled: dailyReminderEnabled,
+                dailyReminderMinute: dailyReminderMinute,
               ),
           createCompanionCallback:
               ({
@@ -5867,6 +6018,8 @@ class $$AppStateTableTableManager
                 Value<bool> showWally = const Value.absent(),
                 Value<bool> hideTopAmount = const Value.absent(),
                 Value<String> guidesSeen = const Value.absent(),
+                Value<bool> dailyReminderEnabled = const Value.absent(),
+                Value<int> dailyReminderMinute = const Value.absent(),
               }) => AppStateCompanion.insert(
                 id: id,
                 onboardingDone: onboardingDone,
@@ -5880,6 +6033,8 @@ class $$AppStateTableTableManager
                 showWally: showWally,
                 hideTopAmount: hideTopAmount,
                 guidesSeen: guidesSeen,
+                dailyReminderEnabled: dailyReminderEnabled,
+                dailyReminderMinute: dailyReminderMinute,
               ),
           withReferenceMapper: (p0) => p0
               .map(

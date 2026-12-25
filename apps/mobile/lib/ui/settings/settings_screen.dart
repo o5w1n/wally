@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wally_parser/wally_parser.dart';
 
+import '../../core/accra_time.dart';
 import '../shell/wally_dock.dart';
 import '../../data/db/tables.dart';
 import '../../ingest/sms_bridge.dart';
@@ -120,6 +121,59 @@ class SettingsScreen extends ConsumerWidget {
     await dao.setAppLockEnabled(true);
   }
 
+  Future<void> _onSetDailyReminder(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool enabled,
+    required int minuteOfDay,
+  }) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await ref
+          .read(reminderBridgeProvider)
+          .setDailyReminder(enabled ? minuteOfDay : null);
+      await ref
+          .read(databaseProvider)
+          .appStateDao
+          .setDailyReminder(enabled: enabled, minuteOfDay: minuteOfDay);
+      await ref.read(dailyReminderAllowedProvider.notifier).refresh();
+    } catch (_) {
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('Could not change the daily reminder. Try again.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onPickReminderTime(
+    BuildContext context,
+    WidgetRef ref,
+    int minuteOfDay,
+  ) async {
+    final picked = await showTimePicker(
+      context: context,
+      helpText: 'Reminder time',
+      confirmText: 'Set time',
+      initialTime: TimeOfDay(
+        hour: minuteOfDay ~/ 60,
+        minute: minuteOfDay % 60,
+      ),
+      // Every other time in Wally is 24-hour.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    await _onSetDailyReminder(
+      context,
+      ref,
+      enabled: true,
+      minuteOfDay: picked.hour * 60 + picked.minute,
+    );
+  }
+
   Future<void> _onExport(
     BuildContext context,
     WidgetRef ref,
@@ -222,6 +276,7 @@ class SettingsScreen extends ConsumerWidget {
     try {
       await db.deleteAllData();
       await ref.read(smsBridgeProvider).clearPendingSmsQueue();
+      await ref.read(reminderBridgeProvider).setDailyReminder(null);
       await ref.read(ledgerExportServiceProvider).clearExports();
       ref.read(quickLogDraftSessionProvider.notifier).clear();
       messenger?.showSnackBar(
@@ -261,6 +316,10 @@ class SettingsScreen extends ConsumerWidget {
     final permissionGranted =
         appState?.smsPermissionState == SmsPermissionState.granted;
     final notificationsAllowed = ref.watch(notificationPermissionProvider);
+    final reminderOn = appState?.dailyReminderEnabled ?? false;
+    final reminderMinute = appState?.dailyReminderMinute ?? 1200;
+    final reminderBlocked =
+        reminderOn && ref.watch(dailyReminderAllowedProvider) == false;
     final themeMode = appState?.themeMode ?? 'system';
     final budgetPesewas = budgetPlan?.budgetPesewas;
     final startDay = budgetPlan?.cycleStartDay ?? 1;
@@ -335,7 +394,34 @@ class SettingsScreen extends ConsumerWidget {
                     child: const Text('Turn on'),
                   ),
           ),
-          if (notificationsAllowed == false)
+          _SettingsSwitchRow(
+            key: const ValueKey('settings_daily_reminder_switch'),
+            icon: Icons.notifications_outlined,
+            title: 'Daily reminder',
+            value: reminderOn,
+            onChanged: (val) {
+              HapticFeedback.selectionClick();
+              _onSetDailyReminder(
+                context,
+                ref,
+                enabled: val,
+                minuteOfDay: reminderMinute,
+              );
+            },
+          ),
+          if (reminderOn)
+            _SettingsRow(
+              key: const ValueKey('settings_reminder_time_tile'),
+              icon: Icons.schedule,
+              title: 'Reminder time',
+              trailing: value(
+                AccraTime.formatTime(
+                  reminderMinute * Duration.millisecondsPerMinute,
+                ),
+              ),
+              onTap: () => _onPickReminderTime(context, ref, reminderMinute),
+            ),
+          if (notificationsAllowed == false || reminderBlocked)
             _SettingsRow(
               key: const ValueKey('settings_notifications_tile'),
               icon: Icons.notifications_off_outlined,

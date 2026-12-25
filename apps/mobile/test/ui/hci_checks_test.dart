@@ -17,6 +17,7 @@ import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
+import 'package:wally_mobile/ui/shell/wally_dock.dart';
 import 'package:wally_mobile/ui/quick_log/amount_input_formatter.dart';
 import 'package:wally_mobile/ui/shared/loading_skeleton.dart';
 import 'package:wally_mobile/ui/theme/category_colors.dart';
@@ -274,7 +275,7 @@ void main() {
         (tester) async {
           final handle = tester.ensureSemantics();
           await pumpScreen(tester, screen, themeMode: themeMode);
-          final contrast = _ContrastClearOfQuickLog();
+          final contrast = _ContrastClearOfDock();
           await _atEveryScrollStep(tester, screen, () async {
             await expectLater(
               tester,
@@ -289,7 +290,7 @@ void main() {
           expect(
             contrast.neverClear,
             isEmpty,
-            reason: 'text that cannot be scrolled out from under the +',
+            reason: 'text that cannot be scrolled out from under the dock',
           );
           handle.dispose();
         },
@@ -722,10 +723,13 @@ Future<void> _atEveryScrollStep(
   fail('${screen.name} did not reach the end of its scroll view');
 }
 
-/// The text contrast guideline, minus text part-hidden by the floating + at the
-/// current scroll step: there it would measure the button's orange, not the
-/// text. Such text has to be checked in the clear at another step instead.
-class _ContrastClearOfQuickLog extends MinimumTextContrastGuideline {
+/// The text contrast guideline, minus text part-hidden by the floating dock or
+/// its + at the current scroll step: there it would measure their colours, not
+/// the text's. Such text has to be checked in the clear at another step instead.
+class _ContrastClearOfDock extends MinimumTextContrastGuideline {
+  /// The dock's edge around its buttons.
+  static const double _dockPadding = 8;
+
   final _covered = <String>{};
   final _checked = <String>{};
 
@@ -735,15 +739,29 @@ class _ContrastClearOfQuickLog extends MinimumTextContrastGuideline {
   bool shouldSkipNode(SemanticsData data) {
     if (super.shouldSkipNode(data)) return true;
     final text = data.label.isEmpty ? data.value : data.label;
-    final shown = find.text(text).hitTestable().evaluate();
-    if (shown.isEmpty) return false;
-    final button = find
-        .byKey(const ValueKey('nav_quick_log'))
+    final dock = find.byType(WallyDock);
+    final inDock = find
+        .descendant(of: dock, matching: find.text(text))
+        .evaluate()
+        .toSet();
+    final shown = find
+        .text(text)
         .hitTestable()
-        .evaluate();
-    final isCovered =
-        button.isNotEmpty &&
-        shown.any((e) => _globalRect(e).overlaps(_globalRect(button.single)));
+        .evaluate()
+        .where((e) => !inDock.contains(e));
+    if (shown.isEmpty) return false;
+    final floating = [
+      for (final key in [
+        'nav_today',
+        'nav_activity',
+        'nav_settings',
+        'nav_quick_log',
+      ])
+        ...find.byKey(ValueKey(key)).hitTestable().evaluate(),
+    ].map((e) => _globalRect(e).inflate(_dockPadding));
+    final isCovered = shown.any(
+      (e) => floating.any(_globalRect(e).overlaps),
+    );
     (isCovered ? _covered : _checked).add(text);
     return isCovered;
   }

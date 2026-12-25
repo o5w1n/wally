@@ -95,4 +95,13 @@ class AppStateDao extends DatabaseAccessor<WallyDatabase>
       AppStateCompanion(notificationSortUsed: Value(used)),
     );
   }
+
+  Future<void> setDailyReminder({required bool enabled, int? minuteOfDay}) {
+    return (update(appState)..where((s) => s.id.equals(1))).write(
+      AppStateCompanion(
+        dailyReminderEnabled: Value(enabled),
+        dailyReminderMinute: Value.absentIfNull(minuteOfDay),
+      ),
+    );
+  }
 }
