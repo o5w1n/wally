@@ -21,6 +21,7 @@ import '../shared/wally_motion_widgets.dart';
 import '../shared/wally_page_header.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
+import 'spending_pace_section.dart';
 import 'spending_ring.dart';
 
 /// Text scale at which rows stack and the header scrolls away (A11Y-5).
@@ -40,7 +41,8 @@ String _spokenPercent(int percent) =>
     percent == 0 ? 'under 1 percent' : '$percent percent';
 
 /// Where one cycle's money went: day by day, then as a ring and a list that
-/// add up to the same total (spec §8.1 #6, CHR-2). Read-only.
+/// add up to the same total (spec §8.1 #6, CHR-2), and for the current cycle
+/// how that compares with the usual (§7.6). Read-only.
 class SpendingByCategoryScreen extends ConsumerStatefulWidget {
   const SpendingByCategoryScreen({super.key});
 
@@ -114,6 +116,8 @@ class _SpendingByCategoryScreenState
       nowUtc: nowUtc,
       budget: ref.watch(safeToSpendProvider).asData?.value,
     );
+
+    final pace = _cycleOffset == 0 ? ref.watch(spendingPaceProvider) : null;
 
     final theme = Theme.of(context);
     final brand = WallyTheme.brandOf(context);
@@ -306,6 +310,16 @@ class _SpendingByCategoryScreenState
         if (breakdown.earlierCashPesewas > 0)
           _EarlierCashRow(pesewas: breakdown.earlierCashPesewas, blur: blur),
       ],
+      if (pace != null &&
+          rowsAsync.hasValue &&
+          (pace.hasUsual || breakdown.parts.isNotEmpty))
+        SpendingPaceSection(
+          key: const ValueKey('spending_pace'),
+          pace: pace,
+          startUtcMs: strip.startUtcMs,
+          dayCount: strip.outPesewas.length,
+          blur: blur,
+        ),
     ];
 
     // A group of its own, so buttons half scrolled under the header are known

@@ -8,6 +8,7 @@ import '../domain/ledger_export_service.dart';
 import '../domain/ledger_totals.dart';
 import '../domain/safe_to_spend.dart';
 import '../domain/sort_service.dart';
+import '../domain/spending_pace.dart';
 import '../domain/transaction_mutation_service.dart';
 import 'app_providers.dart';
 
@@ -90,6 +91,18 @@ final cycleTransactionsByOffsetProvider =
           .transactionDao
           .watchActiveInRange(cycle.range.startUtcMs, cycle.range.endUtcMs);
     });
+
+/// This cycle's spending against the usual. Null until the ledger has loaded.
+final spendingPaceProvider = Provider<SpendingPace?>((ref) {
+  final rows = ref.watch(transactionsStreamProvider).asData?.value;
+  final plan = ref.watch(budgetPlanStreamProvider).asData?.value;
+  if (rows == null || plan == null) return null;
+  return SpendingPace.compute(
+    rows: rows,
+    nowUtc: ref.watch(clockProvider)(),
+    cycleStartDay: plan.cycleStartDay,
+  );
+});
 
 /// Exact integer-pesewa totals for the current budget cycle.
 final currentCycleTotalsProvider = Provider<PeriodTotals>((ref) {
