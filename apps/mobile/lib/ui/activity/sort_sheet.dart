@@ -62,7 +62,7 @@ Future<void> showSortSheet(
 typedef _LastSort = ({SortUndoToken token, String message});
 
 /// A sorted card on its way to its category, in the sheet's coordinates.
-typedef _Flight = ({Transaction txn, Rect from, Offset to});
+typedef _Flight = ({Transaction txn, int position, Rect from, Offset to});
 
 /// One payment on a card, and a category to tap. Working through the queue,
 /// the same person's sends come first, then the newest. The snackbar sits
@@ -114,6 +114,9 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
   bool _closed = false;
 
   bool get _isRun => widget.queueLength != null;
+
+  /// Of this send in the run, from 0.
+  int get _position => _total - _left;
 
   @override
   void initState() {
@@ -301,6 +304,7 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
     }
     return (
       txn: _txn,
+      position: _position,
       from: card.localToGlobal(Offset.zero, ancestor: sheet) & card.size,
       to: target.localToGlobal(
         target.size.center(Offset.zero),
@@ -366,7 +370,7 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
               label: _sortedAny ? 'Done' : 'Cancel',
               onPressed: _close,
             ),
-            title: _isRun ? '${_total - _left + 1} of $_total' : 'To sort',
+            title: _isRun ? '${_position + 1} of $_total' : 'To sort',
             trailing: _isRun
                 ? TextButton(
                     key: const ValueKey('sort_run_skip'),
@@ -382,8 +386,7 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
                 : null,
           ),
         ),
-        if (_isRun)
-          _RunProgress(value: (_total - _left + 1) / math.max(_total, 1)),
+        if (_isRun) _RunProgress(value: (_position + 1) / math.max(_total, 1)),
       ],
     );
 
@@ -392,6 +395,7 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
       child: SortCardPile(
         // As many cards behind as there are sends to come, up to two.
         behind: _isRun ? math.min(_left - 1, 2) : 0,
+        position: _position,
         child: TweenAnimationBuilder<double>(
           key: ValueKey(_stop),
           tween: Tween(begin: _stop == 0 ? 1 : 0, end: 1),
@@ -406,6 +410,7 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
           child: SortPaymentCard(
             key: _cardKey,
             txn: _txn,
+            position: _position,
             nowUtc: nowUtc,
             blur: blur,
           ),
@@ -548,7 +553,25 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
           else if (_isRun)
             // As tall as the switch, so the grid stays where it was.
             const SizedBox(height: 72),
-          const SizedBox(height: 4),
+          // Above the grid, so it's on screen without scrolling.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('Pick a category', style: theme.textTheme.titleSmall),
+              TextButton.icon(
+                key: const ValueKey('sort_new_category_tile'),
+                onPressed: () => _onNewCategory(categories),
+                style: TextButton.styleFrom(
+                  foregroundColor: WallyTheme.brandOf(context).primaryFill,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: const Icon(Icons.add),
+                label: const Text('New category'),
+              ),
+            ],
+          ),
           SortCategoryGrid(
             categories: [
               for (final c in categories)
@@ -560,19 +583,6 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
             ],
             suggestedIds: _suggestedIds,
             onTap: _onTapCategory,
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: TextButton.icon(
-              key: const ValueKey('sort_new_category_tile'),
-              onPressed: () => _onNewCategory(categories),
-              style: TextButton.styleFrom(
-                foregroundColor: WallyTheme.brandOf(context).primaryFill,
-                minimumSize: const Size(48, 48),
-              ),
-              icon: const Icon(Icons.add),
-              label: const Text('New category'),
-            ),
           ),
         ],
       ),
@@ -692,6 +702,7 @@ class _FlyingCard extends StatelessWidget {
             child: SortPaymentCard(
               flying: true,
               txn: flight.txn,
+              position: flight.position,
               nowUtc: nowUtc,
               blur: blur,
             ),
