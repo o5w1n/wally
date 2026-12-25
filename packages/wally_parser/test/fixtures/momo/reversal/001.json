@@ -1,0 +1,9 @@
+{
+  "sender": "MobileMoney",
+  "receivedAt": 1778829600000,
+  "expected": {
+    "result": "Reversal",
+    "providerTxnId": "90000000005",
+    "amountPesewas": 100
+  }
+}

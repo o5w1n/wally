@@ -24,7 +24,10 @@ class AlertHints {
     r'\b(?:balance|fees?|tax|charged?)\b\W*(?:(?:is|was|of)\b\W*)?$',
     caseSensitive: false,
   );
-  static final RegExp _received = RegExp(r'\breceived\b', caseSensitive: false);
+  static final RegExp _received = RegExp(
+    r'\b(?:received|reversed)\b',
+    caseSensitive: false,
+  );
   static final RegExp _airtime = RegExp(
     r'\b(?:airtime|bundle)\b',
     caseSensitive: false,

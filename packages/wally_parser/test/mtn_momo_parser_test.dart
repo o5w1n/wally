@@ -17,7 +17,7 @@ void main() {
   group('MtnMomoParser metadata and sender matching', () {
     test('reports expected provider and version', () {
       expect(parser.provider, Provider.mtnMomo);
-      expect(parser.version, 5);
+      expect(parser.version, 6);
     });
 
     test('accepts MobileMoney case-insensitively and rejects others', () {
@@ -34,15 +34,16 @@ void main() {
   });
 
   group('Quail + 2026 MTN MoMo fixtures', () {
-    test('contains all 111 fixtures (and at least 50)', () {
+    test('contains all 112 fixtures (and at least 50)', () {
       expect(fixtures.length, greaterThanOrEqualTo(50));
-      expect(fixtures.length, 111);
+      expect(fixtures.length, 112);
     });
 
     test('fixture folders match expected TransactionType or unrecognised', () {
       for (final fixture in fixtures) {
         final expectedFolder = switch (fixture.expected) {
           Parsed(txn: final txn) => _enumToSnakeCase(txn.type.name),
+          Reversal() => 'reversal',
           Unrecognised() => 'unrecognised',
           NotATransaction() => 'not_a_transaction',
         };
@@ -144,6 +145,24 @@ void main() {
           reason: sms,
         );
       }
+    });
+
+    test('ignores the reversal notice that states no amount', () {
+      const notice =
+          'Your xxxxxxxxxxx xxxx xxxxxxxx 000000000 was reversed. '
+          'TRANSACTION FEE IS 0';
+      expect(
+        parser.parse('MobileMoney', notice, fallbackTimestamp),
+        const NotATransaction('notice'),
+      );
+      expect(
+        parser.parse(
+          'MobileMoney',
+          'Your payment of GHS 5.00 was reversed. TRANSACTION FEE IS 0',
+          fallbackTimestamp,
+        ),
+        const Unrecognised(),
+      );
     });
 
     test('reads a notice about wallet limits as not a transaction', () {
