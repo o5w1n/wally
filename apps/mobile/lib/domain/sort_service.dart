@@ -36,10 +36,15 @@ class SortUndoToken extends UndoToken {
   final String? createdRuleId;
   final List<String> restoredRuleIds;
 
+  /// How many past sends went where their own reference said, not to the
+  /// category the rule is for.
+  final int movedByReference;
+
   const SortUndoToken({
     required this.snapshots,
     this.createdRuleId,
     this.restoredRuleIds = const [],
+    this.movedByReference = 0,
   });
 }
 
@@ -74,6 +79,21 @@ class RecordMessageUndoToken extends UndoToken {
     required this.rawId,
     required this.txnId,
     required this.expectedUpdatedAt,
+  });
+}
+
+/// Reverses deleting a category.
+class DeleteCategoryUndoToken extends UndoToken {
+  final String categoryId;
+  final int deletedAt;
+
+  /// The "Always" rules that went with it.
+  final List<String> ruleIds;
+
+  const DeleteCategoryUndoToken({
+    required this.categoryId,
+    required this.deletedAt,
+    required this.ruleIds,
   });
 }
 
@@ -216,6 +236,7 @@ class SortService {
         snapshots: [...snapshots, ...ruleBatch.snapshots],
         createdRuleId: ruleBatch.createdRuleId,
         restoredRuleIds: ruleBatch.restoredRuleIds,
+        movedByReference: ruleBatch.movedByReference,
       );
     });
   }
@@ -252,6 +273,7 @@ class SortService {
           ...baseToken.restoredRuleIds,
           ...ruleBatch.restoredRuleIds,
         ],
+        movedByReference: ruleBatch.movedByReference,
       );
     });
   }
@@ -300,6 +322,31 @@ class SortService {
     });
   }
 
+  /// Takes a category off every list, with the "Always" rules that file into
+  /// it, or new payments would keep landing somewhere the user can't pick.
+  /// Payments already in it stay there.
+  Future<DeleteCategoryUndoToken> deleteCategory(String categoryId) {
+    if (DefaultCategoryIds.protected.contains(categoryId)) {
+      throw StateError('Category $categoryId cannot be deleted.');
+    }
+    return db.transaction(() async {
+      final now = _nowUtcMs();
+      final ruleIds = [
+        for (final rule in await db.categoryDao.listActiveRules())
+          if (rule.categoryId == categoryId) rule.id,
+      ];
+      for (final id in ruleIds) {
+        await db.categoryDao.softDeleteRule(id, now);
+      }
+      await db.categoryDao.softDeleteCategory(categoryId, now);
+      return DeleteCategoryUndoToken(
+        categoryId: categoryId,
+        deletedAt: now,
+        ruleIds: ruleIds,
+      );
+    });
+  }
+
   /// Reverts [token] atomically if every touched row still matches its expected state.
   /// Returns [UndoResult.stale] with zero writes if any row changed since [token] was issued.
   Future<UndoResult> undo(UndoToken token) {
@@ -313,6 +360,8 @@ class SortService {
           return _undoDismissRaw(token);
         case RecordMessageUndoToken():
           return _undoRecordMessage(token);
+        case DeleteCategoryUndoToken():
+          return _undoDeleteCategory(token);
       }
     });
   }
@@ -389,6 +438,22 @@ class SortService {
     return UndoResult.applied;
   }
 
+  Future<UndoResult> _undoDeleteCategory(DeleteCategoryUndoToken token) async {
+    final category = await (db.select(
+      db.categories,
+    )..where((c) => c.id.equals(token.categoryId))).getSingleOrNull();
+    if (category?.deletedAt != token.deletedAt) return UndoResult.stale;
+
+    await db.categoryDao.updateCategory(
+      token.categoryId,
+      const CategoriesCompanion(deletedAt: Value(null)),
+    );
+    for (final id in token.ruleIds) {
+      await db.categoryDao.restoreRule(id);
+    }
+    return UndoResult.applied;
+  }
+
   Future<UndoResult> _undoRecordMessage(RecordMessageUndoToken token) async {
     final txn = await db.transactionDao.findById(token.txnId);
     final raw = await db.rawMessageDao.findById(token.rawId);
@@ -430,6 +495,7 @@ class SortService {
         List<PriorTxnSnapshot> snapshots,
         String createdRuleId,
         List<String> restoredRuleIds,
+        int movedByReference,
       })> _createRuleAndRecategoriseBatch({
     required Transaction txn,
     required String categoryId,
@@ -468,9 +534,19 @@ class SortService {
       excludeTxnId: txn.id,
     );
 
+    final slugToCategoryId = await db.categoryDao.slugToIdMap();
     final batchSnapshots = <PriorTxnSnapshot>[];
+    var movedByReference = 0;
     for (final target in batchTargets) {
-      if (target.categoryId == categoryId) continue;
+      final newCategoryId = target.direction == Direction.outflow
+          ? Categoriser.ruleOrReference(
+              ruleCategoryId: categoryId,
+              reference: target.reference,
+              slugToCategoryId: slugToCategoryId,
+            )
+          : categoryId;
+      if (target.categoryId == newCategoryId) continue;
+      if (newCategoryId != categoryId) movedByReference++;
       batchSnapshots.add(
         PriorTxnSnapshot(
           id: target.id,
@@ -484,7 +560,7 @@ class SortService {
       await (db.update(db.transactions)..where((t) => t.id.equals(target.id)))
           .write(
         TransactionsCompanion(
-          categoryId: Value(categoryId),
+          categoryId: Value(newCategoryId),
           updatedAt: Value(now),
         ),
       );
@@ -494,6 +570,7 @@ class SortService {
       snapshots: batchSnapshots,
       createdRuleId: ruleId,
       restoredRuleIds: supersededIds,
+      movedByReference: movedByReference,
     );
   }
 }

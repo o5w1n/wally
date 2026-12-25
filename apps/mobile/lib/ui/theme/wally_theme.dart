@@ -962,6 +962,13 @@ IconData categoryIconData(String iconName) {
     'pets' => Icons.pets_outlined,
     'flight' => Icons.flight_outlined,
     'fitness_center' => Icons.fitness_center_outlined,
+    'checkroom' => Icons.checkroom_outlined,
+    'content_cut' => Icons.content_cut_outlined,
+    'work' => Icons.work_outline,
+    'church' => Icons.church_outlined,
+    'child_care' => Icons.child_care_outlined,
+    'sports_soccer' => Icons.sports_soccer_outlined,
+    'build' => Icons.build_outlined,
     _ => Icons.category_outlined,
   };
 }

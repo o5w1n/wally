@@ -143,6 +143,64 @@ void main() {
       expect(await db.categoryDao.listActiveRules(), hasLength(1));
     });
 
+    test('"Always" sorts past sends by their own reference when it is clear', () async {
+      await insertTransferOut(id: 't1', counterpartyName: 'TELECEL PUSH');
+      await insertTransferOut(
+        id: 't2',
+        counterpartyName: 'TELECEL PUSH',
+        reference: 'Food',
+      );
+      await insertTransferOut(id: 't3', counterpartyName: 'TELECEL PUSH');
+
+      final token = await sortService.sort(
+        't1',
+        DefaultCategoryIds.utilitiesBills,
+        saveRule: true,
+      );
+      Future<String> at(String id) async =>
+          (await db.transactionDao.findById(id))!.categoryId;
+      expect(await at('t2'), DefaultCategoryIds.foodMarket);
+      expect(await at('t3'), DefaultCategoryIds.utilitiesBills);
+      expect(token.snapshots, hasLength(3));
+      expect(token.movedByReference, 1);
+
+      expect(await sortService.undo(token), UndoResult.applied);
+      expect(await at('t2'), DefaultCategoryIds.notSortedYet);
+    });
+
+    test('deleting a category takes its rules along, and undo brings both back', () async {
+      await insertTransferOut(id: 't1', counterpartyName: 'TELECEL PUSH');
+      await sortService.sort(
+        't1',
+        DefaultCategoryIds.utilitiesBills,
+        saveRule: true,
+      );
+      Future<bool> listed() async => (await db.categoryDao.listActiveCategories())
+          .any((c) => c.id == DefaultCategoryIds.utilitiesBills);
+
+      final token = await sortService.deleteCategory(
+        DefaultCategoryIds.utilitiesBills,
+      );
+      expect(await listed(), isFalse);
+      expect(await db.categoryDao.listActiveRules(), isEmpty);
+      // Past payments stay where they were.
+      expect(
+        (await db.transactionDao.findById('t1'))!.categoryId,
+        DefaultCategoryIds.utilitiesBills,
+      );
+
+      expect(await sortService.undo(token), UndoResult.applied);
+      expect(await listed(), isTrue);
+      expect(await db.categoryDao.listActiveRules(), hasLength(1));
+      expect(await sortService.undo(token), UndoResult.stale);
+    });
+
+    test('the categories Wally needs cannot be deleted', () async {
+      for (final id in DefaultCategoryIds.protected) {
+        expect(() => sortService.deleteCategory(id), throwsStateError);
+      }
+    });
+
     test('softDelete and dismissUnrecognised both support undo and stale detection', () async {
       await insertTransferOut(id: 't1', counterpartyName: 'Kwame');
       final delToken = await sortService.softDelete('t1');

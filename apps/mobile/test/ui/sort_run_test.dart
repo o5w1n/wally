@@ -371,4 +371,89 @@ void main() {
     expect(k('sort_run_undo'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a new category gets the icon the user picked', (tester) async {
+    await addSend('a', name: 'YAW BOATENG', minutesAgo: 1);
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_a');
+    await tapKey(tester, 'sort_new_category_tile');
+    await tester.enterText(k('new_category_name_field'), 'Salon');
+    await tapKey(tester, 'new_category_icon_content_cut');
+    await tapKey(tester, 'new_category_save_button');
+
+    final salon = (await db.categoryDao.listActiveCategories()).singleWhere(
+      (c) => c.name == 'Salon',
+    );
+    expect(salon.icon, 'content_cut');
+    expect(await categoryOf('a'), salon.id);
+  });
+
+  testWidgets('a category can be deleted while sorting, and brought back', (
+    tester,
+  ) async {
+    await addSend('a', name: 'YAW BOATENG', minutesAgo: 1);
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_a');
+    await tapKey(tester, 'sort_delete_category_button');
+
+    // Wally's own categories can't go, and a tap on one doesn't sort either.
+    await tapKey(tester, 'sort_category_cash');
+    expect(k('sort_category_cash'), findsOneWidget);
+
+    await tapKey(tester, 'sort_category_shopping');
+    expect(k('sort_category_shopping'), findsNothing);
+    expect(find.text('Shopping deleted'), findsOneWidget);
+    expect(await categoryOf('a'), DefaultCategoryIds.notSortedYet);
+
+    await tapKey(tester, 'sort_delete_category_undo');
+    expect(k('sort_category_shopping'), findsOneWidget);
+
+    await tapKey(tester, 'sort_category_shopping');
+    await tapKey(tester, 'sort_delete_category_done');
+    await tapKey(tester, 'sort_category_transport_fuel');
+    expect(await categoryOf('a'), DefaultCategoryIds.transportFuel);
+  });
+
+  testWidgets('closing after a delete still offers Undo', (tester) async {
+    await addSend('a', name: 'YAW BOATENG', minutesAgo: 1);
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_a');
+    await tapKey(tester, 'sort_delete_category_button');
+    await tapKey(tester, 'sort_category_shopping');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Shopping deleted'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(
+      (await db.categoryDao.listActiveCategories()).map((c) => c.id),
+      contains(DefaultCategoryIds.shopping),
+    );
+  });
+
+  testWidgets('deleting and the icon picker fit a small phone at 200% text', (
+    tester,
+  ) async {
+    await loadMontserrat();
+    await addSend('a', name: 'YAW BOATENG', minutesAgo: 1);
+    await openQueue(tester);
+    await tapKey(tester, 'txn_row_a');
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'sort_delete_category_button');
+    await tapKey(tester, 'sort_category_shopping');
+    // The grid was scrolled past it.
+    expect(k('sort_delete_category_undo').hitTestable(), findsOneWidget);
+    await tapKey(tester, 'sort_delete_category_undo');
+    await tapKey(tester, 'sort_delete_category_done');
+    await tapKey(tester, 'sort_new_category_tile');
+    await tapKey(tester, 'new_category_icon_build');
+    await tester.ensureVisible(k('new_category_save_button'));
+    // An overflow anywhere above fails the test.
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -35,7 +35,8 @@ Future<void> showSortSheet(
     context,
     listen: false,
   ).read(sortServiceProvider);
-  // The latest sort, so closing the sheet at any point still offers Undo.
+  // The latest sort or deleted category, so closing the sheet at any point
+  // still offers Undo.
   _LastSort? lastSort;
 
   await showWallySheet<void>(
@@ -59,7 +60,7 @@ Future<void> showSortSheet(
   }
 }
 
-typedef _LastSort = ({SortUndoToken token, String message});
+typedef _LastSort = ({UndoToken token, String message});
 
 /// A sorted card on its way to its category, in the sheet's coordinates.
 typedef _Flight = ({Transaction txn, int position, Rect from, Offset to});
@@ -89,6 +90,7 @@ class _SortSheet extends ConsumerStatefulWidget {
 class _SortSheetState extends ConsumerState<_SortSheet> {
   final _sheetKey = GlobalKey();
   final _cardKey = GlobalKey();
+  final _deleteNoticeKey = GlobalKey();
   final _scrollController = ScrollController();
 
   late Transaction _txn = widget.first;
@@ -109,6 +111,10 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
   /// Null until counted.
   int? _pastCount;
   bool _always = false;
+
+  /// Tapping a category deletes it instead of sorting into it.
+  bool _deleting = false;
+  _LastSort? _lastDeleted;
   StreamSubscription<Transaction?>? _txnWatchSub;
 
   bool _closed = false;
@@ -269,7 +275,10 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
     final moved = token.snapshots.length - 1;
     final sort = (
       token: token,
-      message: moved > 0
+      message: token.movedByReference > 0
+          // Some went where their own reference said.
+          ? '$moved past ${moved == 1 ? 'send' : 'sends'} sorted too'
+          : moved > 0
           ? '$moved past ${moved == 1 ? 'send' : 'sends'} moved to ${cat.name}'
           : always
           ? 'Always using ${cat.name} for $_counterpartyLabel'
@@ -330,6 +339,44 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
       queue.where((t) => t.id == lastTxn.id).firstOrNull ?? _txn,
       left: queue.length,
     );
+  });
+
+  void _setDeleting(bool on) {
+    if (_busy) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _deleting = on;
+      _lastDeleted = null;
+    });
+  }
+
+  Future<void> _onDeleteCategory(Category cat) => _whileBusy(() async {
+    HapticFeedback.lightImpact();
+    final token = await ref.read(sortServiceProvider).deleteCategory(cat.id);
+    if (!mounted) return;
+    final deleted = (token: token, message: '${cat.name} deleted');
+    widget.onLastSortChanged(deleted);
+    setState(() => _lastDeleted = deleted);
+    // Undo is above the grid, which may be scrolled past it.
+    final notice = _deleteNoticeKey.currentContext;
+    if (notice == null || !notice.mounted) return;
+    await Scrollable.ensureVisible(
+      notice,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : WallyMotion.standard,
+      curve: WallyMotion.easeOut,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    );
+  });
+
+  Future<void> _onUndoDelete() => _whileBusy(() async {
+    final deleted = _lastDeleted;
+    if (deleted == null) return;
+    await ref.read(sortServiceProvider).undo(deleted.token);
+    if (!mounted) return;
+    widget.onLastSortChanged(_last);
+    setState(() => _lastDeleted = null);
   });
 
   Future<void> _onNewCategory(List<Category> activeCategories) async {
@@ -512,6 +559,11 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
     final semantic = WallyTheme.semanticOf(context);
     final past = _pastCount;
     final oneLine = MediaQuery.textScalerOf(context).scale(1) < 1.5;
+    final action = TextButton.styleFrom(
+      foregroundColor: WallyTheme.brandOf(context).primaryFill,
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -522,7 +574,13 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_hasCounterparty)
+          if (_deleting)
+            _DeleteNotice(
+              key: _deleteNoticeKey,
+              message: _lastDeleted?.message,
+              onUndo: _onUndoDelete,
+            )
+          else if (_hasCounterparty)
             SwitchListTile(
               key: const ValueKey('sort_always_switch'),
               contentPadding: EdgeInsets.zero,
@@ -558,18 +616,43 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Pick a category', style: theme.textTheme.titleSmall),
-              TextButton.icon(
-                key: const ValueKey('sort_new_category_tile'),
-                onPressed: () => _onNewCategory(categories),
-                style: TextButton.styleFrom(
-                  foregroundColor: WallyTheme.brandOf(context).primaryFill,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                icon: const Icon(Icons.add),
-                label: const Text('New category'),
+              Text(
+                _deleting ? 'Tap one to delete it' : 'Pick a category',
+                style: theme.textTheme.titleSmall,
               ),
+              if (_deleting)
+                TextButton(
+                  key: const ValueKey('sort_delete_category_done'),
+                  onPressed: () => _setDeleting(false),
+                  style: action,
+                  child: const Text('Done'),
+                )
+              else
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: TextButton.icon(
+                        key: const ValueKey('sort_new_category_tile'),
+                        onPressed: () => _onNewCategory(categories),
+                        style: action,
+                        icon: const Icon(Icons.add),
+                        label: const Text('New category'),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('sort_delete_category_button'),
+                      tooltip: 'Delete a category',
+                      onPressed: () => _setDeleting(true),
+                      color: semantic.mutedText,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ],
+                ),
             ],
           ),
           SortCategoryGrid(
@@ -582,8 +665,58 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
                   c,
             ],
             suggestedIds: _suggestedIds,
-            onTap: _onTapCategory,
+            deleting: _deleting,
+            onTap: _deleting
+                ? (category, _) => _onDeleteCategory(category)
+                : _onTapCategory,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Says what deleting does, then what was deleted, with a way back. It stands
+/// where the "Always" switch was and is as tall, so the grid stays put.
+class _DeleteNotice extends StatelessWidget {
+  const _DeleteNotice({super.key, required this.message, required this.onUndo});
+
+  /// Null until something is deleted.
+  final String? message;
+  final VoidCallback onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final message = this.message;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 72),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                message ?? 'Payments already sorted into it keep its name.',
+                style: message == null
+                    ? theme.textTheme.bodyMedium?.copyWith(
+                        color: WallyTheme.semanticOf(context).mutedText,
+                      )
+                    : theme.textTheme.bodyMedium,
+              ),
+            ),
+          ),
+          if (message != null)
+            TextButton(
+              key: const ValueKey('sort_delete_category_undo'),
+              onPressed: onUndo,
+              style: TextButton.styleFrom(
+                foregroundColor: WallyTheme.brandOf(context).primaryFill,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: const Text('Undo'),
+            ),
         ],
       ),
     );
