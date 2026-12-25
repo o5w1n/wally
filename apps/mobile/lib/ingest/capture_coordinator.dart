@@ -169,6 +169,7 @@ class CaptureCoordinator {
     );
 
     final upgraded = await _pipeline.reparseUnrecognised();
+    await _pipeline.refileByReference();
     final failed = liveFailed + inboxSummary.failed;
     // Holding the checkpoint back makes the next catch-up retry failed messages.
     if (failed == 0) {

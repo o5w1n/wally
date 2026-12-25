@@ -36,10 +36,15 @@ class SortUndoToken extends UndoToken {
   final String? createdRuleId;
   final List<String> restoredRuleIds;
 
+  /// How many past sends went where their own reference said, not to the
+  /// category the rule is for.
+  final int movedByReference;
+
   const SortUndoToken({
     required this.snapshots,
     this.createdRuleId,
     this.restoredRuleIds = const [],
+    this.movedByReference = 0,
   });
 }
 
@@ -231,6 +236,7 @@ class SortService {
         snapshots: [...snapshots, ...ruleBatch.snapshots],
         createdRuleId: ruleBatch.createdRuleId,
         restoredRuleIds: ruleBatch.restoredRuleIds,
+        movedByReference: ruleBatch.movedByReference,
       );
     });
   }
@@ -267,6 +273,7 @@ class SortService {
           ...baseToken.restoredRuleIds,
           ...ruleBatch.restoredRuleIds,
         ],
+        movedByReference: ruleBatch.movedByReference,
       );
     });
   }
@@ -488,6 +495,7 @@ class SortService {
         List<PriorTxnSnapshot> snapshots,
         String createdRuleId,
         List<String> restoredRuleIds,
+        int movedByReference,
       })> _createRuleAndRecategoriseBatch({
     required Transaction txn,
     required String categoryId,
@@ -526,9 +534,19 @@ class SortService {
       excludeTxnId: txn.id,
     );
 
+    final slugToCategoryId = await db.categoryDao.slugToIdMap();
     final batchSnapshots = <PriorTxnSnapshot>[];
+    var movedByReference = 0;
     for (final target in batchTargets) {
-      if (target.categoryId == categoryId) continue;
+      final newCategoryId = target.direction == Direction.outflow
+          ? Categoriser.ruleOrReference(
+              ruleCategoryId: categoryId,
+              reference: target.reference,
+              slugToCategoryId: slugToCategoryId,
+            )
+          : categoryId;
+      if (target.categoryId == newCategoryId) continue;
+      if (newCategoryId != categoryId) movedByReference++;
       batchSnapshots.add(
         PriorTxnSnapshot(
           id: target.id,
@@ -542,7 +560,7 @@ class SortService {
       await (db.update(db.transactions)..where((t) => t.id.equals(target.id)))
           .write(
         TransactionsCompanion(
-          categoryId: Value(categoryId),
+          categoryId: Value(newCategoryId),
           updatedAt: Value(now),
         ),
       );
@@ -552,6 +570,7 @@ class SortService {
       snapshots: batchSnapshots,
       createdRuleId: ruleId,
       restoredRuleIds: supersededIds,
+      movedByReference: movedByReference,
     );
   }
 }

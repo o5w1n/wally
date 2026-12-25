@@ -369,6 +369,46 @@ class IngestionPipeline {
     return IngestOutcome.mergedExisting;
   }
 
+  /// Moves payments an "Always" rule filed before references counted. Only ones
+  /// still in the rule's category move, and never one the user sorted.
+  ///
+  /// Returns how many moved. Running it again changes nothing.
+  Future<int> refileByReference() {
+    return db.transaction(() async {
+      final rules = await db.categoryDao.listActiveRules();
+      if (rules.isEmpty) return 0;
+      final slugToCategoryId = await db.categoryDao.slugToIdMap();
+      var moved = 0;
+      for (final txn
+          in await db.transactionDao.listUneditedSendsWithReference()) {
+        final ruleCategoryId = Categoriser.ruleCategoryFor(
+          counterpartyId: txn.counterpartyId,
+          counterpartyName: txn.counterpartyName,
+          rules: rules,
+        );
+        if (ruleCategoryId == null || ruleCategoryId != txn.categoryId) {
+          continue;
+        }
+        final categoryId = Categoriser.ruleOrReference(
+          ruleCategoryId: ruleCategoryId,
+          reference: txn.reference,
+          slugToCategoryId: slugToCategoryId,
+        );
+        if (categoryId == ruleCategoryId) continue;
+        await db.transactionDao.updateParsedFields(
+          txn.id,
+          TransactionsCompanion(
+            categoryId: Value(categoryId),
+            updatedAt: Value(_nowUtcMs()),
+          ),
+        );
+        moved += 1;
+      }
+      WallyLogger.info('ingest', 'refiled=$moved');
+      return moved;
+    });
+  }
+
   Future<String> _resolveCategoryId(ParsedTransaction txn) async {
     final rules = await db.categoryDao.listActiveRules();
     final slugToCategoryId = await db.categoryDao.slugToIdMap();
@@ -376,6 +416,7 @@ class IngestionPipeline {
       type: txn.type,
       counterpartyId: txn.counterpartyId,
       counterpartyName: txn.counterpartyName,
+      reference: txn.reference,
       rules: rules,
       slugToCategoryId: slugToCategoryId,
     );

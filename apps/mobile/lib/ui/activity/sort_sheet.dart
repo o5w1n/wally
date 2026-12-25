@@ -275,7 +275,10 @@ class _SortSheetState extends ConsumerState<_SortSheet> {
     final moved = token.snapshots.length - 1;
     final sort = (
       token: token,
-      message: moved > 0
+      message: token.movedByReference > 0
+          // Some went where their own reference said.
+          ? '$moved past ${moved == 1 ? 'send' : 'sends'} sorted too'
+          : moved > 0
           ? '$moved past ${moved == 1 ? 'send' : 'sends'} moved to ${cat.name}'
           : always
           ? 'Always using ${cat.name} for $_counterpartyLabel'

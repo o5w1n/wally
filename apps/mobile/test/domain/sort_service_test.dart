@@ -143,6 +143,31 @@ void main() {
       expect(await db.categoryDao.listActiveRules(), hasLength(1));
     });
 
+    test('"Always" sorts past sends by their own reference when it is clear', () async {
+      await insertTransferOut(id: 't1', counterpartyName: 'TELECEL PUSH');
+      await insertTransferOut(
+        id: 't2',
+        counterpartyName: 'TELECEL PUSH',
+        reference: 'Food',
+      );
+      await insertTransferOut(id: 't3', counterpartyName: 'TELECEL PUSH');
+
+      final token = await sortService.sort(
+        't1',
+        DefaultCategoryIds.utilitiesBills,
+        saveRule: true,
+      );
+      Future<String> at(String id) async =>
+          (await db.transactionDao.findById(id))!.categoryId;
+      expect(await at('t2'), DefaultCategoryIds.foodMarket);
+      expect(await at('t3'), DefaultCategoryIds.utilitiesBills);
+      expect(token.snapshots, hasLength(3));
+      expect(token.movedByReference, 1);
+
+      expect(await sortService.undo(token), UndoResult.applied);
+      expect(await at('t2'), DefaultCategoryIds.notSortedYet);
+    });
+
     test('deleting a category takes its rules along, and undo brings both back', () async {
       await insertTransferOut(id: 't1', counterpartyName: 'TELECEL PUSH');
       await sortService.sort(

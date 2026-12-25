@@ -217,6 +217,18 @@ class TransactionDao extends DatabaseAccessor<WallyDatabase>
     return math.max(0, pool);
   }
 
+  /// Money sent that Wally filed by itself and that carries a reference.
+  Future<List<Transaction>> listUneditedSendsWithReference() {
+    return (select(transactions)..where(
+          (t) =>
+              t.deletedAt.isNull() &
+              t.userEdited.equals(false) &
+              t.direction.equalsValue(Direction.outflow) &
+              t.reference.isNotNull(),
+        ))
+        .get();
+  }
+
   Future<List<Transaction>> listUneditedForCounterparty({
     String? counterpartyId,
     String? counterpartyName,

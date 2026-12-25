@@ -160,7 +160,9 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
       if (appState.smsPermissionState == SmsPermissionState.granted) {
         await ref.read(scanProgressProvider.notifier).runCatchUp();
       } else {
-        await ref.read(ingestionPipelineProvider).reparseUnrecognised();
+        final pipeline = ref.read(ingestionPipelineProvider);
+        await pipeline.reparseUnrecognised();
+        await pipeline.refileByReference();
         if (!mounted) return;
         if (appState.smsPermissionState == SmsPermissionState.denied ||
             appState.smsPermissionState == SmsPermissionState.revoked ||

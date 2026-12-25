@@ -231,6 +231,102 @@ void main() {
     });
   });
 
+  group('A clear reference beats an "Always" rule (spec 7.5)', () {
+    Future<String> file(
+      String? reference, {
+      String rule = DefaultCategoryIds.utilitiesBills,
+      TransactionType type = TransactionType.transferOut,
+    }) async => Categoriser.categorise(
+      type: type,
+      counterpartyName: 'TELECEL PUSH',
+      reference: reference,
+      rules: [
+        CategoryRule(
+          id: 'r',
+          matchField: MatchField.counterpartyName,
+          matchValue: 'telecel push',
+          categoryId: rule,
+          createdAt: 1,
+        ),
+      ],
+      slugToCategoryId: await db.categoryDao.slugToIdMap(),
+    );
+
+    test('only when it names one spending category', () async {
+      expect(await file('Food'), DefaultCategoryIds.foodMarket);
+      expect(await file('food/market'), DefaultCategoryIds.foodMarket);
+      expect(await file('Electricity'), DefaultCategoryIds.utilitiesBills);
+      for (final unclear in [null, '', 'John', 'food and taxi', 'salary']) {
+        expect(await file(unclear), DefaultCategoryIds.utilitiesBills);
+      }
+    });
+
+    test('but not for money in, or a rule into Transfers', () async {
+      expect(
+        await file('Food', type: TransactionType.transferIn),
+        DefaultCategoryIds.utilitiesBills,
+      );
+      expect(
+        await file('Food', rule: DefaultCategoryIds.transfers),
+        DefaultCategoryIds.transfers,
+      );
+    });
+
+    test('a deleted category is not brought back by a reference', () async {
+      await db.categoryDao.softDeleteCategory(DefaultCategoryIds.foodMarket, 1);
+      expect(await file('Food'), DefaultCategoryIds.utilitiesBills);
+    });
+
+    test('ones a rule already misfiled move once, except by hand', () async {
+      Future<void> add(String id, String reference, {bool edited = false}) =>
+          db.transactionDao.insertTransaction(
+            TransactionsCompanion.insert(
+              id: id,
+              provider: 'MTN_MOMO',
+              dedupKey: id,
+              type: const Value(TransactionType.transferOut),
+              direction: Direction.outflow,
+              amountPesewas: 3600,
+              counterpartyName: const Value('TELECEL PUSH'),
+              reference: Value(reference),
+              occurredAt: 1,
+              categoryId: DefaultCategoryIds.utilitiesBills,
+              source: TxnSource.smsBackfill,
+              userEdited: Value(edited),
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      await add('food', 'Food');
+      await add('power', 'Electricity');
+      await add('byHand', 'Food', edited: true);
+      final pipeline = IngestionPipeline(
+        db: db,
+        nowUtcMs: nowUtcMs,
+        nextId: nextId,
+      );
+      expect(await pipeline.refileByReference(), 0, reason: 'no rule');
+
+      await db.categoryDao.insertRule(
+        CategoryRulesCompanion.insert(
+          id: 'r',
+          matchField: MatchField.counterpartyName,
+          matchValue: 'telecel push',
+          categoryId: DefaultCategoryIds.utilitiesBills,
+          createdAt: 1,
+        ),
+      );
+      expect(await pipeline.refileByReference(), 1);
+      expect(await pipeline.refileByReference(), 0);
+
+      Future<String> at(String id) async =>
+          (await db.transactionDao.findById(id))!.categoryId;
+      expect(await at('food'), DefaultCategoryIds.foodMarket);
+      expect(await at('power'), DefaultCategoryIds.utilitiesBills);
+      expect(await at('byHand'), DefaultCategoryIds.utilitiesBills);
+    });
+  });
+
   group('IngestionPipeline', () {
     test('1. blank body or non-allowlisted sender throws ArgumentError', () async {
       final pipeline = IngestionPipeline(
