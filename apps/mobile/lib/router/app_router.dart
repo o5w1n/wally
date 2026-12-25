@@ -169,6 +169,12 @@ GoRouter createWallyRouter({
                   return ActivityScreen(
                     initialTab: tab,
                     initialCategoryId: categoryId,
+                    initialCycleOffset:
+                        int.tryParse(
+                          state.uri.queryParameters['cycle'] ?? '',
+                        ) ??
+                        0,
+                    request: state.extra,
                   );
                 },
               ),

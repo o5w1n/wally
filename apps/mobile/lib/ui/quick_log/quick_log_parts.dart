@@ -258,7 +258,8 @@ class QuickLogAmountField extends StatelessWidget {
                 ? theme.textTheme.headlineMedium
                 : theme.textTheme.headlineLarge)
             ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-    final labelStyle = theme.textTheme.bodyMedium?.copyWith(color: muted);
+    // Material draws a floating label at three quarters of this.
+    final labelStyle = theme.textTheme.bodyLarge?.copyWith(color: muted);
     return TextField(
       key: fieldKey,
       controller: controller,
@@ -274,7 +275,10 @@ class QuickLogAmountField extends StatelessWidget {
         floatingLabelStyle: labelStyle,
         hintText: '0.00',
         hintStyle: amountStyle?.copyWith(color: muted),
+        filled: false,
         border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
         contentPadding: const EdgeInsets.symmetric(vertical: 8),
       ),
       onChanged: (_) => onChanged(),
@@ -315,7 +319,11 @@ class QuickLogNoteRow extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyLarge,
               decoration: const InputDecoration(
                 labelText: 'Note',
+                filled: false,
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(vertical: 8),
               ),
             ),
           ),

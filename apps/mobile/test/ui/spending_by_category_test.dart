@@ -1,4 +1,7 @@
+import 'dart:ui' show Paragraph;
+
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,122 +9,33 @@ import 'package:wally_mobile/app.dart';
 import 'package:wally_mobile/data/db/default_categories.dart';
 import 'package:wally_mobile/data/db/tables.dart';
 import 'package:wally_mobile/data/db/wally_database.dart';
-import 'package:wally_mobile/domain/category_spending.dart';
-import 'package:wally_mobile/ingest/sms_bridge.dart';
 import 'package:wally_mobile/providers/app_providers.dart';
 import 'package:wally_mobile/providers/daily_loop_providers.dart';
 import 'package:wally_mobile/ui/shared/wally_mascot.dart';
+import 'package:wally_mobile/ui/spending/spending_ring.dart';
 import 'package:wally_mobile/ui/theme/category_colors.dart';
 import 'package:wally_mobile/ui/theme/wally_theme.dart';
 import 'package:wally_parser/wally_parser.dart';
 
-class _NoopSmsBridge implements SmsBridge {
-  @override
-  Future<bool> checkPermission() async => true;
-
-  @override
-  Future<PermissionRequestOutcome> requestPermission() async =>
-      PermissionRequestOutcome.granted;
-
-  @override
-  Future<bool> openAppSettings() async => true;
-
-  @override
-  Future<int> openInboxCursor({
-    required List<String> senders,
-    int? sinceUtcMs,
-  }) async => 0;
-
-  @override
-  Future<List<InboxSmsRecord>> nextInboxPage({int pageSize = 200}) async =>
-      const [];
-
-  @override
-  Future<void> closeInboxCursor() async {}
-
-  @override
-  Future<List<PendingSmsRecord>> stagePendingSms() async => const [];
-
-  @override
-  Future<void> ackPendingSms() async {}
-
-  @override
-  Future<void> scheduleDailyCatchUp() async {}
-
-  @override
-  Future<bool> checkNotificationPermission() async => true;
-
-  @override
-  Future<bool> requestNotificationPermission() async => true;
-
-  @override
-  Future<bool> openNotificationSettings() async => true;
-
-  @override
-  Future<void> postToSortNotification({
-    required String txnId,
-    required String amountFormatted,
-    String? counterpartyName,
-    bool hideAmounts = false,
-    List<NotificationCategoryOption> suggestions = const [],
-  }) async {}
-
-  @override
-  Future<void> postSortedConfirmationNotification({
-    required String categoryName,
-    required NotificationUndoSnapshot undoSnapshot,
-  }) async {}
-
-  @override
-  Future<void> cancelToSortNotification(String txnId) async {}
-
-  @override
-  Future<PendingNotificationAction?> consumePendingNotificationAction() async =>
-      null;
-
-  @override
-  Future<void> completeNotificationAction({
-    required bool success,
-    bool databaseChanged = false,
-    String? txnId,
-  }) async {}
-
-  @override
-  Stream<String?> get externalDatabaseChanges => const Stream.empty();
-
-  @override
-  Future<String?> consumeInitialSortTxnId() async => null;
-
-  @override
-  Future<void> shareText({required String text, String? subject}) async {}
-
-  @override
-  Future<void> shareFile({
-    required String filePath,
-    required String mimeType,
-    String? subject,
-  }) async {}
-
-  @override
-  Future<void> clearPendingSmsQueue() async {}
-
-  @override
-  Future<bool> canAuthenticateBiometric() async => false;
-
-  @override
-  Future<bool> authenticateBiometric({required String reason}) async => false;
-
-  @override
-  Future<void> setScreenSecure({required bool secure}) async {}
-
-  @override
-  Future<void> completeLiveDrain({required bool success}) async {}
-}
+import '../support/fake_sms_bridge.dart';
+import '../support/montserrat.dart';
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance();
   final lb = b.computeLuminance();
   return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
+}
+
+/// Notes how wide each label is as it's drawn.
+class _LabelCanvas implements Canvas {
+  final widths = <double>[];
+
+  @override
+  void drawParagraph(Paragraph paragraph, Offset offset) =>
+      widths.add(paragraph.longestLine);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }
 
 void main() {
@@ -161,7 +75,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          smsBridgeProvider.overrideWithValue(_NoopSmsBridge()),
+          smsBridgeProvider.overrideWithValue(FakeSmsBridge()),
           clockProvider.overrideWithValue(() => fixedNow),
         ],
         child: const WallyApp(),
@@ -261,140 +175,352 @@ void main() {
     }
   });
 
-  testWidgets(
-    'Spending by category renders donut, 14-day bars, exact slice sum, and 2-tap drill-down',
-    (tester) async {
-      await db.budgetPlanDao.updatePlan(budgetPesewas: 20000, cycleStartDay: 1);
-      await seedSampleCycleSpending();
+  Finder k(String key) => find.byKey(ValueKey(key));
+  Finder row(String id) => k('spending_row_$id');
+  const food = DefaultCategoryIds.foodMarket;
 
-      final rows = await db.transactionDao.listActiveInRange(
-        DateTime.utc(2026, 12, 1).millisecondsSinceEpoch,
-        DateTime.utc(2027, 1, 1).millisecondsSinceEpoch,
-      );
-      final summary = CategorySpending.computeFromRows(rows);
-      expect(
-        summary.items.fold<int>(0, (s, i) => s + i.amountPesewas),
-        summary.totalCategorizedSpendPesewas,
-      );
-      expect(summary.totalCategorizedSpendPesewas, 10000);
-
-      await pumpApp(tester);
-      await tester.tap(find.byKey(const ValueKey('today_momo_balance_row')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('spending_by_category_screen')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('spending_chart_card')), findsOneWidget);
-      expect(find.byKey(const ValueKey('spending_daily_bars')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('spending_donut_chart')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('spending_exclusions_note')),
-        findsOneWidget,
-      );
-
-      // Money out and what is left add up to the GH₵200 budget: 100.00 by
-      // category plus 50.00 withdrawn as cash.
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('spending_summary_card')),
-          matching: find.text('GH₵150.00'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('money out'), findsOneWidget);
-      expect(find.text('GH₵50 left of GH₵200'), findsOneWidget);
-
-      // Donut total + ledger-accurate legend rows.
-      expect(find.text('GH₵100'), findsOneWidget);
-      expect(find.text('GH₵75.35'), findsOneWidget);
-      expect(find.text('GH₵24.65'), findsOneWidget);
-      expect(find.text('75%'), findsOneWidget);
-      expect(find.text('25%'), findsOneWidget);
-      expect(find.text('Today · GH₵75.35'), findsOneWidget);
-
-      // 1st tap selects row + highlights left accent bar + updates donut centre.
-      final foodRow = find.byKey(const ValueKey('spending_cat_food_market'));
-      await tester.ensureVisible(foodRow);
-      await tester.pumpAndSettle();
-      await tester.tap(foodRow);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('spending_by_category_screen')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('spending_cat_accent_food_market')),
-        findsOneWidget,
-      );
-      expect(find.text('Food & Market'), findsAtLeastNWidgets(2));
-
-      // Tapping donut centre clears selection back to rest state.
-      final donutFinder = find.byKey(const ValueKey('spending_donut_chart'));
-      await tester.ensureVisible(donutFinder);
-      await tester.pumpAndSettle();
-      await tester.tapAt(tester.getCenter(donutFinder));
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('spending_cat_accent_food_market')),
-        findsNothing,
-      );
-      expect(find.text('By category'), findsOneWidget);
-
-      // Selecting on 1st tap and drilling down on 2nd tap opens filtered Activity.
-      await tester.ensureVisible(foodRow);
-      await tester.pumpAndSettle();
-      await tester.tap(foodRow);
-      await tester.pumpAndSettle();
-      await tester.tap(foodRow);
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const ValueKey('activity_screen')), findsOneWidget);
-      expect(find.text('Filter · 1'), findsOneWidget);
-      expect(find.byKey(const ValueKey('txn_row_sp-food')), findsOneWidget);
-      expect(find.byKey(const ValueKey('txn_row_sp-health')), findsNothing);
-    },
+  Future<void> pay(
+    String id,
+    DateTime at,
+    int amount,
+    String categoryId, {
+    int fee = 0,
+    bool fromCash = false,
+  }) => db.transactionDao.insertTransaction(
+    TransactionsCompanion.insert(
+      id: id,
+      provider: 'MANUAL',
+      dedupKey: 'MANUAL|$id',
+      direction: Direction.outflow,
+      amountPesewas: amount,
+      feePesewas: Value(fee),
+      drawFromCashPool: Value(fromCash),
+      note: Value(id),
+      occurredAt: at.millisecondsSinceEpoch,
+      categoryId: categoryId,
+      source: TxnSource.manual,
+      createdAt: at.millisecondsSinceEpoch,
+      updatedAt: at.millisecondsSinceEpoch,
+    ),
   );
 
-  testWidgets(
-    'Spending by category supports donut slice tap, balance blur, reduced motion, and Wally empty state',
-    (tester) async {
-      await pumpApp(tester, disableAnimations: true);
+  Future<void> openSpending(
+    WidgetTester tester, {
+    bool disableAnimations = false,
+  }) async {
+    await pumpApp(tester, disableAnimations: disableAnimations);
+    await tester.tap(k('today_momo_balance_row'));
+    await tester.pumpAndSettle();
+    expect(k('spending_by_category_screen'), findsOneWidget);
+  }
 
-      // Empty cycle shows standalone Wally mascot.
-      await tester.tap(find.byKey(const ValueKey('today_momo_balance_row')));
-      await tester.pumpAndSettle();
-      expect(find.byType(WallyMascot), findsOneWidget);
+  Future<void> tapRow(WidgetTester tester, String id) async {
+    await tester.ensureVisible(row(id));
+    await tester.pumpAndSettle();
+    await tester.tap(row(id));
+    await tester.pumpAndSettle();
+  }
 
-      // Seed spending and turn on balance blur.
-      await seedSampleCycleSpending();
-      await db.appStateDao.setBalanceBlur(true);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('spending_donut_chart')),
-        findsOneWidget,
-      );
-      expect(find.text('Today · GH₵ ••••'), findsOneWidget);
-      expect(find.text('GH₵75.35'), findsNothing);
-
-      // Tap right side of donut ring (1st slice = Food & Market).
-      final donut = find.byKey(const ValueKey('spending_donut_chart'));
-      await tester.ensureVisible(donut);
-      await tester.pumpAndSettle();
-      final rect = tester.getRect(donut);
-      await tester.tapAt(Offset(rect.right - 33, rect.center.dy));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('spending_cat_accent_food_market')),
-        findsOneWidget,
-      );
-    },
+  Finder total(String text) => find.descendant(
+    of: k('spending_total'),
+    matching: find.textContaining(text, findRichText: true),
   );
+
+  testWidgets('one total, with cash and fees among the rows', (tester) async {
+    await db.budgetPlanDao.updatePlan(budgetPesewas: 20000, cycleStartDay: 1);
+    await seedSampleCycleSpending();
+    await openSpending(tester);
+
+    expect(total('150.00'), findsOneWidget);
+    expect(total('75%'), findsOneWidget);
+    expect(total('of GH₵200'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: row(DefaultCategoryIds.cash),
+        matching: find.text('GH₵50.00'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Cash withdrawn'), findsOneWidget);
+    expect(k('spending_earlier_cash'), findsNothing);
+    // Today's figure is read out before a day is picked.
+    expect(
+      find.descendant(
+        of: k('spending_day_reading'),
+        matching: find.text('GH₵75.35'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a row lights its slice, then opens its payments', (
+    tester,
+  ) async {
+    await seedSampleCycleSpending();
+    await openSpending(tester);
+    await tapRow(tester, food);
+    expect(find.text('50% · Tap to open'), findsOneWidget);
+
+    // The middle of the ring clears it.
+    await tester.ensureVisible(k('spending_ring'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(k('spending_ring')));
+    await tester.pumpAndSettle();
+    expect(find.text('50% · Tap to open'), findsNothing);
+
+    // Food is the first slice, on the right of the ring.
+    final ring = tester.getRect(k('spending_ring'));
+    await tester.tapAt(ring.center + const Offset(97, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('50% · Tap to open'), findsOneWidget);
+
+    await tapRow(tester, food);
+    expect(k('activity_screen'), findsOneWidget);
+    expect(k('txn_row_sp-food'), findsOneWidget);
+    expect(k('txn_row_sp-health'), findsNothing);
+  });
+
+  testWidgets('a category in November opens November, every time', (
+    tester,
+  ) async {
+    await pay('dec', DateTime.utc(2026, 12, 20, 9), 1000, food);
+    await pay('nov', DateTime.utc(2026, 11, 20, 9), 2000, food);
+    await openSpending(tester);
+    for (final (option, shown, hidden) in [
+      (1, 'nov', 'dec'),
+      (0, 'dec', 'nov'),
+    ]) {
+      await tester.tap(k('spending_month_button'));
+      await tester.pumpAndSettle();
+      await tester.tap(k('cycle_option_$option'));
+      await tester.pumpAndSettle();
+      await tapRow(tester, food);
+      await tapRow(tester, food);
+      expect(k('txn_row_$shown'), findsOneWidget);
+      expect(k('txn_row_$hidden'), findsNothing);
+      await tester.tap(k('nav_today'));
+      await tester.pumpAndSettle();
+      await tester.tap(k('today_momo_balance_row'));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('a month picked after following a link survives a tab switch', (
+    tester,
+  ) async {
+    await pay('dec', DateTime.utc(2026, 12, 20, 9), 1000, food);
+    await pay('nov', DateTime.utc(2026, 11, 20, 9), 2000, food);
+    await openSpending(tester);
+    await tapRow(tester, food);
+    await tapRow(tester, food);
+    expect(k('txn_row_dec'), findsOneWidget);
+    await tester.tap(k('activity_month_button'));
+    await tester.pumpAndSettle();
+    await tester.tap(k('cycle_option_1'));
+    await tester.pumpAndSettle();
+    await tester.tap(k('nav_today'));
+    await tester.pumpAndSettle();
+    await tester.tap(k('nav_activity'));
+    await tester.pumpAndSettle();
+    expect(k('txn_row_nov'), findsOneWidget);
+    expect(k('txn_row_dec'), findsNothing);
+  });
+
+  testWidgets('a link clears a search and filter left on Activity', (
+    tester,
+  ) async {
+    await pay('dec', DateTime.utc(2026, 12, 20, 9), 1000, food);
+    await openSpending(tester);
+    await tapRow(tester, food);
+    await tapRow(tester, food);
+    await tester.tap(k('activity_search_button'));
+    await tester.pumpAndSettle();
+    await tester.enterText(k('activity_search_field'), 'zzz');
+    await tester.pumpAndSettle();
+    expect(k('txn_row_dec'), findsNothing);
+    await tester.tap(k('nav_today'));
+    await tester.pumpAndSettle();
+    await tester.tap(k('today_momo_balance_row'));
+    await tester.pumpAndSettle();
+    await tapRow(tester, food);
+    await tapRow(tester, food);
+    expect(k('txn_row_dec'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("cash from an earlier month comes off, and isn't an empty page", (
+    tester,
+  ) async {
+    await pay(
+      'out',
+      DateTime.utc(2026, 11, 20),
+      50000,
+      DefaultCategoryIds.cash,
+    );
+    await pay('w', DateTime.utc(2026, 12, 2), 5000, food, fromCash: true);
+    await openSpending(tester);
+    expect(k('spending_empty'), findsNothing);
+    expect(total('0.00'), findsOneWidget);
+    await tester.ensureVisible(k('spending_earlier_cash'));
+    expect(
+      find.descendant(
+        of: k('spending_earlier_cash'),
+        matching: find.text('-GH₵50.00'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('says how much cash was already logged, and what fees cost', (
+    tester,
+  ) async {
+    await pay(
+      'out',
+      DateTime.utc(2026, 12, 1),
+      30000,
+      DefaultCategoryIds.cash,
+      fee: 300,
+    );
+    await pay('w', DateTime.utc(2026, 12, 2), 1500, food, fromCash: true);
+    await openSpending(tester);
+    expect(find.text('94%\nless GH₵15.00 logged'), findsOneWidget);
+
+    // Fees sit on other payments, so there is nothing to open.
+    await tapRow(tester, DefaultCategoryIds.fees);
+    expect(find.textContaining('Tap to open'), findsNothing);
+    await tapRow(tester, DefaultCategoryIds.fees);
+    expect(k('spending_by_category_screen'), findsOneWidget);
+  });
+
+  testWidgets('a row inside Other lights Other', (tester) async {
+    final spend = (await db.select(db.categories).get())
+        .where((c) => c.kind == CategoryKind.spend)
+        .where((c) => c.id != DefaultCategoryIds.notSortedYet)
+        .take(9)
+        .toList();
+    for (final (i, c) in spend.indexed) {
+      await pay('p$i', DateTime.utc(2026, 12, 3), 10000 - i * 1000, c.id);
+    }
+    await openSpending(tester);
+    await tapRow(tester, spend.last.id);
+    final ring = tester.widget<SpendingRing>(k('spending_ring_chart'));
+    expect(ring.slices, hasLength(7));
+    expect(ring.slices.last.name, 'Other');
+    expect(ring.selectedId, ring.slices.last.id);
+
+    // Only the ring's label says what that slice is, so it keeps its name.
+    await tester.tapAt(tester.getCenter(k('spending_ring')));
+    await tester.pumpAndSettle();
+    final paint = find.descendant(
+      of: k('spending_ring'),
+      matching: find.byType(CustomPaint),
+    );
+    final canvas = _LabelCanvas();
+    tester
+        .widget<CustomPaint>(paint)
+        .painter!
+        .paint(canvas, tester.getSize(paint));
+    expect(canvas.widths, hasLength(greaterThan(4)));
+    // 'Other 12%' is far wider than any percentage on its own.
+    expect(canvas.widths.first, greaterThan(canvas.widths.last * 1.8));
+  });
+
+  testWidgets('over budget says by how much', (tester) async {
+    await db.budgetPlanDao.updatePlan(budgetPesewas: 10000, cycleStartDay: 1);
+    await seedSampleCycleSpending();
+    await openSpending(tester);
+    expect(total('150%'), findsOneWidget);
+    expect(total('Over by GH₵50.00'), findsOneWidget);
+  });
+
+  testWidgets('hidden amounts stay hidden, and an empty month shows Wally', (
+    tester,
+  ) async {
+    await db.budgetPlanDao.updatePlan(budgetPesewas: 20000, cycleStartDay: 1);
+    await openSpending(tester, disableAnimations: true);
+    expect(k('spending_empty'), findsOneWidget);
+    expect(find.byType(WallyMascot), findsOneWidget);
+
+    await seedSampleCycleSpending();
+    await db.appStateDao.setBalanceBlur(true);
+    await tester.pumpAndSettle();
+    expect(k('spending_ring'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'GH₵\d')), findsNothing);
+    await tapRow(tester, food);
+    expect(find.textContaining(RegExp(r'GH₵\d')), findsNothing);
+  });
+
+  testWidgets('picking a day changes the reading, not the ring', (
+    tester,
+  ) async {
+    await seedSampleCycleSpending();
+    await openSpending(tester);
+    await tester.tap(k('spending_previous_day'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: k('spending_day_reading'),
+        matching: find.text('Yesterday'),
+      ),
+      findsOneWidget,
+    );
+    expect(total('150.00'), findsOneWidget);
+  });
+
+  for (final (width, scale) in [
+    (320.0, 1.0),
+    (360.0, 1.0),
+    (360.0, 1.15),
+    (411.0, 1.15),
+    (411.0, 1.3),
+    (360.0, 2.0),
+  ]) {
+    testWidgets('the total is readable at ${width}dp and ${scale}x text', (
+      tester,
+    ) async {
+      await tester.runAsync(loadMontserrat);
+      await db.budgetPlanDao.updatePlan(
+        budgetPesewas: 100000,
+        cycleStartDay: 1,
+      );
+      await pay('big', DateTime.utc(2026, 12, 3), 1256485, food);
+      await openSpending(tester);
+      tester.view.physicalSize = Size(width * 3, 2400);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      for (final line in ["You've spent", 'Over by GH₵11,564.85']) {
+        final text = find.descendant(
+          of: find.text(line),
+          matching: find.byType(RichText),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(text);
+        final shown = tester.getRect(text);
+        // Nothing squeezes the words below the size they were set at.
+        expect(shown.width, moreOrLessEquals(paragraph.size.width));
+        expect(
+          paragraph.text.style!.fontSize! * scale,
+          greaterThanOrEqualTo(12),
+        );
+      }
+      final inRing = find.descendant(
+        of: k('spending_ring'),
+        matching: k('spending_total'),
+      );
+      if (inRing.evaluate().isNotEmpty) {
+        final ring = tester.getRect(k('spending_ring'));
+        final hole = tester
+            .widgetList<SizedBox>(
+              find.ancestor(of: inRing, matching: find.byType(SizedBox)),
+            )
+            .first
+            .width!;
+        final box = tester.getRect(inRing);
+        expect(box.height, lessThanOrEqualTo(hole));
+        expect((box.center - ring.center).distance, lessThan(1));
+      }
+    });
+  }
 }

@@ -7,11 +7,11 @@ import '../../data/db/wally_database.dart';
 import '../../domain/accra_cycle.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
+import '../shared/cycle_picker.dart';
 import '../shared/enable_capture_sheet.dart';
 import '../theme/wally_theme.dart';
 import 'activity_all_tab.dart';
 import 'activity_filter_sheet.dart';
-import 'activity_month_header.dart';
 import 'activity_queue_tabs.dart';
 import 'activity_widgets.dart';
 
@@ -21,10 +21,19 @@ class ActivityScreen extends ConsumerStatefulWidget {
     super.key,
     this.initialTab = 'all',
     this.initialCategoryId,
+    this.initialCycleOffset = 0,
+    this.request,
   });
 
   final String initialTab;
   final String? initialCategoryId;
+
+  /// 0 is the current cycle, -1 the one before it.
+  final int initialCycleOffset;
+
+  /// A new object each time a link opens this screen, so the same link works
+  /// again after the person has moved to another tab, filter or month.
+  final Object? request;
 
   @override
   ConsumerState<ActivityScreen> createState() => _ActivityScreenState();
@@ -57,6 +66,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
   void initState() {
     super.initState();
     _selectedCategoryId = widget.initialCategoryId;
+    _cycleOffset = widget.initialCycleOffset;
   }
 
   @override
@@ -80,14 +90,24 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
   @override
   void didUpdateWidget(covariant ActivityScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialTab != widget.initialTab) {
+    final asked = !identical(oldWidget.request, widget.request);
+    if (asked || oldWidget.initialTab != widget.initialTab) {
       final target = _tabIndexFor(widget.initialTab);
       if (_tabController.index != target) {
         _tabController.animateTo(target);
       }
     }
-    if (oldWidget.initialCategoryId != widget.initialCategoryId) {
+    if (asked || oldWidget.initialCategoryId != widget.initialCategoryId) {
       _selectedCategoryId = widget.initialCategoryId;
+    }
+    if (asked || oldWidget.initialCycleOffset != widget.initialCycleOffset) {
+      _cycleOffset = widget.initialCycleOffset;
+    }
+    if (asked) {
+      // Anything left over would hide the payments the link points at.
+      _directionFilter = ActivityDirectionFilter.all;
+      _searchController.clear();
+      _searchOpen = false;
     }
   }
 
@@ -96,20 +116,11 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
     setState(() => _searchOpen = false);
   }
 
-  Future<void> _pickCycle(DateTime nowUtc, int startDay) async {
-    final rows =
-        ref.read(transactionsStreamProvider).asData?.value ??
-        const <TransactionWithCategory>[];
+  Future<void> _pickCycle() async {
     final offset = await showCyclePickerSheet(
       context,
-      nowUtc: nowUtc,
-      cycleStartDay: startDay,
+      ref,
       currentOffset: _cycleOffset,
-      earliestUtcMs: rows.isEmpty
-          ? null
-          : rows
-                .map((row) => row.transaction.occurredAt)
-                .reduce((a, b) => a < b ? a : b),
     );
     if (offset == null || !mounted) return;
     setState(() => _cycleOffset = offset);
@@ -202,16 +213,19 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (onAll)
-                                  _MonthTitle(
+                                  MonthTitle(
+                                    key: const ValueKey(
+                                      'activity_month_button',
+                                    ),
                                     title: AccraCycle.formatTitle(
                                       cycle,
                                       startDay,
                                       nowUtc: nowUtc,
                                     ),
-                                    onTap: () => _pickCycle(nowUtc, startDay),
+                                    onTap: _pickCycle,
                                   )
                                 else
-                                  _MonthTitleBox(
+                                  MonthTitleBox(
                                     child: Semantics(
                                       header: true,
                                       child: Text(
@@ -308,70 +322,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen>
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Keeps the title row the same height on every tab.
-class _MonthTitleBox extends StatelessWidget {
-  const _MonthTitleBox({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        widthFactor: 1,
-        heightFactor: 1,
-        child: child,
-      ),
-    );
-  }
-}
-
-/// The month on show. Tap it to pick another.
-class _MonthTitle extends StatelessWidget {
-  const _MonthTitle({required this.title, required this.onTap});
-
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      header: true,
-      button: true,
-      label: title,
-      hint: 'Change month',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkWell(
-        key: const ValueKey('activity_month_button'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: _MonthTitleBox(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(Icons.expand_more, color: theme.colorScheme.onSurface),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -520,18 +470,7 @@ class _ActivitySearchRow extends StatelessWidget {
             decoration: InputDecoration(
               hintText: 'Search',
               prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: brand.raisedSurface,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(24),
-                borderSide: WallyTheme.cardOutline(context),
-              ),
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(24),
-                borderSide: BorderSide.none,
-              ),
             ),
           ),
         ),

@@ -645,31 +645,34 @@ void main() {
         find.byKey(const ValueKey('spending_by_category_screen')),
         findsOneWidget,
       );
-      expect(find.text('Dec 2026'), findsOneWidget);
-      expect(find.text('GH₵100.00'), findsOneWidget);
+      expect(find.text('December'), findsOneWidget);
       expect(find.text('75%'), findsOneWidget);
       expect(find.text('25%'), findsOneWidget);
 
       // Switch to previous cycle (Nov 2026).
-      await tester.tap(find.byKey(const ValueKey('spending_prev_cycle')));
-      await tester.pumpAndSettle();
-      expect(find.text('Nov 2026'), findsOneWidget);
+      Future<void> pickCycle(int option) async {
+        await tester.tap(find.byKey(const ValueKey('spending_month_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey('cycle_option_$option')));
+        await tester.pumpAndSettle();
+      }
+
+      await pickCycle(1);
+      expect(find.text('November'), findsOneWidget);
       expect(find.text('GH₵50.00'), findsWidgets);
       expect(find.text('100%'), findsOneWidget);
 
       // Switch back to Dec 2026, select Food & Market on 1st tap, then drill
       // down into Activity on 2nd tap (Wave 3 slice/row select -> drill-down).
-      await tester.tap(find.byKey(const ValueKey('spending_next_cycle')));
-      await tester.pumpAndSettle();
-      final foodRow = find.byKey(const ValueKey('spending_cat_food_market'));
+      await pickCycle(0);
+      final foodRow = find.byKey(
+        const ValueKey('spending_row_${DefaultCategoryIds.foodMarket}'),
+      );
       await tester.ensureVisible(foodRow);
       await tester.pumpAndSettle();
       await tester.tap(foodRow);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('spending_cat_accent_food_market')),
-        findsOneWidget,
-      );
+      expect(find.text('75% · Tap to open'), findsOneWidget);
       await tester.tap(foodRow);
       await tester.pumpAndSettle();
 

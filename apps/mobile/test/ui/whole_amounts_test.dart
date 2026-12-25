@@ -161,7 +161,7 @@ void main() {
       await tester.tap(spending);
       await tester.pumpAndSettle();
       expect(
-        find.byKey(const ValueKey('spending_exclusions_note')),
+        find.byKey(const ValueKey('spending_total')),
         findsOneWidget,
       );
       expect(brokenAmounts(tester), isEmpty, reason: 'Spending');

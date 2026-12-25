@@ -191,52 +191,13 @@ class _OnboardingBudgetScreenState
                                 fontSize: 16,
                                 color: brand.mutedInk,
                               ),
+                              errorText: _errorText,
                               prefixText: 'GH₵ ',
                               prefixStyle: TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w500,
                                 color: brand.mutedInk,
                               ),
-                              filled: true,
-                              fillColor: brand.raisedSurface,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 16,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide(
-                                  color: brand.subtleBorder,
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide(
-                                  color: brand.subtleBorder,
-                                ),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide(
-                                  color: brand.primaryFill,
-                                  width: 2,
-                                ),
-                              ),
-                              errorBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide(
-                                  color: theme.colorScheme.error,
-                                  width: 1.5,
-                                ),
-                              ),
-                              focusedErrorBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(24),
-                                borderSide: BorderSide(
-                                  color: theme.colorScheme.error,
-                                  width: 2,
-                                ),
-                              ),
-                              errorText: _errorText,
                             ),
                             onChanged: (_) {
                               setState(() {

@@ -321,10 +321,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
             TextField(
               key: const ValueKey('category_name_field'),
               controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Category name',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(labelText: 'Category name'),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 16),
