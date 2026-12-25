@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/daily_reminder.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/daily_loop_providers.dart';
 import '../activity/sort_sheet.dart';
@@ -30,7 +31,22 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybeOpenPendingSort(ref.read(pendingNotificationSortTxnIdProvider));
+      _openReminderTarget(ref.read(pendingReminderTargetProvider));
     });
+  }
+
+  void _openReminderTarget(ReminderTarget? target) {
+    if (!mounted || target == null) return;
+    ref.read(pendingReminderTargetProvider.notifier).clear();
+    // Sheets and pushed screens would otherwise stay on top. A quick-log
+    // draft survives this (ERR-5).
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    switch (target) {
+      case ReminderTarget.toSort:
+        context.go('/activity?tab=to_sort');
+      case ReminderTarget.quickLog:
+        showQuickLogSheet(context);
+    }
   }
 
   Future<void> _maybeOpenPendingSort(String? txnId) async {
@@ -64,6 +80,10 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
     ref.listen<String?>(
       pendingNotificationSortTxnIdProvider,
       (_, next) => _maybeOpenPendingSort(next),
+    );
+    ref.listen<ReminderTarget?>(
+      pendingReminderTargetProvider,
+      (_, next) => _openReminderTarget(next),
     );
 
     final toSortCount = ref.watch(toSortCountProvider).asData?.value ?? 0;

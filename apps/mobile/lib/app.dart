@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
+import 'core/logger.dart';
 import 'data/db/tables.dart';
 import 'providers/app_providers.dart';
 import 'providers/daily_loop_providers.dart';
@@ -79,6 +80,7 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _handleAppActive();
+      _syncDailyReminder();
     });
     // Housekeeping only: a failure here must not get in the way of startup.
     ref
@@ -98,6 +100,28 @@ class _WallyAppShellState extends ConsumerState<_WallyAppShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _handleAppActive();
+      _syncDailyReminder();
+    }
+  }
+
+  /// Opens a tapped reminder and books the next one again, in case Android
+  /// dropped it. A failure here must not get in the way of capture.
+  Future<void> _syncDailyReminder() async {
+    try {
+      final bridge = ref.read(reminderBridgeProvider);
+      final target = await bridge.consumeTarget();
+      if (!mounted) return;
+      if (target != null) {
+        ref.read(pendingReminderTargetProvider.notifier).open(target);
+      }
+      await ref.read(dailyReminderAllowedProvider.notifier).refresh();
+      if (!mounted) return;
+      final state = await ref.read(databaseProvider).appStateDao.getState();
+      if (state.dailyReminderEnabled) {
+        await bridge.setDailyReminder(state.dailyReminderMinute);
+      }
+    } catch (error) {
+      WallyLogger.warn('daily_reminder', 'sync failed (${error.runtimeType})');
     }
   }
 

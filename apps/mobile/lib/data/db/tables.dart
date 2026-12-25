@@ -163,6 +163,13 @@ class AppState extends Table {
   /// Comma-separated `WallyGuide` names the user has dismissed.
   TextColumn get guidesSeen => text().withDefault(const Constant(''))();
 
+  BoolColumn get dailyReminderEnabled =>
+      boolean().withDefault(const Constant(false))();
+
+  /// Minutes after midnight in Accra. 1200 is 20:00.
+  IntColumn get dailyReminderMinute =>
+      integer().withDefault(const Constant(1200))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

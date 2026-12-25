@@ -49,7 +49,7 @@ class WallyDatabase extends _$WallyDatabase {
   factory WallyDatabase.open() => WallyDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -73,6 +73,8 @@ class WallyDatabase extends _$WallyDatabase {
               appState.showWally,
               appState.guidesSeen,
               appState.hideTopAmount,
+              appState.dailyReminderEnabled,
+              appState.dailyReminderMinute,
             ],
           ),
         );
@@ -104,6 +106,12 @@ class WallyDatabase extends _$WallyDatabase {
       }
       if (from < 11) {
         await _rewriteDefaultColors(_v11DefaultColorRewrites);
+      }
+      if (from < 12) {
+        await _addMissingAppStateColumns(m, [
+          appState.dailyReminderEnabled,
+          appState.dailyReminderMinute,
+        ]);
       }
     },
   );
@@ -241,6 +249,8 @@ class WallyDatabase extends _$WallyDatabase {
           showWally: Value(true),
           guidesSeen: Value(''),
           hideTopAmount: Value(false),
+          dailyReminderEnabled: Value(false),
+          dailyReminderMinute: Value(1200),
         ),
         mode: InsertMode.insertOrIgnore,
       );

@@ -692,6 +692,8 @@ void main() {
             notificationSortUsed: false,
             showWally: true,
             guidesSeen: '',
+            dailyReminderEnabled: false,
+            dailyReminderMinute: 1200,
           ),
         );
         await tester.pumpAndSettle();

@@ -816,7 +816,7 @@ void main() {
       );
     });
 
-    for (final from in [6, 7]) {
+    for (final from in [6, 7, 11]) {
       test(
         'v$from -> current adds what is missing and keeps app_state',
         () async {
@@ -838,6 +838,7 @@ void main() {
                 notification_permission_asked INTEGER NOT NULL DEFAULT 0,
                 notification_sort_used INTEGER NOT NULL DEFAULT 0,
                 ${from >= 7 ? 'show_wally INTEGER NOT NULL DEFAULT 1,' : ''}
+                ${from >= 11 ? "guides_seen TEXT NOT NULL DEFAULT '', hide_top_amount INTEGER NOT NULL DEFAULT 1," : ''}
                 PRIMARY KEY (id)
               )
             ''');
@@ -866,6 +867,8 @@ void main() {
           expect(state.notificationPermissionAsked, isFalse);
           expect(state.notificationSortUsed, isTrue);
           expect(state.showWally, from < 7);
+          expect(state.dailyReminderEnabled, isFalse);
+          expect(state.dailyReminderMinute, 1200);
           expect(state.guidesSeen, isEmpty);
           expect(state.hideTopAmount, isTrue);
           expect(

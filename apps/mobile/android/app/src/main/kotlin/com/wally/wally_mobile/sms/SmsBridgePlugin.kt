@@ -40,6 +40,7 @@ class SmsBridgePlugin(
     private val onLiveDrainComplete: ((Boolean) -> Unit)? = null,
     pendingNotificationAction: Map<String, Any?>? = null,
     private val onNotificationActionComplete: ((Boolean, Boolean, String?) -> Unit)? = null,
+    private val onDailyReminderComplete: ((DailyReminderContent?) -> Unit)? = null,
 ) : MethodChannel.MethodCallHandler {
 
     constructor(activity: Activity, messenger: BinaryMessenger) : this(
@@ -122,6 +123,23 @@ class SmsBridgePlugin(
             "completeLiveDrain" -> {
                 val success = call.argument<Boolean>("success") ?: false
                 onLiveDrainComplete?.invoke(success)
+                result.success(null)
+            }
+            "setDailyReminder" -> handleSetDailyReminder(call, result)
+            "checkDailyReminderAllowed" -> {
+                result.success(DailyReminderNotifier.isAllowed(appContext))
+            }
+            "consumeReminderTarget" -> result.success(pendingReminderTarget.getAndSet(null))
+            "completeDailyReminder" -> {
+                val title = call.argument<String>("title")
+                val target = call.argument<String>("target")
+                onDailyReminderComplete?.invoke(
+                    if (title.isNullOrBlank() || target.isNullOrBlank()) {
+                        null
+                    } else {
+                        DailyReminderContent(title = title, target = target)
+                    },
+                )
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -344,6 +362,18 @@ class SmsBridgePlugin(
             ToSortNotifier.cancel(appContext, txnId)
         }
         result.success(null)
+    }
+
+    private fun handleSetDailyReminder(call: MethodCall, result: MethodChannel.Result) {
+        val minuteOfDay = call.argument<Number>("minuteOfDay")?.toInt()
+        if (minuteOfDay != null && minuteOfDay !in 0..DailyReminderRules.LAST_MINUTE_OF_DAY) {
+            result.error("INVALID_ARGS", "minuteOfDay must be a minute of the day.", null)
+            return
+        }
+        runOnIo(result) {
+            DailyReminderWorker.set(appContext, minuteOfDay)
+            null
+        }
     }
 
     private fun handleShareText(call: MethodCall, result: MethodChannel.Result) {
@@ -577,6 +607,7 @@ class SmsBridgePlugin(
         private const val REQUEST_CODE_NOTIFICATIONS = 4108
         private const val DEFAULT_PAGE_SIZE = 200
         private val pendingSortTxnId = AtomicReference<String?>(null)
+        private val pendingReminderTarget = AtomicReference<String?>(null)
         @Volatile
         private var activeUiPlugin: WeakReference<SmsBridgePlugin>? = null
         private val SMS_PERMISSIONS = arrayOf(
@@ -593,6 +624,8 @@ class SmsBridgePlugin(
                 pendingSortTxnId.set(cleaned)
             }
         }
+
+        fun setPendingReminderTarget(target: String) = pendingReminderTarget.set(target)
 
         fun notifyExternalDatabaseChange(txnId: String?) {
             val plugin = activeUiPlugin?.get() ?: return
