@@ -134,6 +134,11 @@ List<MomoFixture> loadMomoFixtures() {
             occurredAt: (expectedMap['occurredAt'] as num).toInt(),
           ),
         );
+      case 'Reversal':
+        expected = Reversal(
+          providerTxnId: expectedMap['providerTxnId'] as String,
+          amountPesewas: (expectedMap['amountPesewas'] as num).toInt(),
+        );
       case 'Unrecognised':
         expected = const Unrecognised();
       case 'NotATransaction':

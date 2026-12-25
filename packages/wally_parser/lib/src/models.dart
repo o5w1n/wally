@@ -113,6 +113,29 @@ final class Parsed extends ParseResult {
   String toString() => 'Parsed($txn)';
 }
 
+/// The provider undid an earlier payment. It moves no money of its own: the
+/// payment it names should stop counting.
+final class Reversal extends ParseResult {
+  final String providerTxnId;
+  final int amountPesewas;
+
+  const Reversal({required this.providerTxnId, required this.amountPesewas});
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Reversal &&
+          other.providerTxnId == providerTxnId &&
+          other.amountPesewas == amountPesewas);
+
+  @override
+  int get hashCode => Object.hash(Reversal, providerTxnId, amountPesewas);
+
+  /// Privacy-safe: leaves out the id and the amount.
+  @override
+  String toString() => 'Reversal()';
+}
+
 /// Message was explicitly classified as non-transactional (e.g. OTP, promo,
 /// or failed transaction).
 final class NotATransaction extends ParseResult {
