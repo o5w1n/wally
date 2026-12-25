@@ -18,7 +18,8 @@ import '../shared/transaction_row.dart';
 import '../shared/wally_if_shown.dart';
 import '../shared/wally_mascot.dart';
 import '../shared/wally_motion_widgets.dart';
-import '../shared/wally_page_header.dart';
+import '../shared/wally_page_header.dart' show wallyPageOverlayStyle;
+import '../shell/wally_dock.dart';
 import '../theme/category_colors.dart';
 import '../theme/wally_theme.dart';
 import 'spending_pace_section.dart';
@@ -44,7 +45,11 @@ String _spokenPercent(int percent) =>
 /// add up to the same total (spec §8.1 #6, CHR-2), and for the current cycle
 /// how that compares with the usual (§7.6). Read-only.
 class SpendingByCategoryScreen extends ConsumerStatefulWidget {
-  const SpendingByCategoryScreen({super.key});
+  const SpendingByCategoryScreen({super.key, this.request});
+
+  /// A new object each time a link opens this tab, which then starts over at
+  /// the current month.
+  final Object? request;
 
   @override
   ConsumerState<SpendingByCategoryScreen> createState() =>
@@ -58,6 +63,37 @@ class _SpendingByCategoryScreenState
 
   /// A [SpendPart.id], or [_otherId].
   String? _selectedId;
+
+  final _scroll = ScrollController();
+  final _paceKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _showPace() {
+    final section = _paceKey.currentContext;
+    if (section == null) return;
+    Scrollable.ensureVisible(
+      section,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : WallyMotion.standard,
+      curve: WallyMotion.easeOut,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant SpendingByCategoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.request, widget.request)) return;
+    _cycleOffset = 0;
+    _selectedDay = null;
+    _selectedId = null;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
 
   Future<void> _pickCycle() async {
     final offset = await showCyclePickerSheet(
@@ -151,10 +187,18 @@ class _SpendingByCategoryScreenState
           : CategoryColors.resolveSpendingFill(category, theme.brightness);
     }
 
+    IconData iconOf(SpendPart part) =>
+        categoryIconData((part.category ?? categories[part.id])?.icon ?? '');
+
     final title = AccraCycle.formatTitle(cycle, startDay, nowUtc: nowUtc);
-    final header = WallyPageHeader(
+    final header = Padding(
       key: const ValueKey('spending_header_band'),
-      onBack: () => context.canPop() ? context.pop() : context.go('/'),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        MediaQuery.paddingOf(context).top + 8,
+        16,
+        8,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -168,6 +212,10 @@ class _SpendingByCategoryScreenState
         ],
       ),
     );
+
+    final paceSummary = pace == null
+        ? null
+        : spendingPaceSummary(pace, startUtcMs: strip.startUtcMs, blur: blur);
 
     final summary = _Summary(
       totalPesewas: breakdown.totalOutPesewas,
@@ -242,10 +290,12 @@ class _SpendingByCategoryScreenState
                   color: slice.isOther
                       ? _otherColor
                       : colorOf(slice.parts.single),
+                  icon: slice.isOther
+                      ? Icons.more_horiz
+                      : iconOf(slice.parts.single),
                   amountPesewas: slice.amountPesewas,
                   percentLabel: _percentLabel(slice.percent),
                   named: slice.isOther,
-                  thin: slice.isUnsorted,
                 ),
             ],
             selectedId: inOther ? _otherId : selectedId,
@@ -271,7 +321,17 @@ class _SpendingByCategoryScreenState
             },
           ),
         ),
-        const SizedBox(height: 8),
+        if (paceSummary != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SpendingPaceLine(
+              key: const ValueKey('spending_pace_summary'),
+              summary: paceSummary,
+              onTap: _showPace,
+            ),
+          )
+        else
+          const SizedBox(height: 8),
         for (final part in breakdown.parts) ...[
           _SpendRow(
             part: part,
@@ -313,12 +373,15 @@ class _SpendingByCategoryScreenState
       if (pace != null &&
           rowsAsync.hasValue &&
           (pace.hasUsual || breakdown.parts.isNotEmpty))
-        SpendingPaceSection(
-          key: const ValueKey('spending_pace'),
-          pace: pace,
-          startUtcMs: strip.startUtcMs,
-          dayCount: strip.outPesewas.length,
-          blur: blur,
+        KeyedSubtree(
+          key: _paceKey,
+          child: SpendingPaceSection(
+            key: const ValueKey('spending_pace'),
+            pace: pace,
+            startUtcMs: strip.startUtcMs,
+            dayCount: strip.outPesewas.length,
+            blur: blur,
+          ),
         ),
     ];
 
@@ -327,7 +390,8 @@ class _SpendingByCategoryScreenState
     final scroll = Semantics(
       container: true,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 32),
+        controller: _scroll,
+        padding: WallyDock.scrollPadding(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: body,

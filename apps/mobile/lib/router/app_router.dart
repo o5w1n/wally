@@ -183,6 +183,15 @@ GoRouter createWallyRouter({
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: '/spending',
+                builder: (context, state) =>
+                    SpendingByCategoryScreen(request: state.extra),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: '/settings',
                 builder: (context, state) =>
                     SettingsScreen(showDebugToolsOverride: enableDebugRoutes),
@@ -190,10 +199,6 @@ GoRouter createWallyRouter({
             ],
           ),
         ],
-      ),
-      GoRoute(
-        path: '/spending',
-        builder: (context, state) => const SpendingByCategoryScreen(),
       ),
       if (debugRoutesEnabled)
         GoRoute(

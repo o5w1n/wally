@@ -754,6 +754,7 @@ class _ContrastClearOfDock extends MinimumTextContrastGuideline {
       for (final key in [
         'nav_today',
         'nav_activity',
+        'nav_spending',
         'nav_settings',
         'nav_quick_log',
       ])

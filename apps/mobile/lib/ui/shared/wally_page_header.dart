@@ -4,17 +4,9 @@ import 'package:material_ui/material_ui.dart';
 /// The V2 header for a pushed page: back arrow and title on the paper page,
 /// no colour band.
 class WallyPageHeader extends StatelessWidget {
-  const WallyPageHeader({
-    super.key,
-    this.title = '',
-    this.child,
-    required this.onBack,
-  });
+  const WallyPageHeader({super.key, required this.title, required this.onBack});
 
   final String title;
-
-  /// Takes the place of [title].
-  final Widget? child;
   final VoidCallback onBack;
 
   @override
@@ -28,10 +20,6 @@ class WallyPageHeader extends StatelessWidget {
         8,
       ),
       child: Row(
-        // Beside the first line when the child has more than one.
-        crossAxisAlignment: child == null
-            ? CrossAxisAlignment.center
-            : CrossAxisAlignment.start,
         children: [
           IconButton(
             tooltip: 'Back',
@@ -41,12 +29,10 @@ class WallyPageHeader extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Expanded(
-            child:
-                child ??
-                Semantics(
-                  header: true,
-                  child: Text(title, style: theme.textTheme.headlineSmall),
-                ),
+            child: Semantics(
+              header: true,
+              child: Text(title, style: theme.textTheme.headlineSmall),
+            ),
           ),
         ],
       ),

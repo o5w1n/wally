@@ -32,6 +32,13 @@ class DailyReminderRulesTest {
     }
 
     @Test
+    fun isGoneByMidnight() {
+        assertEquals(4 * 3_600_000L, DailyReminderRules.untilMidnight(at("2026-12-24T20:00:00Z")))
+        assertEquals(1L, DailyReminderRules.untilMidnight(at("2026-12-24T23:59:59.999Z")))
+        assertEquals(24 * 3_600_000L, DailyReminderRules.untilMidnight(at("2026-12-25T00:00:00Z")))
+    }
+
+    @Test
     fun postsOnTimeOrLateTheSameDay() {
         assertTrue(shouldPost("2026-12-24T20:00:00Z"))
         assertTrue(shouldPost("2026-12-24T23:59:00Z"))

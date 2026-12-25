@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show Paragraph;
 
 import 'package:drift/drift.dart' show Value;
@@ -26,13 +27,14 @@ double _contrast(Color a, Color b) {
   return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
 }
 
-/// Notes how wide each label is as it's drawn.
+/// Notes how wide each label is as it's drawn, leaving out the icons.
 class _LabelCanvas implements Canvas {
   final widths = <double>[];
 
   @override
-  void drawParagraph(Paragraph paragraph, Offset offset) =>
-      widths.add(paragraph.longestLine);
+  void drawParagraph(Paragraph paragraph, Offset offset) {
+    if (paragraph.longestLine > 18) widths.add(paragraph.longestLine);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -391,6 +393,57 @@ void main() {
     await tapRow(tester, DefaultCategoryIds.fees);
     expect(k('spending_by_category_screen'), findsOneWidget);
   });
+
+  testWidgets('its tab keeps the month, and the link from Today starts over', (
+    tester,
+  ) async {
+    await pay('dec', DateTime.utc(2026, 12, 20, 9), 1000, food);
+    await pay('nov', DateTime.utc(2026, 11, 20, 9), 2000, food);
+    await openSpending(tester);
+    await tester.tap(k('spending_month_button'));
+    await tester.pumpAndSettle();
+    await tester.tap(k('cycle_option_1'));
+    await tester.pumpAndSettle();
+    expect(total('20.00'), findsOneWidget);
+
+    await tester.tap(k('nav_today'));
+    await tester.pumpAndSettle();
+    await tester.tap(k('nav_spending'));
+    await tester.pumpAndSettle();
+    expect(total('20.00'), findsOneWidget);
+
+    await tester.tap(k('nav_today'));
+    await tester.pumpAndSettle();
+    await tester.tap(k('today_momo_balance_row'));
+    await tester.pumpAndSettle();
+    expect(total('10.00'), findsOneWidget);
+  });
+
+  test(
+    'every slice has room for its icon, and the rest share what is left',
+    () {
+      const least = 0.3;
+      double sum(List<double> of) => of.fold(0, (a, b) => a + b);
+
+      expect(ringSweeps([500], least), [closeTo(2 * math.pi, 1e-9)]);
+      // Nothing is small: each gets exactly its share.
+      expect(ringSweeps([3, 1], least), [
+        closeTo(1.5 * math.pi, 1e-9),
+        closeTo(0.5 * math.pi, 1e-9),
+      ]);
+
+      final mixed = ringSweeps([62000, 41000, 24000, 1500, 900, 1], least);
+      expect(sum(mixed), closeTo(2 * math.pi, 1e-9));
+      expect(mixed.sublist(3), everyElement(least));
+      expect(mixed[0] / mixed[1], closeTo(62 / 41, 1e-9));
+      expect(mixed[1] / mixed[2], closeTo(41 / 24, 1e-9));
+
+      // Shrinking the big ones can push a middling one under the least too.
+      final chain = ringSweeps([100000, 5100, 1, 1, 1, 1, 1], least);
+      expect(sum(chain), closeTo(2 * math.pi, 1e-9));
+      expect(chain, everyElement(greaterThanOrEqualTo(least)));
+    },
+  );
 
   testWidgets('a row inside Other lights Other', (tester) async {
     final spend = (await db.select(db.categories).get())

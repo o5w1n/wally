@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.wally.wally_mobile.MainActivity
+import com.wally.wally_mobile.R
 
 /**
  * Posts heads-up notifications for newly captured unruled MoMo sends (SEQ-2, FR-12, FR-12b, §6.3.1).
@@ -132,14 +133,14 @@ object ToSortNotifier {
         )
 
         val publicNotification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(NOTIFICATION_TITLE)
             .setContentText(PUBLIC_NOTIFICATION_TEXT)
             .build()
 
         val text = buildToSortText(amountFormatted, counterpartyName, hideAmounts)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(NOTIFICATION_TITLE)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -207,13 +208,13 @@ object ToSortNotifier {
         )
 
         val publicNotification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("MoMo send sorted")
             .setContentText("A MoMo send was sorted")
             .build()
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(buildSortedConfirmationText(categoryName))
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
@@ -248,7 +249,7 @@ object ToSortNotifier {
             manager.createNotificationChannel(channel)
         }
         return NotificationCompat.Builder(context, BACKGROUND_CHANNEL_ID)
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Updating MoMo ledger")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)

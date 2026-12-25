@@ -183,10 +183,6 @@ class _OnboardingBudgetScreenState
                             ),
                             decoration: InputDecoration(
                               labelText: 'Monthly budget',
-                              floatingLabelBehavior:
-                                  FloatingLabelBehavior.never,
-                              floatingLabelAlignment:
-                                  FloatingLabelAlignment.center,
                               labelStyle: TextStyle(
                                 fontSize: 16,
                                 color: brand.mutedInk,

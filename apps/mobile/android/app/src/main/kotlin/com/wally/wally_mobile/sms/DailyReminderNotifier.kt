@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.wally.wally_mobile.MainActivity
+import com.wally.wally_mobile.R
 
 /**
  * Posts the daily reminder (§6.6). Its text never carries a name or an amount, so it is public
@@ -53,7 +54,7 @@ object DailyReminderNotifier {
             putExtra(EXTRA_TARGET, content.target)
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(context.applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(content.title)
             .setContentIntent(
                 PendingIntent.getActivity(
@@ -64,6 +65,8 @@ object DailyReminderNotifier {
                 ),
             )
             .setAutoCancel(true)
+            // It says "today", so it goes when the day does.
+            .setTimeoutAfter(DailyReminderRules.untilMidnight(System.currentTimeMillis()))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()

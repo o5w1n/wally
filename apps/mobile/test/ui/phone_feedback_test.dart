@@ -118,8 +118,8 @@ void main() {
     });
   });
 
-  testWidgets('quick-log + is beside the dock on every tab', (tester) async {
-    for (var tab = 0; tab < 3; tab++) {
+  testWidgets('quick-log + is in the dock on every tab', (tester) async {
+    for (var tab = 0; tab < 4; tab++) {
       await tester.pumpWidget(
         MaterialApp(
           theme: WallyTheme.light(),

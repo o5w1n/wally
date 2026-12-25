@@ -10,8 +10,8 @@ import '../activity/sort_sheet.dart';
 import '../quick_log/quick_log_sheet.dart';
 import 'wally_dock.dart';
 
-/// Root shell: the floating dock (Today · Activity · Settings) with `+`
-/// beside it, over the three branches.
+/// Root shell: the floating dock (Today · Activity · + · Spending · Settings)
+/// over the four branches.
 class WallyShellScaffold extends ConsumerStatefulWidget {
   const WallyShellScaffold({super.key, required this.navigationShell});
 
@@ -43,7 +43,9 @@ class _WallyShellScaffoldState extends ConsumerState<WallyShellScaffold> {
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     switch (target) {
       case ReminderTarget.toSort:
-        context.go('/activity?tab=to_sort');
+        // A new request every time, or a second tap on the same link would
+        // leave Activity on whichever tab it was last on.
+        context.go('/activity?tab=to_sort', extra: Object());
       case ReminderTarget.quickLog:
         showQuickLogSheet(context);
     }

@@ -387,7 +387,7 @@ void main() {
     );
     await pumpApp(tester);
 
-    for (final tab in ['Activity', 'Settings']) {
+    for (final tab in ['Activity', 'Spending', 'Settings']) {
       await tester.tap(
         find.descendant(of: find.byType(WallyDock), matching: find.text(tab)),
       );
@@ -428,32 +428,34 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Dock holds Today, Activity, Settings with + beside it (CON-5)', (
+  testWidgets('Dock holds two tabs either side of a raised + (CON-5)', (
     tester,
   ) async {
     await pumpApp(tester);
 
     expect(find.byKey(const ValueKey('nav_quick_log_pill')), findsNothing);
-    final xs = [
-      'nav_today',
-      'nav_activity',
-      'nav_settings',
-    ].map((k) => tester.getCenter(find.byKey(ValueKey(k))).dx).toList();
-    for (var i = 1; i < xs.length; i++) {
-      expect(xs[i], greaterThan(xs[i - 1]));
+    final rects = [
+      for (final name in [
+        'nav_today',
+        'nav_activity',
+        'nav_quick_log',
+        'nav_spending',
+        'nav_settings',
+      ])
+        tester.getRect(find.byKey(ValueKey(name))),
+    ];
+    for (var i = 1; i < rects.length; i++) {
+      expect(rects[i].center.dx, greaterThan(rects[i - 1].center.dx));
     }
 
     final dock = tester.getRect(find.byType(WallyDock));
-    final plusRect = tester.getRect(
-      find.byKey(const ValueKey('nav_quick_log')),
-    );
-    // Level with the tabs and past them, so it never covers a row's amount.
-    final settingsRect = tester.getRect(
-      find.byKey(const ValueKey('nav_settings')),
-    );
+    final plusRect = rects[2];
+    final settingsRect = rects.last;
+    // In the middle and standing above the tabs, but inside the dock's own
+    // height, so lists still scroll clear of it.
+    expect(plusRect.center.dx, closeTo(dock.center.dx, 0.5));
+    expect(plusRect.top, lessThan(settingsRect.top - 16));
     expect(plusRect.top, greaterThanOrEqualTo(dock.top));
-    expect(plusRect.center.dy, closeTo(settingsRect.center.dy, 1));
-    expect(plusRect.left, greaterThan(settingsRect.right));
 
     final add = tester.widget<Material>(
       find.byKey(const ValueKey('nav_quick_log')),
@@ -466,6 +468,13 @@ void main() {
       ),
     );
     expect(plus.color, WallyBrandPalette.light.onAccentFill);
+
+    // The part above the bar opens it too.
+    await tester.tapAt(plusRect.topCenter + const Offset(0, 6));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('nav_settings')));
     await tester.pumpAndSettle();
@@ -491,7 +500,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpApp(tester);
 
-      for (final label in ['Today', 'Activity', 'Settings']) {
+      for (final label in ['Today', 'Activity', 'Spending', 'Settings']) {
         final text = find.descendant(
           of: find.byType(WallyDock),
           matching: find.text(label),
@@ -500,7 +509,11 @@ void main() {
         expect(paragraph.didExceedMaxLines, isFalse);
         // getRect includes the fit-to-width scale; never under 14sp drawn.
         final scale = tester.getRect(text).width / paragraph.size.width;
-        expect(14 * 1.3 * scale, greaterThanOrEqualTo(14), reason: label);
+        expect(
+          paragraph.textScaler.scale(14) * scale,
+          greaterThanOrEqualTo(14),
+          reason: label,
+        );
       }
       expect(tester.takeException(), isNull);
 

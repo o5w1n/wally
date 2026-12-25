@@ -205,7 +205,13 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('today_cash_pool_row')), findsNothing);
-      expect(find.text('Spending'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('today_momo_balance_row')),
+          matching: find.text('Spending'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('today_to_sort_badge')), findsNothing);
       expect(
         find.byKey(const ValueKey('today_unrecognised_badge')),
@@ -643,6 +649,8 @@ void main() {
         findsOneWidget,
       );
 
+      await tester.ensureVisible(balanceRow);
+      await tester.pumpAndSettle();
       await tester.tap(balanceRow);
       await tester.pumpAndSettle();
       expect(
