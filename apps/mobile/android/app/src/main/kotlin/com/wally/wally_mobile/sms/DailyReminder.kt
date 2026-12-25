@@ -19,6 +19,8 @@ object DailyReminderRules {
         return if (due > nowMs) due else due + DAY_MS
     }
 
+    fun untilMidnight(nowMs: Long): Long = DAY_MS - nowMs.mod(DAY_MS)
+
     fun shouldPost(
         nowMs: Long,
         minuteOfDay: Int,

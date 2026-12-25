@@ -23,6 +23,8 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onStart() {
         super.onStart()
         isVisible = true
+        // Its job is done once Wally is open, however it was opened.
+        DailyReminderNotifier.cancel(this)
         DailyReminderStore(this).markOpened(System.currentTimeMillis())
     }
 
